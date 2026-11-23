@@ -330,6 +330,11 @@ extension AppModel {
     return (try? JSONDecoder().decode(SecondPayload.self, from: Data(job.payload.utf8)))?.id
   }
 
+  /// The yes for a queued read: Send on the sheet logged this exact text. A background job shows no sheet of its own.
+  func confirm(_ request: SendRequest) -> Bool {
+    payloads.contains { $0.feature == request.feature && $0.payloadSha256 == Self.sha(request.text) }
+  }
+
   func registerCaseJobs() async {
     await registerJob(kind: Self.secondReader) { [weak self] job, model in
       guard let self else { throw HybridError(.cloudOff) }
@@ -344,6 +349,9 @@ extension AppModel {
       throw HybridError(.badRequest, "The review is no longer available.")  // words-ok: model instruction or log reason, never on screen
     }
     let input = reasonInput(row)
+    let sent = SendRequest(feature: Self.secondReader, title: S.t("up.feature_second_reader"), modelName: model,
+                           text: input.prompt)
+    guard job.isApproved, confirm(sent) else { throw HybridError(.cloudOff) }
     #if DEBUG
     if ai.autoScript, let fake = ai.backend as? FakeBackend {
       let line = input.text.split(whereSeparator: \.isNewline).first.map(String.init) ?? ""

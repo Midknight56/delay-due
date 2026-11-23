@@ -152,7 +152,9 @@ struct CaseReadsTests {
     await rig.app.registerCaseJobs()
     let id = try filledCase(rig)
     #expect(await rig.app.confirmNotice(id, Self.quote))
-    #expect(await rig.app.queueSecond(id, try #require(rig.app.secondRequest(id))))
+    let request = try #require(rig.app.secondRequest(id))
+    #expect(rig.app.recordSend(request), "Send on the sheet logs the exact text")
+    #expect(await rig.app.queueSecond(id, request))
     rig.app.setOnline(true)
     await rig.app.runQueue()
     let stored = try #require(rig.app.store.records["cases/\(id)"])
@@ -171,7 +173,9 @@ struct CaseReadsTests {
     await rig.app.registerCaseJobs()
     let id = try filledCase(rig)
     #expect(await rig.app.confirmNotice(id, Self.quote))
-    #expect(await rig.app.queueSecond(id, try #require(rig.app.secondRequest(id))))
+    let request = try #require(rig.app.secondRequest(id))
+    #expect(rig.app.recordSend(request), "Send on the sheet logs the exact text")
+    #expect(await rig.app.queueSecond(id, request))
     rig.app.setOnline(true)
     await rig.app.runQueue()
     #expect(rig.app.store.records["cases/\(id)"]?["cloud_read"]?["class"] == .string("safety"))
@@ -179,5 +183,21 @@ struct CaseReadsTests {
     #expect(rig.app.verdict(id)?.amount == nil)
     #expect(rig.app.chooseClass(id, "control"))
     #expect(rig.app.verdict(id)?.amount?.amounts == [700])
+  }
+
+  @Test func aQueuedReadWithNoLoggedSendNeverReachesTheCloud() async throws {
+    let safety = #"{"class":"safety","quote":"Crew scheduling error"}"#
+    let rig = Rig(steps: [.answer(Self.read, source: .onDevice), .answer(safety, source: .inCloud, model: "gemini-3.8-flash")],
+                  online: false)
+    defer { rig.fixture.cleanUp() }
+    enableCloud(rig.app)
+    await rig.app.registerCaseJobs()
+    let id = try filledCase(rig)
+    #expect(await rig.app.confirmNotice(id, Self.quote))
+    #expect(await rig.app.queueSecond(id, try #require(rig.app.secondRequest(id))))
+    rig.app.setOnline(true)
+    await rig.app.runQueue()
+    #expect(rig.backend.requests.count == 1, "only the device read ran")
+    #expect(rig.app.store.records["cases/\(id)"]?["cloud_read"] == .null)
   }
 }
