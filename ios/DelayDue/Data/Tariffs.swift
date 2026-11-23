@@ -133,7 +133,7 @@ extension AppModel {
     guard tariffWorkspaceMatches(review.payload) else { return S.t("pack.failed") }
     let text = review.request.text
     if !online, !remoteFresh, consent.cloudHelpOn, consent.adult == "yes",
-       let country = consent.currentCountry, cloudCountries.contains(country), !PersonalScan.hit(text) {
+       let country = consent.currentCountry, cloudCountries.contains(country), !personalScan.hit(text, values: personalValues()) {
       return nil
     }
     return cloudBlock(text: text)

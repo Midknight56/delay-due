@@ -66,6 +66,10 @@ final class AppModel {
   var jobsUnreadable = false
   var lastError: String?
   var today: () -> String = { Dates.today() }
+  /// The send scan with the app's code table, read once at launch.
+  var personalScan: PersonalScan
+  /// The app's current personal values (names, account numbers), read again at every send check.
+  var personalValues: @MainActor () -> [String] = { [] }
 
   // Environment the top bar shows.
   var online: Bool
@@ -99,6 +103,7 @@ final class AppModel {
     guards = DomainFiles.loadForLaunch { try Schemas.load(shared: sharedURL) }
     events = DomainFiles.loadForLaunch { try EventTable(url: sharedURL.appending(path: "tables/events.json")) }
     let table = DomainFiles.loadForLaunch { [guards] in try DomainFiles.syncTable(shared: sharedURL, guards: guards) }
+    personalScan = DomainFiles.loadForLaunch { try PersonalScan.load(shared: sharedURL) }
     syncTable = table
     store = LocalStore(file: "workspace.json", folder: base, guards: guards, schemaOf: Self.schemaOf(table))
     privateStore = LocalStore(file: "private.json", folder: base, guards: guards)

@@ -39,10 +39,17 @@ struct HomeScreen: View {
             CaseRow(record: record) { nav.caseId = record.id }
           }
         }
+        #if DEBUG
+        if ShellTestScenario.launched == .tabLayout { TabLayoutForm() }
+        #endif
       }
       .frame(maxWidth: .infinity, alignment: .leading)
       .padding(T.edge)
     }
+    #if DEBUG
+    .scrollDismissesKeyboard(ShellTestScenario.launched == .tabLayout ? .never : .automatic)
+    .accessibilityIdentifier("test.tabs.form")
+    #endif
   }
 }
 

@@ -52,7 +52,10 @@ struct MoreScreen: View {
           VStack(alignment: .leading, spacing: T.pad) {
             PalSwitch(title: S.t("more.cloud"), line: app.cloudReason ?? (app.consent.cloudHelpOn ? nil : S.t("more.cloud_line_off")),
                       on: Binding(get: { app.consent.cloudHelpOn }, set: { cloud($0) }))
-              Text(S.t("more.models", ["list": app.ai.modelNames.joined(separator: ", ")])).font(T.moneyFine).foregroundStyle(T.p.secondText)
+            Text(S.t("more.models", ["list": app.ai.modelNames.joined(separator: ", ")]))
+              .font(T.moneyFine).foregroundStyle(T.p.secondText)
+              .fixedSize(horizontal: false, vertical: true)
+              .accessibilityIdentifier("more.models")
             Button(S.t("up.title")) { nav.sheet = .preview }.buttonStyle(.sandbagSecond)
           }
         }
@@ -69,9 +72,11 @@ struct MoreScreen: View {
         link(S.t("more.privacy"), "", icon: T.icon.privacy) { if let url = AppInfo.privacyURL { openURL(url) } else { nav.sheet = .privacy } }
         link(S.t("more.about"), S.t("about.version", ["v": Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.1"]), icon: T.icon.about) { nav.sheet = .about }
       }
+      .frame(maxWidth: .infinity, alignment: .leading)
       .padding(.horizontal, T.edge)
       .padding(.bottom, T.edge)
     }
+    .accessibilityIdentifier("more.scroll")
     .background(T.p.background)
     .sheet(isPresented: $askEligibility) { EligibilitySheet { askEligibility = false }.environment(app) }
     .sheet(isPresented: $askSync) { SyncSheet { askSync = false }.environment(app) }

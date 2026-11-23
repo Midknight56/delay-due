@@ -67,11 +67,12 @@ struct CaseReviewTests {
 
     @Test func personalLinesLeaveTheNoticeBeforeEitherReader() throws {
         let codes = try PersonalCode.load(shared: Fixtures.shared)
+        let caps = try PersonalCode.capsWords(shared: Fixtures.shared)
         let clean = scrubNotice("Sample Person\nQ4H7T2\nBooking code ABCDEF\n" + Self.quote,
-                                bookingRef: "Q4H7T2", names: ["Sample Person"], codes: codes)
+                                bookingRef: "Q4H7T2", names: ["Sample Person"], codes: codes, capsWords: caps)
         #expect(clean == Self.quote)
         let kept = scrubNotice("Dear traveller,\nYour flight was late.\nCall +1 902 555 0100\nWeather at the airport",
-                               bookingRef: nil, names: [], codes: codes)
+                               bookingRef: nil, names: [], codes: codes, capsWords: caps)
         #expect(kept == "Your flight was late.\nWeather at the airport")
     }
 }

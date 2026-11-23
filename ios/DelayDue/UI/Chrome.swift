@@ -108,26 +108,74 @@ enum MainTab: String, CaseIterable, Identifiable {
 /// The main tabs with labels and accessible names.
 struct BottomBar: View {
   @Binding var tab: MainTab
+  @Environment(\.dynamicTypeSize) private var textSize
+  #if DEBUG
+  @State private var labelFrames: [MainTab: CGRect] = [:]
+  @State private var labelSizes: [MainTab: CGSize] = [:]
+  #endif
 
   var body: some View {
+    let layout = textSize.isAccessibilitySize ? AnyLayout(HStackLayout(spacing: T.space.snug))
+                                              : AnyLayout(VStackLayout(spacing: T.space.hair))
     HStack(spacing: T.space.none) {
       ForEach(MainTab.allCases) { t in
-        Button { tab = t } label: {
+        let selected = tab == t
+        let button = Button { tab = t } label: {
           VStack(spacing: T.space.hair) {
-            Image(systemName: t.icon).font(T.glyph.tab(selected: tab == t))
-            Text(t.title).font(T.smallBold)
-            if tab == t { WaveShape().stroke(T.p.main, lineWidth: T.stroke.edge).frame(width: T.size.tabWaveWidth, height: T.size.tabWaveHeight) } else { Color.clear.frame(width: T.size.tabWaveWidth, height: T.size.tabWaveHeight) }
+            layout {
+              Image(systemName: t.icon).font(T.glyph.tab(selected: selected)).accessibilityHidden(true)
+              let title = Text(t.title).font(T.smallBold)
+              let label = title.fixedSize()
+              #if DEBUG
+              if ShellTestScenario.launched == .tabLayout {
+                label
+                  .onGeometryChange(for: CGRect.self) { proxy in
+                    proxy.frame(in: .named(t))
+                  } action: { labelFrames[t] = $0 }
+                  .background {
+                    title.fixedSize().hidden()
+                      .onGeometryChange(for: CGSize.self) { $0.size } action: { labelSizes[t] = $0 }
+                  }
+              } else {
+                label
+              }
+              #else
+              label
+              #endif
+            }
+            WaveShape().stroke(T.p.main, lineWidth: T.stroke.edge)
+              .frame(width: T.size.tabWaveWidth, height: T.size.tabWaveHeight)
+              .opacity(selected ? 1 : 0)
+              .accessibilityHidden(true)
           }
-          .foregroundStyle(tab == t ? T.p.text : T.p.secondText)
+          .foregroundStyle(selected ? T.p.text : T.p.secondText)
+          .fixedSize()
           .frame(maxWidth: .infinity, minHeight: T.size.listRow)
+          .contentShape(Rectangle())
+          .coordinateSpace(name: t)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(t.title)
         .accessibilityIdentifier("tab.\(t.rawValue)")
-        .accessibilityAddTraits(tab == t ? .isSelected : [])
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        #if DEBUG
+        // Give the UI test the rendered label bounds without adding a second VoiceOver stop.
+        if ShellTestScenario.launched == .tabLayout, let frame = labelFrames[t], let size = labelSizes[t] {
+          button.accessibilityValue("\(frame.minX) \(frame.minY) \(frame.width) \(frame.height) \(size.width) \(size.height)")
+        } else {
+          button
+        }
+        #else
+        button
+        #endif
       }
     }
     .padding(.horizontal, T.pad)
-    .background(T.p.surface.overlay(alignment: .top) { Rectangle().fill(T.p.line).frame(height: T.size.hairline) }.ignoresSafeArea(edges: .bottom))
+    .background {
+      T.p.surface.ignoresSafeArea(.container, edges: .bottom)
+    }
+    .overlay(alignment: .top) {
+      Rectangle().fill(T.p.line).frame(height: T.size.hairline).allowsHitTesting(false)
+    }
   }
 }

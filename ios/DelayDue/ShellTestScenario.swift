@@ -6,7 +6,7 @@ import SwiftUI
 /// Launch fixtures for XCUITest. Screens and controls still use the app's views and model actions.
 enum ShellTestScenario: String {
   case savedWorkspace, finishTour, cancelledLink, blockedLink, clashCard, accountWorkspace
-  case unknownSource, deviceSource, cloudSource, topBars, imageSend
+  case unknownSource, deviceSource, cloudSource, topBars, imageSend, tabLayout
 
   static var launched: Self? {
     guard Launch.fresh else { return nil }
@@ -18,6 +18,8 @@ enum ShellTestScenario: String {
     case .savedWorkspace:
       app.startWorkspace(name: "Studio", fields: WorkspaceSample.fields)
       return AppModel(folder: app.folder, backend: app.ai.backend, online: app.online)
+    case .tabLayout:
+      app.startWorkspace(name: S.nameHint, fields: WorkspaceSample.fields)
     case .cancelledLink:
       app.linker = TestGoogleLinker(result: .cancelled)
     case .blockedLink:
@@ -93,8 +95,38 @@ enum ShellTestScenario: String {
           .accessibilityIdentifier("test.finish-tour")
         }
       }
+    case .tabLayout:
+      RootView()
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("test.tabs.viewport")
     default:
       RootView()
+    }
+  }
+}
+
+/// A long form in the Home scroll view that can keep the keyboard up while its last button is used.
+struct TabLayoutForm: View {
+  @State private var name = ""
+  @State private var on = false
+  @FocusState private var editing: Bool
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: T.gap) {
+      TextField(S.t("setup.name"), text: $name)
+        .textFieldStyle(.roundedBorder)
+        .font(T.body)
+        .focused($editing)
+        .submitLabel(.done)
+        .onSubmit { editing = false }
+        .accessibilityIdentifier("test.tabs.name")
+      ForEach(0..<6) { _ in
+        Text(S.t("privacy.local")).font(T.body).foregroundStyle(T.p.secondText)
+      }
+      Button(S.t("common.next")) { on.toggle() }
+        .buttonStyle(.sandbag)
+        .accessibilityValue(S.t(on ? "common.on" : "common.off"))
+        .accessibilityIdentifier("test.tabs.last")
     }
   }
 }
