@@ -93,6 +93,7 @@ struct RootView: View {
       launched = true
       Launcher.apply(nav: nav)
     }
+    .task { await app.registerCaseJobs() }
   }
 }
 

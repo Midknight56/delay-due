@@ -1,3 +1,4 @@
+import DelayLogic
 import Foundation
 import HybridKit
 
@@ -8,12 +9,53 @@ nonisolated struct DelayCase: Decodable, Equatable, Identifiable, Sendable {
   var incidentDate: String?
   var state: String
   var createdAt: String
+  var schedArrival: String?
+  var actualArrival: String?
+  var incidentType: String?
+  var carrierSize: String?
+  var toldDaysBefore: String?
+  var choseRefund: Bool?
+  var noticeText: String?
+  var deviceRead: CaseRead?
+  var cloudRead: CaseRead?
+  var chosenClass: String?
+  var sentOn: String?
+  var receivedOn: String?
+  var answeredOn: String?
+  /// Device only: never in the cloud copy.
+  var bookingRef: String?
+  var passengerNames: [String]?
 
   enum CodingKeys: String, CodingKey {
     case id, state
     case flightNo = "flight_no"
     case incidentDate = "incident_date"
     case createdAt = "created_at"
+    case schedArrival = "sched_arrival"
+    case actualArrival = "actual_arrival"
+    case incidentType = "incident_type"
+    case carrierSize = "carrier_size"
+    case toldDaysBefore = "told_days_before"
+    case choseRefund = "chose_refund"
+    case noticeText = "notice_text"
+    case deviceRead = "device_read"
+    case cloudRead = "cloud_read"
+    case chosenClass = "chosen_class"
+    case sentOn = "sent_on"
+    case receivedOn = "received_on"
+    case answeredOn = "answered_on"
+    case bookingRef = "booking_ref"
+    case passengerNames = "passenger_names"
+  }
+
+  /// The fields the rule pack's verdict reads.
+  var facts: CaseFacts {
+    CaseFacts(flightNo: flightNo, incidentDate: incidentDate, schedArrival: schedArrival, actualArrival: actualArrival,
+              incidentType: IncidentType(rawValue: incidentType ?? "") ?? .delay,
+              carrierSize: CarrierSize(rawValue: carrierSize ?? "") ?? .unsure,
+              toldDaysBefore: NoticeTiming(rawValue: toldDaysBefore ?? "") ?? .unsure,
+              choseRefund: choseRefund ?? false, deviceRead: deviceRead?.read, cloudRead: cloudRead?.read,
+              chosenClass: chosenClass)
   }
 
   /// The flight number, or nil while it is blank (a draft keeps it null): the screens say pending.
@@ -22,6 +64,8 @@ nonisolated struct DelayCase: Decodable, Equatable, Identifiable, Sendable {
   var day: String? { incidentDate.flatMap { $0.isEmpty ? nil : $0 } }
   var done: Bool { state == "answered" }
 
+  /// A case is pending (draft) until its flight fields are filled.
+  var missing: [String] { missingVerdictFields(facts) }
 
   #if DEBUG
   /// The fields that turn a draft into an answered case, for tests and the -seedCases launch.
