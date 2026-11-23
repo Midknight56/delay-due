@@ -16,16 +16,12 @@ nonisolated struct DelayCase: Decodable, Equatable, Identifiable, Sendable {
     case createdAt = "created_at"
   }
 
-  /// The flight number, or nil while it is blank (null, or the defaults table's blank): the screens say pending.
-  var flight: String? { Self.filled(flightNo, blank: "flight_no") }
+  /// The flight number, or nil while it is blank (a draft keeps it null): the screens say pending.
+  var flight: String? { flightNo.flatMap { $0.isEmpty ? nil : $0 } }
   /// The incident day, or nil while it is blank, the same way.
-  var day: String? { Self.filled(incidentDate, blank: "incident_date") }
+  var day: String? { incidentDate.flatMap { $0.isEmpty ? nil : $0 } }
   var done: Bool { state == "answered" }
 
-  private static func filled(_ value: String?, blank key: String) -> String? {
-    guard let value, !value.isEmpty, value != CaseDefaults.table.draft[key]?.stringValue else { return nil }
-    return value
-  }
 
   #if DEBUG
   /// The fields that turn a draft into an answered case, for tests and the -seedCases launch.
