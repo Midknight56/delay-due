@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "f1b_reason.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "class",
+    "quote"
+  ],
+  "properties": {
+    "class": {
+      "type": "string",
+      "enum": [
+        "control",
+        "safety",
+        "outside",
+        "not_stated"
+      ]
+    },
+    "quote": {
+      "type": "string"
+    }
+  }
+}

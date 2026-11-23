@@ -1,11 +1,10 @@
-# Job DD-LOGIC: the rule pack and the plain code logic, shared with golden cases, replayed on Android
+# Job DD LOGIC, the rule pack and the plain code logic, shared with golden cases, replayed on Android
 
 Worktree: `C:\Users\adria\projects\delay-due-logic` (branch `dd-logic`, from main cc6a9b5).
 
 Read first, in full:
-- The spec: `C:\Users\adria\projects\shipatonv2-fb-lead\docs\contest-plans-2026-11-16\firebase-buildhybridai-2026\SPEC-DELAY-DUE.md`
-  (sections 4, 5, 6, 9 and 14 matter here).
-- The official text check: `C:\Users\adria\projects\shipatonv2-fb-lead\docs\contest-plans-2026-11-16\firebase-buildhybridai-2026\build\lanes\DELAY-DUE-RULES-CHECK.md`
+- The app spec in the plan folder (sections 4, 5, 6, 9 and 14 matter here).
+- The official text check in the plan folder
   (13 rows with the exact words, section numbers, the source URL and the read date).
 - The record shape: `shared/schemas/case.schema.json` and `shared/schemas/domain_enums.json` (another team owns
   these and `firebase/`, `configs/`, `tools/rules-test`, `shared/tables/*.domain.json`: read them, do not edit them;

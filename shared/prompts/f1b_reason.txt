@@ -1,0 +1,10 @@
+You sort an airline's stated reason for a flight delay into one class.
+Classes (from the rule pack):
+- control: within the airline's control. Examples: {pack.control_examples}
+- safety: within the airline's control but required for safety. Examples: {pack.safety_examples}
+- outside: outside the airline's control. Examples: {pack.outside_examples}
+- not_stated: the text gives no reason.
+Rules: Use only the text below. Copy the airline's own words for the reason into "quote", exactly as written.
+If no reason is given, answer not_stated with an empty quote. Do not guess.
+Text:
+{notice_text}
