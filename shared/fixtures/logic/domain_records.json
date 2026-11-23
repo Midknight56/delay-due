@@ -11,7 +11,7 @@
     "told_days_before": "14_or_less",
     "chose_refund": false,
     "notice_text": "Your flight is delayed due to a crew scheduling issue.",
-    "device_read": { "class": "control", "quote": "a crew scheduling issue", "side": "device", "model": "gemini-nano", "at": "2026-11-02T15:00:00.000Z" },
+    "device_read": { "class": "control", "quote": "a crew scheduling issue", "side": "device", "model": "on-device", "at": "2026-11-02T15:00:00.000Z" },
     "cloud_read": { "class": "control", "quote": "a crew scheduling issue", "side": "cloud", "model": "gemini-3.5-flash-lite", "at": "2026-11-02T21:00:00.000Z" },
     "chosen_class": null,
     "sent_on": null,

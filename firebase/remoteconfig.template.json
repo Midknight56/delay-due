@@ -47,6 +47,27 @@
       "description": "Ordered models for heavy requests.",
       "valueType": "STRING"
     },
+    "android_model_option": {
+      "defaultValue": {
+        "value": "PREVIEW"
+      },
+      "description": "On device model category on Android: PREVIEW, PREVIEW_FAST or STABLE.",
+      "valueType": "STRING"
+    },
+    "second_reader_enabled": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "description": "Cloud second reader of the airline notice. False keeps the device answer only.",
+      "valueType": "BOOLEAN"
+    },
+    "notice_max_chars": {
+      "defaultValue": {
+        "value": "2000"
+      },
+      "description": "Longest notice text sent to a model. Keeps device calls under 4,000 tokens.",
+      "valueType": "NUMBER"
+    },
     "queue_min_gap_ms": {
       "defaultValue": {
         "value": "4000"

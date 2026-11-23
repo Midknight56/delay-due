@@ -57,7 +57,7 @@ Each list has 2 to 8 distinct `#RRGGBB` colours in chart order. Each colour must
 have at least 3:1 contrast against the palette's `surface` in the mode where it
 is used. Draw the chart on that surface. The tool checks every palette.
 
-Add a `series.dark` list to set dark-mode chart colours. When it is absent, dark
+Add a `series.dark` list to set dark mode chart colours. When it is absent, dark
 mode uses `series.light`, which must then pass on both surfaces. When the
 palette has only light roles, both modes use the light surface.
 
