@@ -32,7 +32,7 @@ final class AIService {
   let backend: any ModelBackend
   let ledger = Ledger()
   let config: KitConfig
-  private let router: HybridRouter
+  let router: HybridRouter
   #if DEBUG
   var autoScript = false
   #endif

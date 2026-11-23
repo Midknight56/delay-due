@@ -15,6 +15,9 @@ struct Rig {
   }
 
   static let sharedURL = Bundle.main.url(forResource: "shared", withExtension: nil)!
+
+  /// The scripted model the rig's app runs on.
+  var backend: FakeBackend { app.ai.backend as! FakeBackend }
 }
 
 @MainActor
