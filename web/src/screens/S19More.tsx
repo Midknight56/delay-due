@@ -152,6 +152,7 @@ export function More({ sheet }: { sheet: string | null }) {
       {s.offline.updateReady && <div class="row-line"><span class="grow small">{t('offline.update')}</span><Button small onClick={() => { if (!applyUpdate('more')) toast(t('offline.update_wait')); }}>{t('offline.update_go')}</Button></div>}
       <div class="list">
         <button class="rowlink" onClick={() => go('model')}><span class="grow">{t('more.model')}</span></button>
+        <button class="rowlink" onClick={() => go('rule-pack')}><span class="grow">{t('pack.title')}</span></button>
         <div class="card">
           <Switch id="sw-cloud" on={s.consent.cloud_help_on && !reason} label={t('more.cloud')} disabled={!!reason && !s.consent.cloud_help_on && closed !== 'country_missing' && closed !== 'age'}
             onChange={async (v) => { await saveConsent({ cloud_help_on: v }); app.telemetry.log('cloud_switch', { on: v ? '1' : '0' }); }} />

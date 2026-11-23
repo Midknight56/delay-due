@@ -2,10 +2,12 @@ import type { Job, JobHandler } from '@kit';
 import { app } from '../app/core';
 import { sha256Hex } from '../data/journal';
 import { jobDoc } from '../data/jobDoc';
+import { readTariffJob } from './tariff';
+import { tariffFeature } from './features';
 
 /** Add a handler for each queued feature an app introduces. */
 export function jobHandlers(): Record<string, JobHandler> {
-  return {};
+  return { [tariffFeature]: readTariffJob };
 }
 
 async function jobDocumentId(id: string): Promise<string> {

@@ -96,11 +96,14 @@ private fun ShellContent(
                             onOpenLedger = { nav.to(Screen.LedgerScreen) },
                             onOpenWhatGoesUp = { ask -> nav.to(Screen.WhatGoesUpScreen(ask)) },
                             onOpenAbout = { nav.to(Screen.AboutScreen) },
+                            onOpenRulePack = { nav.to(Screen.RulePack) },
                             onOpenHome = { nav.replace(Screen.Main(MainTab.Home)) },
                         )
                     }
                 }
-                is Screen.Case -> CaseScreen(ws.domainRecords["cases/${currentScreen.id}"], currentScreen, nav)
+                is Screen.Case -> CaseScreen(core, ws, currentScreen, nav)
+                Screen.RulePack -> RulePackScreen(core, nav)
+                is Screen.TariffCard -> TariffCardScreen(ws.domainRecords["cards/${currentScreen.id}"], nav)
                 is Screen.GateScreen -> ScreensModel(core = core, onBack = { nav.back() })
                 is Screen.WhatGoesUpScreen -> ScreensWhatGoesUp(core = core, onBack = { nav.back() }, ask = currentScreen.ask)
                 is Screen.LedgerScreen -> ScreensLedger(core = core, onBack = { nav.back() })

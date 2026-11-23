@@ -33,6 +33,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -197,6 +198,7 @@ class Core(val env: Env) {
     init {
         AppFeatures.forEach(router::register)
         registerModelTest()
+        registerTariff()
     }
 
     val prefs: Prefs get() = priv.value.prefs ?: Prefs(deviceId = env.deviceId)
@@ -424,13 +426,19 @@ class Core(val env: Env) {
             val path = "$root/$key"
             val target = domain.target(path)?.takeIf { it.collection != null } ?: continue
             val sent = snapshot.domainRecords[key]
-            val after = sent?.let { domain.body(target, it) }
-            when (env.account.applyDomain(path, snapshot.domainBases[key], after)) {
+            val base = snapshot.domainBases[key]
+            val revision = revisionOf(base)?.plus(1).takeIf { target.kind == "cases" }
+            val write = if (sent != null && revision != null) JsonObject(sent + ("revision" to JsonPrimitive(revision))) else sent
+            val after = write?.let { domain.body(target, it) }
+            when (env.account.applyDomain(path, base, after)) {
                 DomainWrite.ACKNOWLEDGED -> synchronized(wsLock) {
                     val current = ws.value
                     if (!syncsWorkspace(uid, id, current)) return@synchronized
                     val next = if (current.domainRecords[key] == sent) {
-                        current.copy(unsynced = current.unsynced - key, domainBases = current.domainBases - key)
+                        current.copy(
+                            unsynced = current.unsynced - key, domainBases = current.domainBases - key,
+                            domainRecords = if (write == null) current.domainRecords else current.domainRecords + (key to write),
+                        )
                     } else current.copy(domainBases = current.domainBases + (key to after))
                     if (saveLocked(next)) {
                         conflictsFlow.value -= key

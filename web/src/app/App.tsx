@@ -10,6 +10,8 @@ import appInfo from '@shared/tables/app.json';
 import { Tour } from '../screens/S01Tour';
 import { Setup } from '../screens/S02Setup';
 import { CaseWorkspace } from '../screens/S04Case';
+import { RulePack } from '../screens/S11Pack';
+import { TariffCard } from '../screens/S12Card';
 import { More } from '../screens/S19More';
 import { ModelScreen } from '../screens/S20Model';
 import { WhatGoesUp, UpLog } from '../screens/S21Up';
@@ -85,6 +87,8 @@ function Screen({ r }: { r: Route }) {
     case 'setup': return <Setup />;
     case 'home':
     case 'case': return <CaseWorkspace route={r} />;
+    case 'rule-pack': return <RulePack />;
+    case 'tariff-card': return <TariffCard id={r.id} />;
     case 'more': return <More sheet={r.q.get('sheet')} />;
     case 'model': return <ModelScreen />;
     case 'up': return <UpLog />;

@@ -175,6 +175,26 @@
       "path": "/?fake=1#/more"
     },
     {
+      "name": "S11 Rule pack",
+      "path": "/?fake=1#/more",
+      "steps": [
+        { "click": "button:has-text(\"Rule pack\")" },
+        { "waitFor": "[data-screen=S11] .rule-source" }
+      ]
+    },
+    {
+      "name": "S12 Tariff card",
+      "path": "/?fake=1#/more",
+      "steps": [
+        {
+          "eval": "(async () => { const { repo } = window.__shell; await repo.saveTariffCards(repo.snap().workspace.id, [{ id: 'sample-card', topic: 'Receipts', quote: 'Keep the receipt.', page: 1, source_name: 'Example terms' }]); })()"
+        },
+        { "click": "button:has-text(\"Rule pack\")" },
+        { "click": "a:has-text(\"Receipts\")" },
+        { "waitFor": "[data-screen=S12] blockquote" }
+      ]
+    },
+    {
       "name": "Model",
       "path": "/?fake=1#/model"
     },
