@@ -1,0 +1,93 @@
+import XCTest
+
+/// DD-SCREENS-2 walks: the Flight sheet's check and paste, the Words sheet's read, and the Verdict ticket.
+final class CaseSheetsTests: XCTestCase {
+  /// A bad number keeps the sheet open with its line; a pasted booking fills the fields and says so; Save closes the
+  /// sheet and the Case page shows the flight and what the verdict still needs.
+  func testTheFlightSheetChecksPastesAndSaves() {
+    let app = launch("-offline", "-seed")
+    XCTAssertTrue(app.buttons["cases.new"].waitForExistence(timeout: 5))
+    app.buttons["cases.new"].tap()
+    app.buttons["case.flight"].tap()
+    let number = app.textFields["flight.number"]
+    XCTAssertTrue(number.waitForExistence(timeout: 5))
+    number.tap()
+    number.typeText("Z")
+    tapDown(app, app.buttons["flight.save"])
+    XCTAssertTrue(app.staticTexts["Enter a flight number with 2 to 8 letters or digits."].waitForExistence(timeout: 5))
+    shot("S05-flight-error")
+    app.swipeDown()
+    app.buttons["flight.paste"].tap()
+    let paste = app.textViews["flight.paste_text"]
+    XCTAssertTrue(paste.waitForExistence(timeout: 5))
+    paste.tap()
+    paste.typeText("Booking Q4H7T2 flight AC123")
+    app.buttons["flight.read_paste"].tap()
+    XCTAssertTrue(app.staticTexts["Read from your paste"].waitForExistence(timeout: 5))
+    XCTAssertEqual(number.value as? String, "AC123")
+    shot("S05-flight-pasted")
+    tapDown(app, app.buttons["flight.save"])
+    XCTAssertTrue(app.staticTexts["sheet.title"].waitForNonExistence(timeout: 5), "saved and closed")
+    XCTAssertTrue(app.buttons["case.flight"].label.contains("AC123"), app.buttons["case.flight"].label)
+    XCTAssertTrue(app.buttons["case.verdict"].label.contains("Add the actual arrival first."), app.buttons["case.verdict"].label)
+    shot("S04-case-flight")
+  }
+
+  /// The answered sample case: the notice is read on the device, the Verdict opens on its own with the ticket, Why shows
+  /// the rule rows and Change answer offers every class.
+  func testConfirmedWordsOpenTheVerdictTicket() {
+    let app = launch("-offline", "-seed", "-seedCases")
+    XCTAssertTrue(app.staticTexts["Cases"].waitForExistence(timeout: 5))
+    app.buttons["Done"].tap()
+    app.buttons["cases.row.answered"].tap()
+    app.buttons["case.words"].tap()
+    let words = app.textViews["words.text"]
+    XCTAssertTrue(words.waitForExistence(timeout: 5))
+    words.tap()
+    words.typeText("Crew scheduling error")
+    shot("S06-words")
+    tapDown(app, app.buttons["words.confirm"])
+    let amount = app.staticTexts["verdict.amount"]
+    XCTAssertTrue(amount.waitForExistence(timeout: 10), "the Verdict sheet opens after the read")
+    XCTAssertEqual(app.staticTexts["sheet.title"].label, "Verdict")
+    XCTAssertEqual(amount.label, "Large $400 / Small $125")
+    XCTAssertEqual(app.staticTexts["verdict.minutes"].label, "4 h 10 min late")
+    XCTAssertTrue(app.staticTexts["The airline says: 'Crew scheduling error'. This reads as: within the airline's control."].exists)
+    shot("S07-verdict")
+    tapDown(app, app.buttons["verdict.why"])
+    let rule = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Section ")).firstMatch
+    XCTAssertTrue(rule.waitForExistence(timeout: 5), "Why shows the rule rows")
+    shot("S07-verdict-why")
+    app.swipeDown()
+    tapDown(app, app.buttons["verdict.change"])
+    for value in ["control", "safety", "outside", "not_stated"] {
+      XCTAssertTrue(app.buttons["verdict.pick_\(value)"].waitForExistence(timeout: 5), value)
+    }
+    tapDown(app, app.buttons["verdict.pick_outside"])
+    XCTAssertTrue(amount.waitForExistence(timeout: 5))
+    XCTAssertTrue(app.staticTexts["No amount under section 19"].exists || amount.label.hasPrefix("No amount"), amount.label)
+    app.buttons["Close"].tap()
+    XCTAssertTrue(app.buttons["case.words"].label.contains("Notice confirmed"), app.buttons["case.words"].label)
+    shot("S04-case-verdict")
+  }
+
+  private func tapDown(_ app: XCUIApplication, _ element: XCUIElement) {
+    for _ in 0..<6 where !element.isHittable { app.swipeUp() }
+    element.tap()
+  }
+
+  private func shot(_ name: String) {
+    let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+    attachment.name = name
+    attachment.lifetime = .keepAlways
+    add(attachment)
+  }
+
+  private func launch(_ flags: String...) -> XCUIApplication {
+    continueAfterFailure = false
+    let app = XCUIApplication()
+    app.launchArguments = ["-fresh", "-fakeModel"] + flags
+    app.launch()
+    return app
+  }
+}

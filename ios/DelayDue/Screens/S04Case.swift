@@ -1,3 +1,4 @@
+import DelayLogic
 import SwiftUI
 
 /// The six parts of a case, in the order the Case page shows them; each opens its own sheet (S05 to S10).
@@ -41,7 +42,7 @@ struct CaseScreen: View {
                 HStack(spacing: T.gap) {
                   VStack(alignment: .leading, spacing: T.space.tight) {
                     Text(section.title).font(T.bodyBold).foregroundStyle(T.p.text)
-                    Text(S.t("case.empty")).font(T.small).foregroundStyle(T.p.secondText)
+                    Text(status(section, record) ?? S.t("case.empty")).font(T.small).foregroundStyle(T.p.secondText)
                   }
                   Spacer(minLength: 0)
                   Image(systemName: T.icon.chevronRight).foregroundStyle(T.p.secondText).accessibilityHidden(true)
@@ -59,6 +60,16 @@ struct CaseScreen: View {
       }
       .frame(maxWidth: .infinity, alignment: .leading)
       .padding(T.edge)
+    }
+  }
+
+  /// The line under each block (web S04Case statuses); nil says Not filled yet.
+  private func status(_ section: CaseSection, _ record: DelayCase) -> String? {
+    switch section {
+    case .flight: record.flight
+    case .words: record.noticeText?.isEmpty == false ? S.t("words.saved") : nil
+    case .verdict: VerdictWords.status(record)
+    case .evidence, .letter, .reminders: nil
     }
   }
 }

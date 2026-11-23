@@ -1,3 +1,4 @@
+import DelayLogic
 import SwiftUI
 
 /// S03 Cases: New delay, the Open and Done filter, and one row per case with its flight, date and state.
@@ -58,7 +59,11 @@ struct CaseRow: View {
           }
           Spacer(minLength: 0)
           ChipView(text: S.t("cases.state_\(record.state)"), kind: record.done ? .device : .plain)
-          // Days left to claim join this row in a later job (the web row keeps its data-claim-time slot).
+          if let left = CaseTables.pack.daysLeft(incidentDate: record.day, today: Dates.today()), !record.done {
+            ChipView(text: left < 0 ? S.t("cases.claim_passed") : S.t("cases.days_left", ["count": left]),
+                     kind: left < 0 ? .error : .plain)
+              .accessibilityIdentifier("cases.days_left")
+          }
           Image(systemName: T.icon.chevronRight).foregroundStyle(T.p.secondText).accessibilityHidden(true)
         }
       }
