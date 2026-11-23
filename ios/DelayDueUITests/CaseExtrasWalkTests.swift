@@ -21,7 +21,7 @@ final class CaseExtrasWalkTests: XCTestCase {
     XCTAssertTrue(app.buttons["case.evidence"].label.contains("1 evidence entry"), app.buttons["case.evidence"].label)
     tapDown(app, app.buttons["case.reminders"])
     XCTAssertTrue(app.staticTexts["Claim by"].waitForExistence(timeout: 5))
-    shot("S10-reminders")
+    shot("S10-reminders-answered")
     app.buttons["Close"].tap()
     shot("S04-case-extras")
   }
@@ -33,7 +33,8 @@ final class CaseExtrasWalkTests: XCTestCase {
     tapDown(app, app.buttons["Rule pack"])
     XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Version ")).firstMatch
       .waitForExistence(timeout: 5))
-    XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Section ")).firstMatch.exists)
+    let section = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Section 19(1)(a)")).firstMatch
+    XCTAssertTrue(section.exists, "the section keeps its lower case letters")
     shot("S11-pack")
     app.buttons["Load your airline's tariff"].tap()
     XCTAssertTrue(app.buttons["Tariff file"].waitForExistence(timeout: 5))

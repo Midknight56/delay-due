@@ -40,7 +40,9 @@ struct RulePackScreen: View {
       ForEach(pack.rules, id: \.id) { rule in
         CardBox {
           VStack(alignment: .leading, spacing: T.space.tight) {
-            SectionTitle(S.t("pack.section", ["section": rule.section]))
+            // Not a SectionTitle: its capitals would turn 19(1)(a)(i) into 19(1)(A)(I), a different citation.
+            Text(S.t("pack.section", ["section": rule.section])).font(T.smallBold).foregroundStyle(T.p.secondText)
+              .accessibilityAddTraits(.isHeader)
             ForEach(rule.quotes.indices, id: \.self) { index in
               Text(rule.quotes[index]).font(T.body).foregroundStyle(T.p.text).textSelection(.enabled)
             }
