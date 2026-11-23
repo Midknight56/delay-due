@@ -1,0 +1,221 @@
+{
+  "id": "ca-appr",
+  "name": "Canada Air Passenger Protection Regulations",
+  "version": "2026.11.22",
+  "currency": "CAD",
+  "compensation_article": "19",
+  "classes": {
+    "control": {
+      "definition": "Within the carrier’s control and not required for safety purposes.",
+      "section": "12(1)"
+    },
+    "safety": {
+      "definition": "Within the carrier’s control but required for safety purposes.",
+      "section": "11(1)"
+    },
+    "outside": {
+      "definition": "Due to situations outside the carrier’s control.",
+      "section": "10(1)"
+    }
+  },
+  "control_examples": [
+    {
+      "text": "A crew scheduling error",
+      "origin": "plain_example"
+    },
+    {
+      "text": "A delay caused by scheduled maintenance",
+      "origin": "plain_example"
+    }
+  ],
+  "safety_examples": [
+    {
+      "text": "safety decisions made within the authority of the pilot of the aircraft",
+      "origin": "regulation",
+      "section": "1(1)"
+    },
+    {
+      "text": "An unexpected mechanical problem that reduces passenger safety and requires immediate repair",
+      "origin": "plain_example"
+    }
+  ],
+  "outside_examples": [
+    {
+      "text": "meteorological conditions or natural disasters that make the safe operation of the aircraft impossible",
+      "origin": "regulation",
+      "section": "10(1)(c)"
+    },
+    {
+      "text": "instructions from air traffic control",
+      "origin": "regulation",
+      "section": "10(1)(d)"
+    },
+    {
+      "text": "a medical emergency",
+      "origin": "regulation",
+      "section": "10(1)(h)"
+    },
+    {
+      "text": "a collision with wildlife",
+      "origin": "regulation",
+      "section": "10(1)(i)"
+    }
+  ],
+  "rules": [
+    {
+      "id": "large_first_tier",
+      "value": {
+        "minimum_minutes": 180,
+        "amount": 400
+      },
+      "section": "19(1)(a)(i)",
+      "quote": "$400, if the arrival of the passenger’s flight at the destination that is indicated on the original ticket is delayed by three hours or more, but less than six hours",
+      "source": "https://laws-lois.justice.gc.ca/eng/regulations/SOR-2019-150/FullText.html",
+      "read_date": "2026-11-22"
+    },
+    {
+      "id": "large_second_tier",
+      "value": {
+        "minimum_minutes": 360,
+        "amount": 700
+      },
+      "section": "19(1)(a)(ii)",
+      "quote": "$700, if the arrival of the passenger’s flight at the destination that is indicated on the original ticket is delayed by six hours or more, but less than nine hours",
+      "source": "https://laws-lois.justice.gc.ca/eng/regulations/SOR-2019-150/FullText.html",
+      "read_date": "2026-11-22"
+    },
+    {
+      "id": "large_third_tier",
+      "value": {
+        "minimum_minutes": 540,
+        "amount": 1000
+      },
+      "section": "19(1)(a)(iii)",
+      "quote": "$1,000, if the arrival of the passenger’s flight at the destination that is indicated on the original ticket is delayed by nine hours or more",
+      "source": "https://laws-lois.justice.gc.ca/eng/regulations/SOR-2019-150/FullText.html",
+      "read_date": "2026-11-22"
+    },
+    {
+      "id": "small_tiers",
+      "value": [
+        {
+          "minimum_minutes": 180,
+          "amount": 125
+        },
+        {
+          "minimum_minutes": 360,
+          "amount": 250
+        },
+        {
+          "minimum_minutes": 540,
+          "amount": 500
+        }
+      ],
+      "section": "19(1)(b)",
+      "quote": [
+        "$125, if the arrival of the passenger’s flight at the destination that is indicated on the original ticket is delayed by three hours or more, but less than six hours",
+        "$250, if the arrival of the passenger’s flight at the destination that is indicated on the original ticket is delayed by six hours or more, but less than nine hours",
+        "$500, if the arrival of the passenger’s flight at the destination that is indicated on the original ticket is delayed by nine hours or more"
+      ],
+      "source": "https://laws-lois.justice.gc.ca/eng/regulations/SOR-2019-150/FullText.html",
+      "read_date": "2026-11-22"
+    },
+    {
+      "id": "refund",
+      "value": {
+        "large": 400,
+        "small": 125
+      },
+      "section": "19(2)",
+      "quote": [
+        "if paragraph 12(2)(d) or (3)(d) applies to a carrier and the passenger’s ticket is refunded in accordance with subsection 17(2), the carrier must provide a minimum compensation of",
+        "$400, in the case of a large carrier",
+        "$125, in the case of a small carrier"
+      ],
+      "source": "https://laws-lois.justice.gc.ca/eng/regulations/SOR-2019-150/FullText.html",
+      "read_date": "2026-11-22"
+    },
+    {
+      "id": "claim_limit",
+      "value": {
+        "anniversary_years": 1,
+        "days_before": 1,
+        "leap_day_anniversary": "February 28"
+      },
+      "section": "19(3)",
+      "quote": "a passenger must file a request for compensation with the carrier before the first anniversary of the day on which the flight delay or flight cancellation occurred",
+      "source": "https://laws-lois.justice.gc.ca/eng/regulations/SOR-2019-150/FullText.html",
+      "read_date": "2026-11-22"
+    },
+    {
+      "id": "answer_limit",
+      "value": {
+        "days_after_receipt": 30
+      },
+      "section": "19(4)",
+      "quote": "The carrier must, within 30 days after the day on which it receives the request, provide the compensation or an explanation as to why compensation is not payable.",
+      "source": "https://laws-lois.justice.gc.ca/eng/regulations/SOR-2019-150/FullText.html",
+      "read_date": "2026-11-22"
+    },
+    {
+      "id": "control_only",
+      "value": {
+        "eligible_class": "control"
+      },
+      "section": "12(1)",
+      "quote": "this section applies to a carrier when there is delay, cancellation or denial of boarding that is within the carrier’s control but is not referred to in subsections 11(1) or (2)",
+      "source": "https://laws-lois.justice.gc.ca/eng/regulations/SOR-2019-150/FullText.html",
+      "read_date": "2026-11-22"
+    },
+    {
+      "id": "delay_notice",
+      "value": {
+        "max_days": 14
+      },
+      "section": "12(2)(d)",
+      "quote": "if a passenger is informed 14 days or less before the departure time on their original ticket that the arrival of their flight at the destination that is indicated on that original ticket will be delayed, provide the minimum compensation for inconvenience in the manner set out in section 19.",
+      "source": "https://laws-lois.justice.gc.ca/eng/regulations/SOR-2019-150/FullText.html",
+      "read_date": "2026-11-22"
+    },
+    {
+      "id": "cancellation_notice",
+      "value": {
+        "max_days": 14
+      },
+      "section": "12(3)(d)",
+      "quote": "if a passenger is informed of the cancellation 14 days or less before the departure time that is indicated on their original ticket, provide the minimum compensation for inconvenience in the manner set out in section 19.",
+      "source": "https://laws-lois.justice.gc.ca/eng/regulations/SOR-2019-150/FullText.html",
+      "read_date": "2026-11-22"
+    },
+    {
+      "id": "carrier_size",
+      "value": {
+        "large_min_passengers_per_year": 2000000,
+        "prior_calendar_years": 2,
+        "sizes": [
+          "large",
+          "small",
+          "unsure"
+        ]
+      },
+      "section": "1(2)",
+      "quote": [
+        "large carrier means a carrier that has transported a worldwide total of two million passengers or more during each of the two preceding calendar years",
+        "small carrier means any carrier that is not a large carrier"
+      ],
+      "source": "https://laws-lois.justice.gc.ca/eng/regulations/SOR-2019-150/FullText.html",
+      "read_date": "2026-11-22"
+    },
+    {
+      "id": "original_ticket_arrival",
+      "value": {
+        "scheduled": "Scheduled arrival at the destination on the original ticket.",
+        "actual": "Actual arrival at that destination, using the replacement booking for a cancellation."
+      },
+      "section": "19(1)",
+      "quote": "the arrival of the passenger’s flight at the destination that is indicated on the original ticket",
+      "source": "https://laws-lois.justice.gc.ca/eng/regulations/SOR-2019-150/FullText.html",
+      "read_date": "2026-11-22"
+    }
+  ]
+}

@@ -52,7 +52,15 @@
       "$ref": "domain_enums.json#/$defs/time"
     },
     "actual_arrival": {
-      "$ref": "domain_enums.json#/$defs/time"
+      "anyOf": [
+        {
+          "$ref": "domain_enums.json#/$defs/time"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Null only for a cancellation with no new flight."
     },
     "carrier_size": {
       "$ref": "domain_enums.json#/$defs/carrier_size"
@@ -230,6 +238,23 @@
         }
       ],
       "description": "Device only. Exclude from sync and cloud bodies."
+    }
+  },
+  "if": {
+    "properties": {
+      "incident_type": {
+        "const": "delay"
+      }
+    },
+    "required": [
+      "incident_type"
+    ]
+  },
+  "then": {
+    "properties": {
+      "actual_arrival": {
+        "type": "string"
+      }
     }
   }
 }

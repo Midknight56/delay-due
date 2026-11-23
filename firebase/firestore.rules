@@ -70,7 +70,8 @@ service cloud.firestore {
                            'revision','amount','claim_by','answer_due','delay_minutes'])
         && recordId(d.id) && d.id == caseId && d.pack == 'ca-appr'
         && d.incident_type in ['delay', 'cancellation'] && str(d.flight_no, 2, 8) && day(d.incident_date)
-        && timeWithZone(d.sched_arrival) && timeWithZone(d.actual_arrival)
+        && timeWithZone(d.sched_arrival)
+        && (timeWithZone(d.actual_arrival) || (d.actual_arrival == null && d.incident_type == 'cancellation'))
         && d.carrier_size in ['large', 'small', 'unsure'] && d.told_days_before in ['over_14', '14_or_less', 'unsure']
         && d.chose_refund is bool && str(d.notice_text, 0, 4000)
         && (d.device_read == null || validRead(d.device_read)) && (d.cloud_read == null || validRead(d.cloud_read))

@@ -23,4 +23,17 @@ class AppAssetsTest {
     @Test fun testFixturesStayOutOfTheApp() {
         assertTrue(runCatching { assets.open("shared/fixtures/sync-payloads/android.json").close() }.isFailure)
     }
+
+    @Test fun delayRulesAndPromptsShipAsSharedAssets() {
+        for (path in listOf(
+            "rules/ca-appr.json",
+            "schemas/domain_enums.json",
+            "schemas/ai/f1b_reason.schema.json",
+            "schemas/ai/f6_letter.schema.json",
+            "prompts/f1b_reason.txt",
+            "prompts/f6_letter.txt",
+        )) {
+            assertTrue(assets.open("shared/$path").use { it.read() } >= 0, "Empty app asset: shared/$path")
+        }
+    }
 }

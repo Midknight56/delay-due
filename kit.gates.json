@@ -30,6 +30,8 @@
       "VITE_RECAPTCHA_ENTERPRISE_SITE_KEY"
     ],
     "testMode": "e2e",
-    "markers": []
+    "markers": [
+      "Test model response."
+    ]
   }
 }
