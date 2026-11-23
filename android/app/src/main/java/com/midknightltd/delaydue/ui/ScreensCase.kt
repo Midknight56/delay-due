@@ -26,13 +26,15 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import com.midknightltd.delaydue.data.Core
+import com.midknightltd.delaydue.data.Workspace
 import com.midknightltd.delaydue.data.caseField
-import com.midknightltd.delaydue.data.caseVerdict
 import com.midknightltd.delaydue.data.caseText
+import com.midknightltd.delaydue.data.caseVerdict
+import com.midknightltd.delaydue.data.evidence
 import com.midknightltd.delaydue.data.requestSecond
 import kotlinx.coroutines.launch
-import kotlinx.serialization.json.JsonObject
 
 enum class CaseSection(val word: String) {
     Flight("case.flight"),
@@ -44,7 +46,10 @@ enum class CaseSection(val word: String) {
 }
 
 @Composable
-fun CaseScreen(core: Core, workspace: String?, record: JsonObject?, screen: Screen.Case, nav: NavState) {
+fun CaseScreen(core: Core, workspace: Workspace, screen: Screen.Case, nav: NavState) {
+    val record = workspace.domainRecords["cases/${screen.id}"]
+    val workspaceId = workspace.record?.id
+    val events = workspace.evidence(screen.id)
     val sheet = screen.sheet
     val preview by core.sheetFlow.collectAsState()
     val scope = rememberCoroutineScope()
@@ -69,7 +74,9 @@ fun CaseScreen(core: Core, workspace: String?, record: JsonObject?, screen: Scre
                     CaseSection.Flight -> record.caseText("flight_no")
                     CaseSection.Words -> if (hasNotice) S("words.saved") else null
                     CaseSection.Verdict -> verdictStatus
-                    else -> null
+                    CaseSection.Evidence -> evidenceSummary(events.size)
+                    CaseSection.Reminders -> reminderSummary(record, core.today())
+                    CaseSection.Letter -> null
                 }
                 CaseCard(modifier = Modifier.testTag("case-block"), onClick = { nav.to(screen.copy(sheet = section)) }) {
                     Text(S(section.word), style = Type.heading, modifier = Modifier.semantics { heading() })
@@ -78,27 +85,29 @@ fun CaseScreen(core: Core, workspace: String?, record: JsonObject?, screen: Scre
             }
         }
     }
-    if (record != null && sheet != null && workspace != null && preview == null) {
+    if (record != null && sheet != null && workspaceId != null && preview == null) {
         ThemedDialog(
             onDismissRequest = { nav.back() },
             modifier = Modifier.testTag("case-sheet"),
             title = { Text(S(sheet.word), style = Type.title) },
             confirmButton = { QuietButton(S("common.close"), onClick = { nav.back() }) },
-            text = if (sheet in listOf(CaseSection.Flight, CaseSection.Words, CaseSection.Verdict)) ({
-                Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+            text = if (sheet != CaseSection.Letter) ({
+                Column(Modifier.fillMaxWidth().heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(Tokens.gap)) {
                     when (sheet) {
-                        CaseSection.Flight -> FlightSheet(core, workspace, record) { nav.back() }
-                        CaseSection.Words -> WordsSheet(core, workspace, record) { nav.replaceCaseSheet(screen.copy(sheet = CaseSection.Verdict)) }
-                        CaseSection.Verdict -> VerdictSheet(core, workspace, record) {
+                        CaseSection.Flight -> FlightSheet(core, workspaceId, record) { nav.back() }
+                        CaseSection.Words -> WordsSheet(core, workspaceId, record) { nav.replaceCaseSheet(screen.copy(sheet = CaseSection.Verdict)) }
+                        CaseSection.Verdict -> VerdictSheet(core, workspaceId, record) {
                             if (!requesting) {
                                 requesting = true
                                 scope.launch {
-                                    try { core.requestSecond(workspace, record) } finally { requesting = false }
+                                    try { core.requestSecond(workspaceId, record) } finally { requesting = false }
                                 }
                             }
                         }
-                        else -> Unit
+                        CaseSection.Evidence -> EvidenceContents(core, workspaceId, screen.id, events)
+                        CaseSection.Reminders -> ReminderContents(core, workspaceId, record)
+                        CaseSection.Letter -> Unit
                     }
                 }
             }) else null,

@@ -7,6 +7,8 @@ import { caseVerdict } from '../data/cases';
 import { FlightSheet } from './S05Flight';
 import { WordsSheet } from './S06Words';
 import { VerdictSheet, verdictAmount, verdictMissingLine } from './S07Verdict';
+import { Evidence, evidenceSummary } from './S08Evidence';
+import { Reminders, reminderSummary } from './S10Reminders';
 
 const sections = ['flight', 'words', 'verdict', 'evidence', 'letter', 'reminders'] as const;
 type Section = typeof sections[number];
@@ -14,7 +16,8 @@ type Section = typeof sections[number];
 function Case({ id, sheet }: { id: string | undefined; sheet: Section | undefined }) {
   const path = `case/${id}`;
   const opened = useRef<Section | null>(null);
-  const record = useApp().snap.cases.find((item) => item.id === id);
+  const { snap } = useApp();
+  const record = snap.cases.find((item) => item.id === id);
   const verdict = record && caseVerdict(record);
   const statuses = record && verdict ? {
     flight: record.flight_no,
@@ -22,7 +25,9 @@ function Case({ id, sheet }: { id: string | undefined; sheet: Section | undefine
     verdict: verdictMissingLine(record) ?? verdictAmount(record, verdict) ?? (verdict.comparison === 'differ' ? t('verdict.differ')
       : verdict.reason === 'not_stated' ? t('verdict.no_reason') : verdict.reason ? t('verdict.flight_needed')
       : record.notice_text ? t('verdict.cannot_tell') : null),
-    evidence: null, letter: null, reminders: null,
+    evidence: evidenceSummary(snap.evidence.filter((event) => event.case_id === id).length),
+    letter: null,
+    reminders: reminderSummary(record),
   } : null;
   useEffect(() => { if (!sheet) opened.current = null; }, [sheet]);
 
@@ -53,6 +58,8 @@ function Case({ id, sheet }: { id: string | undefined; sheet: Section | undefine
         go(`${path}?sheet=verdict`, true);
       }} />}
       {sheet === 'verdict' && <VerdictSheet record={record} />}
+      {sheet === 'evidence' && <Evidence caseId={record.id} />}
+      {sheet === 'reminders' && <Reminders record={record} />}
     </Sheet>}
   </section>;
 }

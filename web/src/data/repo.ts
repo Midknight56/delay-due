@@ -4,7 +4,9 @@ import type { OwnerStore, Tx } from './ownerStore';
 import { childCollections, cloudBody, syncPath, validCloudRecord, type DomainRecord } from './schemas';
 import { pulledRecord } from './domainPull';
 import type { DomainRow, Tree, TreeRemote } from './syncRemote';
-import { caseVerdict, cleanCaseNotice, draftCase, type CaseRecord } from './cases';
+import { caseVerdict, cleanCaseNotice, draftCase, reminderChange, type CaseRecord, type ReminderEdit } from './cases';
+import { parseDay } from '@shared/logic/calendarDay';
+import type { TariffCard } from '@shared/logic/quote';
 
 export interface Workspace extends Record<string, unknown> {
   id: string;
@@ -31,7 +33,26 @@ export interface JobDoc extends Record<string, unknown> {
   updated_at: string;
 }
 
-export interface Snapshot { workspace: Workspace | null; jobs: JobDoc[]; cases: CaseRecord[] }
+export interface EvidenceRecord extends DomainRecord {
+  id: string;
+  case_id: string;
+  at: string;
+  kind: 'photo' | 'note';
+  text: string;
+  photo_local_id?: string;
+}
+
+export interface StoredCard extends DomainRecord, TariffCard { id: string; source_name: string }
+
+export interface Snapshot {
+  workspace: Workspace | null;
+  jobs: JobDoc[];
+  cases: CaseRecord[];
+  evidence: EvidenceRecord[];
+  cards: StoredCard[];
+}
+
+export const emptySnapshot: Snapshot = { workspace: null, jobs: [], cases: [], evidence: [], cards: [] };
 
 export const workspacePath = (id: string) => 'workspaces/' + id;
 const isWorkspace = (key: string) => /^workspaces\/[^/]+$/.test(key);
@@ -48,12 +69,12 @@ export function createRepo({ store, now = () => new Date().toISOString(), id = (
   id?: () => string;
   onWrite?: () => void;
 }) {
-  let snapshot: Snapshot = { workspace: null, jobs: [], cases: [] };
+  let snapshot = emptySnapshot;
   const subscribers = new Set<(value: Snapshot) => void>();
 
   async function load() {
     try {
-      const records = await store.all<Workspace | JobDoc | CaseRecord>('records');
+      const records = await store.all<DomainRecord>('records');
       const saved = records.find(({ key }) => isWorkspace(key));
       const workspace = saved?.value as Workspace | undefined;
       if (saved && !validCloudRecord(saved.key, cloudBody(saved.key, saved.value))) throw new Error('Invalid workspace record');
@@ -64,7 +85,15 @@ export function createRepo({ store, now = () => new Date().toISOString(), id = (
         .filter(({ key }) => key.startsWith(casePrefix) && !key.slice(casePrefix.length).includes('/'))
         .map(({ value }) => value as CaseRecord)
         .sort((a, b) => b.created_at.localeCompare(a.created_at) || a.id.localeCompare(b.id)) : [];
-      snapshot = { workspace: workspace ?? null, jobs, cases };
+      const root = workspace ? workspacePath(workspace.id) + '/' : '';
+      const evidence = workspace ? records
+        .filter(({ key }) => key.startsWith(root) && syncPath(key)?.kind === 'events')
+        .map(({ value }) => value as EvidenceRecord)
+        .sort((a, b) => b.at.localeCompare(a.at) || b.id.localeCompare(a.id)) : [];
+      const cards = workspace ? records
+        .filter(({ key }) => key.startsWith(root) && syncPath(key)?.kind === 'cards')
+        .map(({ value }) => value as StoredCard) : [];
+      snapshot = { workspace: workspace ?? null, jobs, cases, evidence, cards };
     } catch (error) {
       throw new LoadError(error);
     }
@@ -72,8 +101,8 @@ export function createRepo({ store, now = () => new Date().toISOString(), id = (
   }
 
   const root = async (tx: Tx) => (await tx.keys('records')).find(isWorkspace);
-  async function write<T>(fn: (tx: Tx) => Promise<T>) {
-    const result = await store.tx([...writeTables], fn);
+  async function write<T>(fn: (tx: Tx) => Promise<T>, blobs = false) {
+    const result = await store.tx(blobs ? [...writeTables, 'blobs'] : [...writeTables], fn);
     await load();
     onWrite?.();
     return result;
@@ -208,6 +237,47 @@ export function createRepo({ store, now = () => new Date().toISOString(), id = (
       const record = draftCase(newId(Date.parse(stamp)), stamp);
       await putDomainRecord(workspacePath(workspaceId) + '/cases/' + record.id, record);
       return record;
+    },
+    addEvidence(workspaceId: string, caseId: string, date: string, note: string, photo?: Blob) {
+      const noteText = note.trim();
+      if (!parseDay(date) || (!noteText && !photo)) throw new Error('Evidence needs a date and a note or photo');
+      return write(async (tx) => {
+        const workspace = workspacePath(workspaceId);
+        const parent = workspace + '/cases/' + caseId;
+        if (await root(tx) !== workspace || !await tx.get('records', parent)) throw new Error('Case changed');
+        const eventId = newId(Date.parse(now()));
+        const photoId = photo ? 'evidence/' + eventId : undefined;
+        const record: EvidenceRecord = {
+          id: eventId, case_id: caseId, at: date + 'T00:00:00.000Z', kind: photo ? 'photo' : 'note', text: noteText,
+          ...(photoId ? { photo_local_id: photoId } : {}),
+        };
+        if (photoId) tx.put('blobs', photoId, photo);
+        await recordChange(store, tx, parent + '/events/' + eventId, record);
+      }, !!photo);
+    },
+    evidencePhoto(evidence: EvidenceRecord) {
+      return evidence.photo_local_id ? store.get<Blob>('blobs', evidence.photo_local_id) : Promise.resolve(undefined);
+    },
+    saveReminder(workspaceId: string, caseId: string, edit: ReminderEdit, date: string) {
+      return write(async (tx) => {
+        const workspace = workspacePath(workspaceId);
+        const path = workspace + '/cases/' + caseId;
+        const record = await tx.get<CaseRecord>('records', path);
+        const change = record && reminderChange(record, edit, date);
+        if (await root(tx) !== workspace || !record || !change || record.revision >= 1_000_000) return false;
+        await recordChange(store, tx, path, { ...record, ...change, revision: record.revision + 1, updated_at: now() });
+        return true;
+      });
+    },
+    saveTariffCards(workspaceId: string, rows: StoredCard[]) {
+      return write(async (tx) => {
+        const workspace = workspacePath(workspaceId);
+        if (await root(tx) !== workspace) throw new Error('Workspace changed');
+        for (const row of rows) {
+          const path = workspace + '/cards/' + row.id;
+          if (!await tx.get('records', path)) await recordChange(store, tx, path, row);
+        }
+      });
     },
     pullTree(tree: Tree, stillCurrent: () => boolean = () => true) {
       return savePull(tree.workspace, tree.children ?? [], stillCurrent);

@@ -11,6 +11,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
 import com.midknightltd.delaydue.debug.DebugWorld
 import com.midknightltd.delaydue.logic.TestShared
 import kotlinx.coroutines.CoroutineScope
@@ -61,7 +62,7 @@ class DelayCasesTest {
         val nodes = rule.onAllNodesWithTag("case-block").fetchSemanticsNodes()
         assertEquals(blocks, nodes.map { it.config[SemanticsProperties.Text].first().text })
         val missing = "Add the flight number, incident date, scheduled arrival, and actual arrival first."
-        assertEquals(blocks.map { if (it == "Verdict") missing else "Not filled yet" },
+        assertEquals(listOf("Not filled yet", "Not filled yet", missing, "No evidence yet", "Not filled yet", "No reminders due"),
             nodes.map { it.config[SemanticsProperties.Text].last().text })
         for (title in blocks) {
             rule.onNode(hasText(title) and hasClickAction()).performScrollTo().performClick()
@@ -97,6 +98,59 @@ class DelayCasesTest {
         rule.onNode(hasText("Nov 2, 2026") and hasClickAction()).assertExists()
         row.performClick()
         rule.onNodeWithTag("case-screen").assertExists()
+    }
+
+    @Test fun evidenceSavesAndListsTheNewestDateFirst() {
+        val world = openCase()
+        rule.onNode(hasText("Evidence") and hasClickAction()).performScrollTo().performClick()
+        rule.onNodeWithTag("evidence-date").performTextReplacement("2026-02-12")
+        rule.onNodeWithTag("evidence-note").performTextReplacement("Gate board")
+        rule.onNodeWithText("Add note").performClick()
+        rule.waitUntil { world.core.workspace.value.domainRecords.keys.count { "/events/" in it } == 1 }
+        rule.onNodeWithTag("evidence-date").performTextReplacement("2026-02-15")
+        rule.onNodeWithTag("evidence-note").performTextReplacement("Boarding announced")
+        rule.onNodeWithText("Add note").performClick()
+        rule.waitUntil { world.core.workspace.value.domainRecords.keys.count { "/events/" in it } == 2 }
+        val rows = rule.onAllNodesWithTag("evidence-entry").fetchSemanticsNodes()
+        assertEquals(listOf("Boarding announced", "Gate board"), rows.map { it.config[SemanticsProperties.Text].last().text })
+        assertEquals(2, world.core.workspace.value.domainRecords.keys.count { "/events/" in it })
+    }
+
+    @Test fun remindersSaveReceiptAndMoveTheAnsweredCaseToDone() {
+        val world = openCase()
+        val (path, draft) = world.core.workspace.value.domainRecords.entries.single()
+        rule.runOnIdle {
+            assertTrue(world.core.recordDomainChange(path, JsonObject(draft + mapOf(
+                "flight_no" to JsonPrimitive("ZZ123"),
+                "incident_date" to JsonPrimitive("2025-04-15"),
+                "sched_arrival" to JsonPrimitive("2025-04-15T10:00:00Z"),
+                "actual_arrival" to JsonPrimitive("2025-04-15T13:00:00Z"),
+            ))))
+        }
+        rule.onNode(hasText("Reminders") and hasClickAction()).performScrollTo().performClick()
+        rule.onNodeWithTag("sent-on").performTextReplacement("2026-01-20")
+        rule.onNodeWithText("Mark as sent").performScrollTo().performClick()
+        rule.onNodeWithTag("received-on").performTextReplacement("2026-01-31")
+        rule.onNodeWithText("Save received date").performScrollTo().performClick()
+        rule.onNodeWithText("Mar 2, 2026").assertExists()
+        rule.onNodeWithText("30 days after they got it").assertExists()
+        rule.onNodeWithTag("answered-on").performTextReplacement("2026-03-02")
+        rule.onNodeWithText("Mark answered").performScrollTo().performClick()
+        assertEquals(JsonPrimitive("answered"), world.core.workspace.value.domainRecords.getValue(path)["state"])
+        rule.onNodeWithText("Close").performClick()
+        rule.onNodeWithText("Back").performClick()
+        rule.onNodeWithText("Done").performClick()
+        rule.onNode(hasText("Answered") and hasClickAction()).assertExists()
+    }
+
+    @Test fun rulePackShowsAllTwelveSourcedSections() {
+        val world = DebugWorld(scope, online = false)
+        Seed.workspace(world.core)
+        rule.setContent { DelayDueApp(world.core) }
+        rule.onNodeWithText("More").performClick()
+        rule.onNode(hasText("Rule pack") and hasClickAction()).performScrollTo().performClick()
+        assertEquals(12, rule.onAllNodesWithTag("rule-source").fetchSemanticsNodes().size)
+        rule.onNodeWithText("Section 19(4)").assertExists()
     }
 
     private fun openCase(): DebugWorld {

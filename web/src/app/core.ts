@@ -4,7 +4,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { createSignalWatcher, createManualSignal, createTelemetry, createIdbStore, createMemoryStore, type GateState, type PayloadDescription, type PreviewDecision, type Job, type KeyValueStore, type SignalWatcher, type RemoteSource, type AiBackend, type Kit } from '@kit';
 import { guardCounts, eventLog, eventTable } from './telemetry';
 import { createIdbOwnerStore, createMemoryOwnerStore, deleteOwnerDb, TABLES, type OwnerStore } from '../data/ownerStore';
-import { createRepo, workspacePath, type Repo, type Snapshot } from '../data/repo';
+import { createRepo, emptySnapshot, workspacePath, type Repo, type Snapshot } from '../data/repo';
 import { replay, waitingCount, changes, type Change } from '../data/journal';
 import { createMemoryRemote, type TreeRemote } from '../data/syncRemote';
 import { createHybrid, type Hybrid } from '../ai/hybrid';
@@ -21,7 +21,7 @@ import { logJobChanges, logReject } from './events';
 export interface Prefs {
   schema_version: 1; device_id: string; tour_done: boolean; private_device: 'yes' | 'no' | 'unknown';
 }
-export interface AskRequest { desc: PayloadDescription; needAnswers: boolean; resolve: (d: PreviewDecision) => void; image?: { url: string; width: number; height: number } }
+export interface AskRequest { desc: PayloadDescription; needAnswers: boolean; resolve: (d: PreviewDecision) => void; image?: { url: string; width: number; height: number }; allowOffline?: boolean }
 export interface ToastMsg { text: string; action?: string; onAction?: () => void }
 
 export interface AppState {
@@ -164,10 +164,10 @@ export const cloudOpen = () => closedReason() === null;
 /** Opens S21 and waits for the answer. */
 // One What goes up sheet at a time: a second ask waits its turn (a second sheet overwrote the first, which waited forever).
 let askTurn: Promise<unknown> = Promise.resolve();
-export function askUp(desc: PayloadDescription, image?: AskRequest['image']): Promise<PreviewDecision> {
+export function askUp(desc: PayloadDescription, image?: AskRequest['image'], allowOffline = false): Promise<PreviewDecision> {
   const mine = askTurn.then(() => new Promise<PreviewDecision>((resolve) => {
     const needAnswers = app.state.consent.adult !== 'yes' || !app.state.consent.current_country;
-    set({ ask: { desc, needAnswers, image, resolve: (d) => { set({ ask: null }); resolve(d); } } });
+    set({ ask: { desc, needAnswers, image, allowOffline, resolve: (d) => { set({ ask: null }); resolve(d); } } });
   }));
   askTurn = mine.catch(() => undefined);
   return mine;
@@ -364,7 +364,7 @@ function signedInFirst(b: AiBackend): AiBackend {
 // ---------- start ----------
 
 const emptyState = (fake: boolean): AppState => ({
-  ready: false, snap: { workspace: null, jobs: [], cases: [] },
+  ready: false, snap: emptySnapshot,
   prefs: { schema_version: 1, device_id: crypto.randomUUID(), tour_done: false, private_device: 'unknown' },
   consent: defaultConsent('pending', nowIso()), online: navigator.onLine, offline: { ready: false, noShell: false, updateReady: false }, waiting: 0, account: 'none', gate: { kind: 'no_api' },
   freshFetch: false, conflicts: [], jobs: [], ask: null, toast: null, storageError: false, fake,

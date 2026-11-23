@@ -2,10 +2,13 @@ import defaults from '@shared/tables/case_defaults.json';
 import personalCodes from '@shared/tables/personal_codes.json';
 import { amountFor, type AmountInput } from '@shared/logic/amount';
 import { delayMinutes } from '@shared/logic/delay';
-import { claimBy } from '@shared/logic/dates';
 import { compareReads } from '@shared/logic/compare';
 import { personalHit } from '@shared/logic/personalScan';
 import { checkRead } from '@shared/logic/quote';
+import pack from '@shared/rules/ca-appr.json';
+import { parseDay } from '@shared/logic/calendarDay';
+import { answerDue, claimBy } from '@shared/logic/dates';
+import { remindersIcs } from '@shared/logic/ics';
 import type { DomainRecord } from './schemas';
 
 export type CaseState = 'draft' | 'verdict' | 'sent' | 'answered';
@@ -31,8 +34,11 @@ export interface CaseRecord extends DomainRecord {
   cloud_read: CaseRead | null;
   chosen_class: ReasonClass | null;
   state: CaseState;
-  revision: number;
   created_at: string;
+  sent_on: string | null;
+  received_on: string | null;
+  answered_on: string | null;
+  revision: number;
 }
 
 export function draftCase(id: string, stamp: string): CaseRecord {
@@ -95,4 +101,46 @@ export function cleanCaseNotice(record: CaseRecord): CaseRecord {
     read && scrubNotice(read.quote, record) === read.quote.trim() && checkRead(read, notice_text).ok ? read : null;
   return { ...record, notice_text, device_read: cleanRead(record.device_read), cloud_read: cleanRead(record.cloud_read),
     chosen_class: notice_text === record.notice_text ? record.chosen_class : null };
+}
+
+export const rulePack = () => pack;
+
+export type ReminderEdit = 'sent' | 'received' | 'answered';
+
+function deadlines(record: CaseRecord) {
+  const incident = record.incident_date;
+  const claim = incident ? claimBy(incident) : null;
+  const received = record.received_on ?? record.sent_on;
+  return { claim: claim?.date ?? null, claimLeapAdjusted: claim?.leapDayAdjusted ?? false, answer: received ? answerDue(received) : null };
+}
+
+export function caseReminders(record: CaseRecord, today: string) {
+  const due = deadlines(record);
+  const { claim, answer } = due;
+  const pending = [record.sent_on ? null : claim, record.answered_on ? null : answer];
+  const start = parseDay(today)?.getTime() ?? NaN;
+  const days = Math.min(...pending.flatMap((date) => date
+    ? [(parseDay(date)!.getTime() - start) / 86_400_000] : []));
+  const state = days < 0 ? 'overdue' : days <= 14 ? 'soon' : 'none';
+  return { ...due, state } as const;
+}
+
+export function caseCalendar(record: CaseRecord, generatedAt: string) {
+  const { claim, answer } = deadlines(record);
+  return remindersIcs({ caseId: record.id, claimBy: claim, answerDue: answer, generatedAt });
+}
+
+export function reminderChange(record: CaseRecord, edit: ReminderEdit, date: string): Partial<CaseRecord> | null {
+  if (!parseDay(date)) return null;
+  if (edit === 'received') {
+    return record.sent_on && date >= record.sent_on && (!record.answered_on || date <= record.answered_on)
+      ? { received_on: date } : null;
+  }
+  if (record.answered_on || record.state === 'answered') return null;
+  if (edit === 'sent') {
+    return record.sent_on || missingVerdictFields(record).length
+      ? null : { sent_on: date, received_on: date, state: 'sent' };
+  }
+  if (!record.sent_on || date < record.sent_on) return null;
+  return date < (record.received_on ?? record.sent_on) ? null : { answered_on: date, state: 'answered' };
 }

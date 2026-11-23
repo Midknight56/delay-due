@@ -1,0 +1,7 @@
+Read this tariff and return one JSON object with a cards array. Each card has topic, quote, and page.
+Use only the text below. Copy each quote exactly as written, including its case and punctuation.
+Give the page number as an integer when the text shows the page. Leave a field empty when it is not there. Use an empty string for topic or quote and null for page.
+Return up to 30 cards about rules a passenger may need for a delay or a claim.
+
+Text:
+{text}

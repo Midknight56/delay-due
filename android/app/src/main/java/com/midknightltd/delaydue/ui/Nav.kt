@@ -19,6 +19,8 @@ sealed interface Screen {
     data object Setup : Screen
     data class Main(val tab: MainTab = MainTab.Home) : Screen
     data class Case(val id: String, val sheet: CaseSection? = null) : Screen
+    data object RulePack : Screen
+    data class TariffCard(val id: String) : Screen
     data object GateScreen : Screen
     data class WhatGoesUpScreen(val ask: Boolean = false) : Screen
     data object LedgerScreen : Screen
@@ -29,7 +31,8 @@ fun Screen.tab(): MainTab? = when (this) {
     is Screen.Main -> tab
     is Screen.Case -> MainTab.Home
     Screen.Tour, Screen.Setup -> null
-    Screen.GateScreen, is Screen.WhatGoesUpScreen, Screen.LedgerScreen, Screen.AboutScreen -> MainTab.More
+    Screen.GateScreen, is Screen.WhatGoesUpScreen, Screen.LedgerScreen, Screen.AboutScreen,
+    Screen.RulePack, is Screen.TariffCard -> MainTab.More
 }
 
 class NavState(initial: Screen) {

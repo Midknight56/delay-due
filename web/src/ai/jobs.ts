@@ -3,12 +3,12 @@ import { app } from '../app/core';
 import { sha256Hex } from '../data/journal';
 import { jobDoc } from '../data/jobDoc';
 import { runSecond } from './caseReads';
+import { readTariffJob } from './tariff';
+import { tariffFeature } from './features';
 
 /** Add a handler for each queued feature an app introduces. */
 export function jobHandlers(): Record<string, JobHandler> {
-  const handlers: Record<string, JobHandler> = {};
-  handlers.second_reader = (job, context) => runSecond(job, context);
-  return handlers;
+  return { second_reader: runSecond, [tariffFeature]: readTariffJob };
 }
 
 async function jobDocumentId(id: string): Promise<string> {

@@ -38,10 +38,12 @@ function Questions({ onDone }: { onDone: () => void }) {
 export function WhatGoesUp({ req }: { req: AskRequest }) {
   const s = useApp();
   const d = req.desc;
-  const isText = d.kind === 'text';
+  const isText = d.kind === 'text' && d.canRemember !== false;
   const [ticked, setTicked] = useState(false);
   const [dontAsk, setDontAsk] = useState(false);
-  const why = closedReason();
+  const closed = closedReason();
+  const why = req.allowOffline && !s.online && closed === 'fetch' &&
+    REGION_CODES.includes(s.consent.current_country?.toUpperCase() ?? '') ? null : closed;
   const needQ = why === 'age' && s.consent.adult !== 'no' || why === 'country_missing';
   const blocked = why && !needQ && why !== 'off' ? why : null;
   const kind = d.kind === 'photo' ? 'photo' : d.kind === 'pdf' ? 'pdf' : 'text';
@@ -75,7 +77,7 @@ export function WhatGoesUp({ req }: { req: AskRequest }) {
           {kind === 'photo' && <label class="check"><input type="checkbox" checked={ticked} onChange={(e) => setTicked(e.currentTarget.checked)} /> {t('up.image_tick')}</label>}
           {isText && d.canRemember !== false && <label class="check"><input type="checkbox" checked={dontAsk} onChange={(e) => setDontAsk(e.currentTarget.checked)} /> {t('up.dont_ask')}</label>}
           <div class="row-btns">
-            <Button kind="main" disabled={kind === 'photo' && !ticked} onClick={() => answer('send')}>{t('up.send')}</Button>
+            <Button kind="main" disabled={kind === 'photo' && !ticked} onClick={() => answer('send')}>{t(req.allowOffline && !s.online ? 'pack.send_when_online' : 'up.send')}</Button>
             <Button onClick={() => answer('not_now')}>{t('up.not_now')}</Button>
           </div>
         </div>

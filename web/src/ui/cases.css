@@ -99,3 +99,22 @@
 .ticket-money { font-size: clamp(1rem, 4vw, 1.75rem); overflow-wrap: anywhere; }
 .ticket-details, .rules-rows { overflow-wrap: anywhere; }
 .rules-rows dd { margin: 0; }
+
+.evidence-photo {
+  max-inline-size: 100%;
+  max-block-size: 20rem;
+  object-fit: contain;
+  justify-self: start;
+}
+
+.rule-source {
+  overflow-wrap: anywhere;
+}
+
+.rule-source blockquote {
+  white-space: pre-wrap;
+}
+
+.rule-link {
+  justify-self: start;
+}
