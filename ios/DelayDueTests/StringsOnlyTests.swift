@@ -135,7 +135,8 @@ struct StringsOnlyTests {
 
   @Test func theFormerAppVocabularyStaysOutOfSwift() throws {
     let root = Self.sourceRoot.deletingLastPathComponent()
-    let barred = ["high" + "water", "cl" + "aim", "ro" + "om", "pol" + "icy", "in" + "sur"]
+    // "claim" is Delay Due's own word (claim by, claim letter), so only the other former words stay barred.
+    let barred = ["high" + "water", "ro" + "om", "pol" + "icy", "in" + "sur"]
     var found: [String] = []
     for dir in ["DelayDue", "DelayDueTests", "DelayDueUITests"] {
       let base = root.appending(path: dir)
