@@ -42,6 +42,14 @@ describe('Delay Due records', () => {
     for (const field of deviceOnly) expect(cloud).not.toContain(`"${field}"`);
   });
 
+  it('lets a draft leave the flight number, date and times blank, but not a verdict', () => {
+    const blank = { flight_no: null, incident_date: null, sched_arrival: null, actual_arrival: null };
+    expect(valid('case.schema.json', { ...records.draft_case, incident_type: 'delay', ...blank }).ok).toBe(true);
+    for (const field of Object.keys(blank)) {
+      expect(valid('case.schema.json', { ...records.cases, [field]: null }).ok, field).toBe(false);
+    }
+  });
+
   it('lets only a cancellation have no arrival time', () => {
     expect(valid('case.schema.json', { ...records.draft_case, chose_refund: true, actual_arrival: null }).ok).toBe(true);
     expect(valid('case.schema.json', { ...records.cases, actual_arrival: null }).ok).toBe(false);
