@@ -45,8 +45,8 @@ struct CasesTests {
     #expect(early.allSatisfy { "0123456789ABCDEFGHJKMNPQRSTVWXYZ".contains($0) })
   }
 
-  @Test func nullAndTheDefaultBlanksBothReadAsPending() {
-    let blank = DelayCase(id: "a", flightNo: "??", incidentDate: "0001-01-01", state: "draft", createdAt: "x")
+  @Test func nullAndEmptyFieldsReadAsPending() {
+    let blank = DelayCase(id: "a", flightNo: "", incidentDate: "", state: "draft", createdAt: "x")
     let null = DelayCase(id: "b", flightNo: nil, incidentDate: nil, state: "draft", createdAt: "x")
     let filled = DelayCase(id: "c", flightNo: "AC123", incidentDate: "2026-10-04", state: "answered", createdAt: "x")
     #expect(blank.flight == nil && blank.day == nil)
@@ -65,6 +65,21 @@ struct CasesTests {
     #expect(rig.app.commit([("cases", done, RawJSON(.object(record)))]))
     #expect(rig.app.cases(done: false).map(\.id) == [open])
     #expect(rig.app.cases(done: true).map(\.id) == [done])
+  }
+
+  /// Red first: New delay failed on the null draft fields ("flight_no: expected string, got null").
+  @Test func aDraftSavesWithNullFlightFieldsButAVerdictWithANullIsRefused() throws {
+    let rig = Rig()
+    defer { rig.fixture.cleanUp() }
+    let id = try #require(rig.app.newCase())
+    #expect(rig.app.store.records["cases/\(id)"]?["flight_no"] == .null)
+    var record = try #require(rig.app.store.records["cases/\(id)"]?.objectValue)
+    for (key, value) in DelayCase.answeredSample { record[key] = value }
+    record["state"] = .string("verdict")
+    #expect(rig.app.commit([("cases", id, RawJSON(.object(record)))]))
+    record["flight_no"] = .null
+    #expect(!rig.app.commit([("cases", id, RawJSON(.object(record)))]))
+    #expect(rig.app.store.records["cases/\(id)"]?["flight_no"] == .string("AC123"), "the refused save changed nothing")
   }
 
   @Test func aCaseGoesUpUnderItsWorkspacePathWithNoDeviceOnlyField() async throws {

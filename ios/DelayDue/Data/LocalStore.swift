@@ -119,7 +119,7 @@ final class LocalStore {
       var json = try encode(item.value)
       if let guardFor = guards[schemaOf(item.kind)] {
         json = Self.withNulls(json, schema: guardFor.schema)
-        let issues = guardFor.validate(json) + Self.conditionalIssues(json, schema: guardFor.schema, guardFor: guardFor)
+        let issues = guardFor.validate(json)
         if !issues.isEmpty { throw StoreError.schema(item.kind, issues.map(\.description)) }
       }
       next["\(item.kind)/\(item.id)"] = json
@@ -145,7 +145,7 @@ final class LocalStore {
   func passes(_ schema: String, _ json: JSONValue) -> Bool {
     guard let g = guards[schema] else { return false }
     let v = Self.withNulls(json, schema: g.schema)
-    return (g.validate(v) + Self.conditionalIssues(v, schema: g.schema, guardFor: g)).isEmpty
+    return g.validate(v).isEmpty
   }
 
   /// One record as it came (an account copy), checked like any put.
@@ -154,7 +154,7 @@ final class LocalStore {
     var json = value
     if let g = guards[schemaOf(kind)] {
       json = Self.withNulls(json, schema: g.schema)
-      let issues = g.validate(json) + Self.conditionalIssues(json, schema: g.schema, guardFor: g)
+      let issues = g.validate(json)
       if !issues.isEmpty { throw StoreError.schema(kind, issues.map(\.description)) }
     }
     var next = records
@@ -172,7 +172,7 @@ final class LocalStore {
       var json = item.value
       if let g = guards[schemaOf(item.kind)] {
         json = Self.withNulls(json, schema: g.schema)
-        let issues = g.validate(json) + Self.conditionalIssues(json, schema: g.schema, guardFor: g)
+        let issues = g.validate(json)
         if !issues.isEmpty { throw StoreError.schema(item.kind, issues.map(\.description)) }
       }
       next["\(item.kind)/\(item.id)"] = json
@@ -195,19 +195,6 @@ final class LocalStore {
     guard case var .object(o) = value, let required = schema["required"]?.arrayValue else { return value }
     for key in required.compactMap(\.stringValue) where o[key] == nil { o[key] = .null }
     return .object(o)
-  }
-
-  /// Evaluates conditional rules alongside the kit schema guard.
-  static func conditionalIssues(_ value: JSONValue, schema: JSONValue, guardFor: SchemaGuard) -> [SchemaIssue] {
-    guard let all = schema["allOf"]?.arrayValue else { return [] }
-    var out: [SchemaIssue] = []
-    for rule in all {
-      guard let cond = rule["if"], let then = rule["then"] else { continue }
-      let matches = SchemaGuard(schema: cond, resolve: guardFor.resolve).validate(value).isEmpty
-      if !matches { continue }
-      out += SchemaGuard(schema: then, resolve: guardFor.resolve).validate(value)
-    }
-    return out
   }
 
   private func write(_ next: [String: JSONValue]) throws {
