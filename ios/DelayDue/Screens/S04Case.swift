@@ -69,7 +69,9 @@ struct CaseScreen: View {
     case .flight: record.flight
     case .words: record.noticeText?.isEmpty == false ? S.t("words.saved") : nil
     case .verdict: VerdictWords.status(record)
-    case .evidence, .letter, .reminders: nil
+    case .evidence: app.evidenceSummary(record.id)
+    case .reminders: app.reminderSummary(record)
+    case .letter: nil
     }
   }
 }

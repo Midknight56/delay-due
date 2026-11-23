@@ -21,6 +21,20 @@ struct SheetHost: View {
     case .evidence: EvidenceSheet()
     case .letter: LetterSheet()
     case .reminders: RemindersSheet()
+    case .pack: PackHost()
+    }
+  }
+}
+
+/// S11 and S12 in one sheet: the pack, or one of its tariff cards with Back to the pack.
+struct PackHost: View {
+  @Environment(Nav.self) private var nav
+
+  var body: some View {
+    if let id = nav.cardId {
+      TariffCardScreen(id: id) { nav.cardId = nil }
+    } else {
+      RulePackScreen(onBack: { nav.close() }, onCard: { nav.cardId = $0 })
     }
   }
 }
@@ -62,6 +76,7 @@ enum Launcher {
     case "S21": nav.sheet = .preview
     case "S22": nav.sheet = .ledger
     case "S23": nav.sheet = .about
+    case "S11": nav.sheet = .pack
     case "status": nav.sheet = .status
     case "account": nav.sheet = .account
     case "restore": nav.sheet = .restore

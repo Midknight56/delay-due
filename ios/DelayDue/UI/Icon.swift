@@ -13,6 +13,7 @@ extension T {
     static let plus = "plus"
     static let minus = "minus"
     static let document = "doc.text"
+    static let rulePack = "books.vertical"
     static let noText = "nosign"
     static let warning = "exclamationmark.triangle.fill"
     static let ready = "checkmark.circle.fill"

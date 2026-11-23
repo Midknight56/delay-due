@@ -55,6 +55,8 @@ final class AppModel {
   var workspace: Workspace?
   /// The workspace's cases (Data/Cases.swift), read again on every reload, newest first.
   var cases: [DelayCase] = []
+  /// Every case's evidence events, read again on each reload so the Case page and the Evidence sheet follow saves and pulls.
+  var evidenceEvents: [EvidenceEntry] = []
   var prefs: Prefs
   var consent: Consent
   var payloads: [PayloadLogRec] = []
@@ -141,7 +143,8 @@ final class AppModel {
     consent = privateStore.get("consent", "self", as: Consent.self) ?? Consent(ownerKey: owner, updatedAt: Dates.stamp())
     jobStore = FileJobStore(url: base.appending(path: "jobs.json"))
     queue = Self.makeQueue(store: jobStore.memory, signal: flags, cloudSwitch: flags, deviceId: loadedPrefs.deviceId,
-                           models: { [kit] _ in kit.modelList(ModelLists.lightKey) })
+                           models: { [kit] kind in
+                             kit.modelList(kind == AppModel.tariffFeature ? ModelLists.heavyKey : ModelLists.lightKey) })
     // Account sync: the test account when one is passed, else Firestore when the app runs on Firebase.
     var remote: (any AccountRemote)? = account
     if remote == nil, firebase { remote = FirestoreAccountRemote() }
@@ -200,6 +203,7 @@ final class AppModel {
     localUnreadable = [store, privateStore].contains { $0.loadError != nil }
     workspace = store.get("workspace", Self.workspaceId, as: Workspace.self)
     cases = readCases()
+    evidenceEvents = cases.flatMap { store.all("cases/\($0.id)/events", as: EvidenceEntry.self) }
     if let p = privateStore.get("prefs", "self", as: Prefs.self) { prefs = p }
     if let c = privateStore.get("consent", "self", as: Consent.self) { consent = c }
     payloads = privateStore.all("payload_log", as: PayloadLogRec.self).sorted { $0.at > $1.at }
