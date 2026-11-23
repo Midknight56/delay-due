@@ -206,7 +206,7 @@ extension AppModel {
       .replacingOccurrences(of: "{pack.safety_examples}", with: pack.safetyExamples)
       .replacingOccurrences(of: "{pack.outside_examples}", with: pack.outsideExamples)
       .replacingOccurrences(of: "{notice_text}", with: text)
-    return (text, "Answer with a JSON object with class and quote fields.\n\n" + filled)
+    return (text, "Answer with a JSON object with class and quote fields.\n\n" + filled)  // words-ok: model instruction or log reason, never on screen
   }
 
   /// The plain check on a reader's answer: the schema, then the quote copied exactly from the cleaned notice.
@@ -214,11 +214,11 @@ extension AppModel {
     { answer in
       guard let data = answerJSON(answer), let read = try? JSONDecoder().decode(ReasonAnswer.self, from: data),
             ["control", "safety", "outside", "not_stated"].contains(read.readClass) else {
-        return .reject(reason: "schema", rule: "Return a JSON object with class and quote fields.")
+        return .reject(reason: "schema", rule: "Return a JSON object with class and quote fields.")  // words-ok: model instruction or log reason, never on screen
       }
       guard read.quote.isEmpty || text.contains(read.quote),
             CaseTables.pack.checkRead(readClass: read.readClass, quote: read.quote, noticeText: text) == .ok else {
-        return .reject(reason: "quote", rule: "Quote was not copied exactly.")
+        return .reject(reason: "quote", rule: "Quote was not copied exactly.")  // words-ok: model instruction or log reason, never on screen
       }
       return .pass
     }
@@ -272,8 +272,8 @@ extension AppModel {
 
   /// S05 Paste booking: the fields the device model finds in the pasted text. Never the cloud.
   func readBooking(_ text: String) async -> BookingRead? {
-    let prompt = "Copy only fields present as JSON: flight_no, date (YYYY-MM-DD), sched_arrival (with offset), "
-      + "booking_ref, names (an array of strings). Leave missing fields empty.\n\n" + String(text.prefix(2000))
+    let prompt = "Copy only fields present as JSON: flight_no, date (YYYY-MM-DD), sched_arrival (with offset), "  // words-ok: model instruction or log reason, never on screen
+      + "booking_ref, names (an array of strings). Leave missing fields empty.\n\n" + String(text.prefix(2000))  // words-ok: model instruction or log reason, never on screen
     #if DEBUG
     if ai.autoScript, let fake = ai.backend as? FakeBackend {
       fake.push(.answer(#"{"flight_no":"AC123","date":"2026-10-04","sched_arrival":"2026-10-04T18:00:00-04:00","booking_ref":"Q4H7T2"}"#,
@@ -283,7 +283,7 @@ extension AppModel {
     let spec = FeatureSpec(id: "booking_paste", mode: .onlyOnDevice, deviceAnswerTokens: 256)
     let result = await ai.router.run(spec, prompt: prompt) { answer in
       Self.answerJSON(answer).flatMap { try? JSONDecoder().decode(BookingRead.self, from: $0) } == nil
-        ? .reject(reason: "schema", rule: "Expected booking fields.") : .pass
+        ? .reject(reason: "schema", rule: "Expected booking fields.") : .pass  // words-ok: model instruction or log reason, never on screen
     }
     await refreshLedger()
     guard let answer = result.answer, answer.sourceReported, answer.source == .onDevice,
@@ -341,7 +341,7 @@ extension AppModel {
   func runSecond(_ job: CloudJob, model: String) async throws -> String {
     guard let payload = try? JSONDecoder().decode(SecondPayload.self, from: Data(job.payload.utf8)),
           let row = caseRow(payload.id), row.missing.isEmpty, reasonInput(row).text == payload.text else {
-      throw HybridError(.badRequest, "The review is no longer available.")
+      throw HybridError(.badRequest, "The review is no longer available.")  // words-ok: model instruction or log reason, never on screen
     }
     let input = reasonInput(row)
     #if DEBUG
@@ -359,7 +359,7 @@ extension AppModel {
     case let .answer(answer):
       guard answer.sourceReported, answer.source == .inCloud, let data = Self.answerJSON(answer.value),
             let value = try? JSONDecoder().decode(ReasonAnswer.self, from: data) else {
-        throw HybridError(.badRequest, "The second reader could not quote the notice.")
+        throw HybridError(.badRequest, "The second reader could not quote the notice.")  // words-ok: model instruction or log reason, never on screen
       }
       let read = CaseRead(readClass: value.readClass, quote: value.quote, side: "cloud",
                           model: answer.modelName ?? model, at: Dates.stamp())
