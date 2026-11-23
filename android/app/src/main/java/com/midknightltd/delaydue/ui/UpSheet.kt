@@ -34,6 +34,7 @@ import com.midknightltd.delaydue.data.modelKeyOf
 import com.midknightltd.delaydue.data.answerEligibility
 import com.midknightltd.delaydue.data.grantText
 import com.midknightltd.delaydue.data.setCloudHelp
+import com.midknightltd.delaydue.data.canQueueTariff
 import com.midknightltd.delaydue.logic.bytesText
 import com.midknightltd.hybridkit.base.CloudState
 import com.midknightltd.hybridkit.preview.Decision
@@ -124,7 +125,8 @@ fun UpSheetHost(core: Core) {
     val isPhoto = p.attachments.any { it.kind == "image" }
     val isText = p.attachments.isEmpty()
     var ticked by remember(r) { mutableStateOf(false) }
-    val canRemember = isText && p.feature != com.midknightltd.delaydue.data.MODEL_TEST
+    val isTariff = p.feature == com.midknightltd.delaydue.data.TARIFF_FEATURE
+    val canRemember = isText && p.feature != com.midknightltd.delaydue.data.MODEL_TEST && !isTariff
     var dontAsk by remember(r) { mutableStateOf(false) }
     val model = core.config.models(core.modelKeyOf(p.feature)).firstOrNull() ?: ""
 
@@ -165,7 +167,7 @@ fun UpSheetHost(core: Core) {
             val why = core.closedReason()
             when {
                 why == "questions" -> CloudQuestions(core) { }
-                why != null -> {
+                why != null && !(isTariff && why == "fetch" && core.canQueueTariff()) -> {
                     Text(text = S("up.blocked", "why" to reasonWords(why)), style = AppType.body, color = AppTheme.pal.text, modifier = Modifier.testTag("up-blocked"))
                     if (why == "off") ActionButton(text = S("more.cloud"), primary = false, onClick = { core.setCloudHelp(true) })
                     ActionButton(text = S("up.not_now"), primary = false, onClick = { answer(Decision.NOT_NOW) })
@@ -180,7 +182,7 @@ fun UpSheetHost(core: Core) {
                     if (isPhoto) TickLine(S("up.image_tick"), ticked, "up-tick") { ticked = it }
                     if (canRemember) TickLine(S("up.dont_ask"), dontAsk, "up-dont-ask") { dontAsk = it }
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
-                        ActionButton(text = S("up.send"), primary = true, enabled = !isPhoto || ticked, modifier = Modifier.weight(1f).testTag("up-send"), onClick = { answer(Decision.SEND) })
+                        ActionButton(text = S(if (isTariff && !core.online) "pack.send_when_online" else "up.send"), primary = true, enabled = !isPhoto || ticked, modifier = Modifier.weight(1f).testTag("up-send"), onClick = { answer(Decision.SEND) })
                         ActionButton(text = S("up.not_now"), primary = false, modifier = Modifier.weight(1f).testTag("up-not-now"), onClick = { answer(Decision.NOT_NOW) })
                     }
                 }

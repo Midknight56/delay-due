@@ -7,14 +7,13 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
 internal object ApprRules {
-    private val pack get() = Shared.json("rules/ca-appr.json")
+    val pack get() = Shared.json("rules/ca-appr.json")
+    val rows get() = pack.getValue("rules").jsonArray.map { it.jsonObject }
 
     val compensationArticle get() = pack.getValue("compensation_article").jsonPrimitive.content
 
     fun rule(id: String): Rule {
-        val row = pack.getValue("rules").jsonArray
-            .map { it.jsonObject }
-            .firstOrNull { it["id"]?.jsonPrimitive?.contentOrNull == id }
+        val row = rows.firstOrNull { it["id"]?.jsonPrimitive?.contentOrNull == id }
             ?: error("Missing APPR rule: $id")
         return Rule(row.getValue("section").jsonPrimitive.content, row.getValue("value"))
     }

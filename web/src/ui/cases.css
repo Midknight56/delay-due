@@ -79,3 +79,21 @@
   border-bottom: 2px solid var(--line);
 }
 .empty-ticket-stub { align-self: stretch; width: 28px; border-left: 2px dashed var(--line); }
+.evidence-photo {
+  max-inline-size: 100%;
+  max-block-size: 20rem;
+  object-fit: contain;
+  justify-self: start;
+}
+
+.rule-source {
+  overflow-wrap: anywhere;
+}
+
+.rule-source blockquote {
+  white-space: pre-wrap;
+}
+
+.rule-link {
+  justify-self: start;
+}

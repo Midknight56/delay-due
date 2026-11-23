@@ -40,7 +40,9 @@ test('New delay opens six blocks in order, each with a sheet', async ({ page }) 
   await createCase(page);
   const detail = page.locator('[data-screen="S4"]');
   await expect(detail.getByRole('heading', { level: 2 })).toHaveText(blocks);
-  await expect(detail.getByText('Not filled yet', { exact: true })).toHaveCount(6);
+  await expect(detail.getByText('Not filled yet', { exact: true })).toHaveCount(4);
+  await expect(detail.getByText('No evidence yet', { exact: true })).toBeVisible();
+  await expect(detail.getByText('No reminders due', { exact: true })).toBeVisible();
   for (const title of blocks) {
     const opener = detail.getByRole('button', { name: title, exact: true });
     await opener.click();

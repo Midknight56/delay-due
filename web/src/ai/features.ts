@@ -1,8 +1,12 @@
 import type { FeatureSpec } from '@kit';
 
 export type { FeatureSpec };
-/** Add app features here. The shell only runs its built-in model check. */
-export const features: FeatureSpec[] = [];
+const tariff = {
+  id: 'f5_cards', mode: 'ONLY_IN_CLOUD', modelListKey: 'cloud_models_heavy',
+  output: 'json', schemaId: 'ai/f5_cards.schema.json', cloudTimeoutMs: 120_000,
+} satisfies FeatureSpec;
+export const tariffFeature = tariff.id;
+export const features: FeatureSpec[] = [tariff];
 
 export const modelTest: FeatureSpec = {
   id: 'model_test',

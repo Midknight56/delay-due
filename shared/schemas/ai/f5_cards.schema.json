@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ai/f5_cards.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["cards"],
+  "properties": {
+    "cards": {
+      "type": "array",
+      "maxItems": 30,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["topic", "quote", "page"],
+        "properties": {
+          "topic": { "type": "string", "maxLength": 60 },
+          "quote": { "type": "string", "maxLength": 2000 },
+          "page": {
+            "anyOf": [
+              { "type": "integer", "minimum": 1, "maximum": 10000 },
+              { "type": "null" }
+            ]
+          }
+        }
+      }
+    }
+  }
+}

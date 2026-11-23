@@ -165,6 +165,7 @@ tasks.named("preBuild") { dependsOn(versionGate, syncShared) }
 
 dependencies {
     implementation(project(":kit"))
+    implementation("com.tom-roush:pdfbox-android:2.0.27.0")
     ksp("com.google.firebase:firebase-ai-ksp-processor:17.0.0")
 
     val composeBom = platform("androidx.compose:compose-bom:2026.09.00")

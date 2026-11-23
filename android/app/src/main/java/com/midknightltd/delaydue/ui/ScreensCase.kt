@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -18,7 +20,10 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import kotlinx.serialization.json.JsonObject
+import androidx.compose.ui.unit.dp
+import com.midknightltd.delaydue.data.Core
+import com.midknightltd.delaydue.data.Workspace
+import com.midknightltd.delaydue.data.evidence
 
 enum class CaseSection(val word: String) {
     Flight("case.flight"),
@@ -30,7 +35,10 @@ enum class CaseSection(val word: String) {
 }
 
 @Composable
-fun CaseScreen(record: JsonObject?, screen: Screen.Case, nav: NavState) {
+fun CaseScreen(core: Core, workspace: Workspace, screen: Screen.Case, nav: NavState) {
+    val record = workspace.domainRecords["cases/${screen.id}"]
+    val workspaceId = workspace.record?.id
+    val events = workspace.evidence(screen.id)
     val sheet = screen.sheet
     val tag = Modifier.testTag("case-screen")
     ScreenFrame(title = S("case.title"), onBack = { nav.back() },
@@ -41,16 +49,34 @@ fun CaseScreen(record: JsonObject?, screen: Screen.Case, nav: NavState) {
             for (section in CaseSection.entries) {
                 CaseCard(modifier = Modifier.testTag("case-block"), onClick = { nav.to(screen.copy(sheet = section)) }) {
                     Text(S(section.word), style = Type.heading, modifier = Modifier.semantics { heading() })
-                    Text(S("case.empty"), style = Type.small)
+                    val summary = when (section) {
+                        CaseSection.Evidence -> evidenceSummary(events.size)
+                        CaseSection.Reminders -> reminderSummary(record, core.today())
+                        else -> S("case.empty")
+                    }
+                    Text(summary, style = Type.small)
                 }
             }
         }
     }
-    if (record != null && sheet != null) {
+    if (record != null && sheet != null && workspaceId != null) {
+        val contents: (@Composable () -> Unit)? = when (sheet) {
+            CaseSection.Evidence, CaseSection.Reminders -> ({
+                Column(
+                    modifier = Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(Tokens.gap),
+                ) {
+                    if (sheet == CaseSection.Evidence) EvidenceContents(core, workspaceId, screen.id, events)
+                    else ReminderContents(core, workspaceId, record)
+                }
+            })
+            else -> null
+        }
         ThemedDialog(
             onDismissRequest = { nav.back() },
             modifier = Modifier.testTag("case-sheet"),
             title = { Text(S(sheet.word), style = Type.title) },
+            text = contents,
             confirmButton = { QuietButton(S("common.close"), onClick = { nav.back() }) },
         )
     }

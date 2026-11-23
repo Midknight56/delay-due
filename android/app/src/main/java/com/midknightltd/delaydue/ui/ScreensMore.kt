@@ -77,6 +77,7 @@ fun ScreensMore(
     onOpenLedger: () -> Unit,
     onOpenWhatGoesUp: (Boolean) -> Unit,
     onOpenAbout: () -> Unit,
+    onOpenRulePack: () -> Unit,
     onOpenHome: () -> Unit = {},
 ) {
     val ws by core.workspace.collectAsState()
@@ -335,6 +336,7 @@ fun ScreensMore(
             subtitle = S("about.version", "v" to Shared.json("tables/app.json")["version"]?.jsonPrimitive?.content.orEmpty()),
             onClick = onOpenAbout,
         )
+        ActionButton(S("pack.title"), onClick = onOpenRulePack)
 
         Spacer(modifier = Modifier.height(16.dp))
     }

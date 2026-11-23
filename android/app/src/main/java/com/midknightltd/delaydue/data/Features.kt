@@ -9,6 +9,7 @@ import com.midknightltd.hybridkit.core.Side
 import com.midknightltd.hybridkit.preview.Decision
 import com.midknightltd.hybridkit.preview.Payload
 import com.midknightltd.hybridkit.preview.PersonalDataLeak
+import com.midknightltd.delaydue.logic.Shared
 
 val AppFeatures: List<Feature> = emptyList()
 
@@ -16,6 +17,12 @@ const val MODEL_TEST = "model_test"
 
 internal fun Core.registerModelTest() {
     router.register(Feature(MODEL_TEST, Mode.ONLY_ON_DEVICE, { config.models("cloud_models_light") }))
+}
+
+internal fun Core.registerTariff() {
+    router.register(Feature(TARIFF_FEATURE, Mode.ONLY_IN_CLOUD, { config.models("cloud_models_heavy") },
+        cloudTimeoutMs = 120_000, answerSchema = Shared.text("schemas/$TARIFF_SCHEMA")))
+    registerTariffJobs()
 }
 
 fun featureCode(id: String): String = id

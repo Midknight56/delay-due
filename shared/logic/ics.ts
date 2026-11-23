@@ -6,7 +6,7 @@ const utcTimestamp = /^(\d{4}-\d{2}-\d{2})T([01]\d|2[0-3]):([0-5]\d):([0-5]\d)(?
 
 interface Reminders {
   caseId: string;
-  claimBy: string;
+  claimBy: string | null;
   answerDue?: string | null;
   generatedAt: string;
 }
@@ -14,7 +14,8 @@ interface Reminders {
 export function remindersIcs({ caseId, claimBy, answerDue, generatedAt }: Reminders): string | null {
   const timestamp = utcTimestamp.exec(generatedAt);
   if (!caseIdPattern.test(caseId) || !timestamp || !parseDay(timestamp[1]) ||
-      !parseDay(claimBy) || (answerDue != null && !parseDay(answerDue))) return null;
+      (claimBy == null && answerDue == null) || (claimBy != null && !parseDay(claimBy)) ||
+      (answerDue != null && !parseDay(answerDue))) return null;
 
   const stamp = timestamp[1].replaceAll('-', '') + 'T' + timestamp.slice(2, 5).join('') + 'Z';
   const event = (kind: string, date: string, title: string) => [
@@ -27,7 +28,7 @@ export function remindersIcs({ caseId, claimBy, answerDue, generatedAt }: Remind
   ];
   const lines = [
     'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Delay Due//Reminders//EN', 'CALSCALE:GREGORIAN',
-    ...event('claim-by', claimBy, 'Claim by'),
+    ...(claimBy == null ? [] : event('claim-by', claimBy, 'Claim by')),
     ...(answerDue == null ? [] : event('answer-due', answerDue, 'Answer due')),
     'END:VCALENDAR', '',
   ];
