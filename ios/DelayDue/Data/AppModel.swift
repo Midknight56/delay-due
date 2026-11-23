@@ -53,6 +53,8 @@ final class AppModel {
   var syncRemote: (any AccountRemote)?
 
   var workspace: Workspace?
+  /// The workspace's cases (Data/Cases.swift), read again on every reload, newest first.
+  var cases: [DelayCase] = []
   var prefs: Prefs
   var consent: Consent
   var payloads: [PayloadLogRec] = []
@@ -197,6 +199,7 @@ final class AppModel {
   func reload() {
     localUnreadable = [store, privateStore].contains { $0.loadError != nil }
     workspace = store.get("workspace", Self.workspaceId, as: Workspace.self)
+    cases = readCases()
     if let p = privateStore.get("prefs", "self", as: Prefs.self) { prefs = p }
     if let c = privateStore.get("consent", "self", as: Consent.self) { consent = c }
     payloads = privateStore.all("payload_log", as: PayloadLogRec.self).sorted { $0.at > $1.at }

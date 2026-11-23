@@ -1,4 +1,6 @@
+import HybridKit
 import SwiftUI
+import UIKit
 
 struct SendSheet: View {
   @Environment(AppModel.self) private var app
@@ -6,21 +8,43 @@ struct SendSheet: View {
   let onSend: () -> Void
   let onNotNow: () -> Void
   @State private var saveFailed = false
+  /// A picture goes up only after the person has looked at it and ticked that it holds nothing personal.
+  @State private var imageTicked = false
+
+  private var pictures: [(id: Int, image: UIImage)] {
+    request.files.enumerated().compactMap { index, file in
+      file.mimeType.hasPrefix("image/") ? UIImage(data: file.data).map { (index, $0) } : nil
+    }
+  }
 
   var body: some View {
     ScreenFrame(title: S.t("up.title"), close: onNotNow, closeLabel: S.t("up.not_now")) {
       Text(request.title).font(T.bodyBold).foregroundStyle(T.p.text)
       HStack(spacing: T.gap) {
         ChipView(text: request.modelName, kind: .cloud, icon: T.icon.cloud)
-        ChipView(text: Bytes.text(request.text.utf8.count))
+        ChipView(text: Bytes.text(request.text.utf8.count + request.files.reduce(0) { $0 + $1.data.count }))
       }
       SectionTitle(S.t("up.text_exact"))
       Text(request.text).font(T.body).foregroundStyle(T.p.text).textSelection(.enabled)
+      ForEach(pictures, id: \.id) { picture in
+        Image(uiImage: picture.image).resizable().scaledToFit()
+          .frame(maxWidth: .infinity, maxHeight: 320)
+          .accessibilityLabel(S.t("up.exact_picture"))
+          .accessibilityIdentifier("up.image")
+        Text("\(Int(picture.image.size.width * picture.image.scale)) x \(Int(picture.image.size.height * picture.image.scale))")
+          .font(T.moneyFine).foregroundStyle(T.p.text)
+      }
+      if !request.files.isEmpty {
+        Toggle(S.t("up.image_tick"), isOn: $imageTicked)
+          .font(T.body).foregroundStyle(T.p.text)
+          .accessibilityIdentifier("up.image_tick")
+      }
       if saveFailed { ErrorLine(text: S.t("up.save_failed")) }
     } bar: {
       VStack(spacing: T.gap) {
         MainButton(title: S.t("up.send"), id: "up.send",
-                   why: app.online ? app.cloudBlock(text: request.text) : S.t("chip.offline")) {
+                   why: app.online ? app.cloudBlock(text: request.text) : S.t("chip.offline"),
+                   held: !request.files.isEmpty && !imageTicked) {
           if app.recordSend(request) { onSend() } else { saveFailed = true }
         }
         Button(S.t("up.not_now"), action: onNotNow).buttonStyle(.sandbagSecond)

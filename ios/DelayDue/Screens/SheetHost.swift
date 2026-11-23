@@ -15,7 +15,41 @@ struct SheetHost: View {
     case .saveCopy: SaveCopyScreen()
     case .restore: RestoreScreen()
     case .older: OlderWorkspacesScreen()
+    case .flight: FlightSheet()
+    case .words: WordsSheet()
+    case .verdict: VerdictSheet()
+    case .evidence: EvidenceSheet()
+    case .letter: LetterSheet()
+    case .reminders: RemindersSheet()
     }
+  }
+}
+
+/// The frame every case sheet shares: its title from the case block and Close.
+struct CaseSheetFrame<Content: View>: View {
+  let section: CaseSection
+  @ViewBuilder var content: () -> Content
+  @Environment(Nav.self) private var nav
+
+  var body: some View {
+    VStack(spacing: T.space.none) {
+      HStack(spacing: T.gap) {
+        Text(section.title).font(T.title).foregroundStyle(T.p.text)
+          .accessibilityAddTraits(.isHeader).accessibilityIdentifier("sheet.title")
+        Spacer(minLength: 0)
+        Button(S.t("common.close")) { nav.close() }.buttonStyle(QuietButtonStyle())
+      }
+      .padding(.horizontal, T.edge)
+      .padding(.top, T.pad)
+      .frame(minHeight: T.size.titleRow)
+      ScrollView {
+        VStack(alignment: .leading, spacing: T.gap, content: content)
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .padding(.horizontal, T.edge)
+          .padding(.bottom, T.edge)
+      }
+    }
+    .background(T.p.background.ignoresSafeArea())
   }
 }
 

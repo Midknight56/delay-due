@@ -13,15 +13,11 @@ final class ReleaseWalkTests: XCTestCase {
     let skip = app.buttons["Skip"]
     if skip.waitForExistence(timeout: 5) { skip.tap() }
 
-    let name = app.textFields["setup.name"]
-    XCTAssertTrue(name.waitForExistence(timeout: 5))
-    name.tap()
-    name.typeText("Walkthrough studio")
-
     let start = app.buttons["setup.start"]
+    XCTAssertTrue(start.waitForExistence(timeout: 5))
     if !start.isHittable { app.swipeUp() }
     start.tap()
-    XCTAssertTrue(app.staticTexts["Walkthrough studio"].waitForExistence(timeout: 5))
+    XCTAssertTrue(app.staticTexts["Cases"].waitForExistence(timeout: 5))
     XCTAssertTrue(app.buttons["tab.home"].exists)
 
     more.tap()

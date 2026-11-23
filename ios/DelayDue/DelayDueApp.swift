@@ -19,6 +19,7 @@ struct DelayDueApp: App {
     if let out = Launch.value("-renderIcon") { Icon.render(to: out); exit(0) }
     if Launch.screen == "S2" { model.prefs.tourDone = true; model.savePrefs() }
     if Launch.seed { model.startWorkspace(name: S.nameHint, fields: WorkspaceSample.fields) }
+    if Launch.seedCases { model.seedCases() }
     _app = State(initialValue: ShellTestScenario.launched?.prepare(model) ?? model)
     #else
     _app = State(initialValue: model)
@@ -102,10 +103,11 @@ struct MainTabs: View {
   var body: some View {
     @Bindable var nav = nav
     VStack(spacing: T.space.none) {
-      TopBar(title: nil, showStatus: { nav.sheet = .status }, openLedger: { nav.sheet = .ledger })
+      TopBar(title: workspace.name, showStatus: { nav.sheet = .status }, openLedger: { nav.sheet = .ledger })
       ZStack {
         switch nav.tab {
-        case .home: HomeScreen(workspace: workspace)
+        case .home:
+          if let id = nav.caseId { CaseScreen(caseId: id) } else { HomeScreen(workspace: workspace) }
         case .more: MoreScreen()
         }
       }
