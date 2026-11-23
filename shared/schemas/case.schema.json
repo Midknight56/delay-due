@@ -41,15 +41,39 @@
       "$ref": "domain_enums.json#/$defs/incident_type"
     },
     "flight_no": {
-      "type": "string",
-      "minLength": 2,
-      "maxLength": 8
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 8
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Null only while the case is a draft."
     },
     "incident_date": {
-      "$ref": "domain_enums.json#/$defs/day"
+      "anyOf": [
+        {
+          "$ref": "domain_enums.json#/$defs/day"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Null only while the case is a draft."
     },
     "sched_arrival": {
-      "$ref": "domain_enums.json#/$defs/time"
+      "anyOf": [
+        {
+          "$ref": "domain_enums.json#/$defs/time"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Null only while the case is a draft."
     },
     "actual_arrival": {
       "anyOf": [
@@ -60,7 +84,7 @@
           "type": "null"
         }
       ],
-      "description": "Null only for a cancellation with no new flight."
+      "description": "Null while the case is a draft, or for a cancellation with no new flight."
     },
     "carrier_size": {
       "$ref": "domain_enums.json#/$defs/carrier_size"
@@ -240,21 +264,68 @@
       "description": "Device only. Exclude from sync and cloud bodies."
     }
   },
-  "if": {
-    "properties": {
-      "incident_type": {
-        "const": "delay"
+  "allOf": [
+    {
+      "if": {
+        "not": {
+          "properties": {
+            "state": {
+              "const": "draft"
+            }
+          },
+          "required": [
+            "state"
+          ]
+        }
+      },
+      "then": {
+        "properties": {
+          "flight_no": {
+            "type": "string"
+          },
+          "incident_date": {
+            "type": "string"
+          },
+          "sched_arrival": {
+            "type": "string"
+          }
+        }
       }
     },
-    "required": [
-      "incident_type"
-    ]
-  },
-  "then": {
-    "properties": {
-      "actual_arrival": {
-        "type": "string"
+    {
+      "if": {
+        "allOf": [
+          {
+            "not": {
+              "properties": {
+                "state": {
+                  "const": "draft"
+                }
+              },
+              "required": [
+                "state"
+              ]
+            }
+          },
+          {
+            "properties": {
+              "incident_type": {
+                "const": "delay"
+              }
+            },
+            "required": [
+              "incident_type"
+            ]
+          }
+        ]
+      },
+      "then": {
+        "properties": {
+          "actual_arrival": {
+            "type": "string"
+          }
+        }
       }
     }
-  }
+  ]
 }

@@ -58,6 +58,14 @@ describe('allowed: the owner keeps cases, events and cards', () => {
     await assertSucceeds(deleteDoc(doc(db, cardPath)));
   });
 
+  it('accepts a blank draft: no flight number, date or times yet', async () => {
+    await seed([ws, workspace]);
+    await assertSucceeds(setDoc(doc(as('alice'), `${ws}/cases/case-6`), {
+      ...records.draft_case, id: 'case-6', incident_type: 'delay',
+      flight_no: null, incident_date: null, sched_arrival: null, actual_arrival: null,
+    }));
+  });
+
   it('accepts a cancellation refunded with no new booking, which has no arrival time', async () => {
     await seed([ws, workspace]);
     await assertSucceeds(setDoc(doc(as('alice'), `${ws}/cases/case-5`), {
@@ -198,6 +206,14 @@ describe('refused', () => {
   it('R14b: a delay always has an arrival time', async () => {
     await seed([ws, workspace]);
     await assertFails(setDoc(doc(as('alice'), casePath), { ...kase, actual_arrival: null }));
+  });
+
+  it('R14c: past the draft, a case needs its flight number, date and times', async () => {
+    await seed([ws, workspace]);
+    const db = as('alice');
+    for (const field of ['flight_no', 'incident_date', 'sched_arrival', 'actual_arrival']) {
+      await assertFails(setDoc(doc(db, casePath), { ...kase, [field]: null }));
+    }
   });
 
   it('R15: an event must belong to its parent case', async () => {
