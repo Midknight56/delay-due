@@ -42,6 +42,11 @@ describe('Delay Due records', () => {
     for (const field of deviceOnly) expect(cloud).not.toContain(`"${field}"`);
   });
 
+  it('lets only a cancellation have no arrival time', () => {
+    expect(valid('case.schema.json', { ...records.draft_case, chose_refund: true, actual_arrival: null }).ok).toBe(true);
+    expect(valid('case.schema.json', { ...records.cases, actual_arrival: null }).ok).toBe(false);
+  });
+
   it('refuses an unknown class, a one letter flight number and a date that does not exist', () => {
     const bad = { ...records.cases, device_read: { ...records.cases.device_read, class: 'weather' } };
     expect(valid('case.schema.json', bad).ok).toBe(false);

@@ -58,6 +58,13 @@ describe('allowed: the owner keeps cases, events and cards', () => {
     await assertSucceeds(deleteDoc(doc(db, cardPath)));
   });
 
+  it('accepts a cancellation refunded with no new booking, which has no arrival time', async () => {
+    await seed([ws, workspace]);
+    await assertSucceeds(setDoc(doc(as('alice'), `${ws}/cases/case-5`), {
+      ...records.draft_case, id: 'case-5', chose_refund: true, actual_arrival: null,
+    }));
+  });
+
   it('accepts a draft case with every nullable field null, and a case with both reads and a chosen class', async () => {
     await seed([ws, workspace]);
     const db = as('alice');
@@ -186,6 +193,11 @@ describe('refused', () => {
       await assertFails(setDoc(doc(db, casePath), { ...kase, [field]: '2027-02-30' }));
     }
     await assertFails(setDoc(doc(db, casePath), { ...kase, sched_arrival: 'tomorrow' }));
+  });
+
+  it('R14b: a delay always has an arrival time', async () => {
+    await seed([ws, workspace]);
+    await assertFails(setDoc(doc(as('alice'), casePath), { ...kase, actual_arrival: null }));
   });
 
   it('R15: an event must belong to its parent case', async () => {
