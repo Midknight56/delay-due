@@ -173,34 +173,78 @@ final class ScreenTests: XCTestCase {
     shot("shell-header-long-name")
   }
 
-  func testTheSetupErrorIsPlainTextUnderTheField() {
+  /// S02: Canada, its rule name and CAD are fixed; Start saves the one workspace and opens the empty Cases list.
+  func testSetupShowsTheCanadaPackAndOpensTheEmptyCases() {
     let app = launch("-offline")
     let skip = app.buttons["Skip"]
     if skip.waitForExistence(timeout: 5) { skip.tap() }
-    let name = app.textFields["setup.name"]
-    XCTAssertTrue(name.waitForExistence(timeout: 5))
-    name.tap()
-    name.typeText(String(repeating: "a", count: 61))
-    let error = app.staticTexts["Use 60 characters or fewer."]
-    XCTAssertTrue(error.waitForExistence(timeout: 5))
-    XCTAssertFalse(app.buttons["setup.start.why"].exists, "the error is not a button")
-    XCTAssertGreaterThan(error.frame.minY, name.frame.maxY)
-    XCTAssertLessThan(error.frame.maxY, app.buttons["setup.start"].frame.minY)
-    XCTAssertFalse(app.buttons["setup.start"].isEnabled)
+    XCTAssertTrue(app.staticTexts["Set up Delay Due"].waitForExistence(timeout: 5))
+    for words in ["Rule pack", "Canada", "Air Passenger Protection Regulations", "Currency", "CAD"] {
+      XCTAssertTrue(app.staticTexts[words].exists, words)
+    }
+    XCTAssertFalse(app.textFields["setup.name"].exists, "no name to type")
+    shot("S02-setup")
+    app.buttons["setup.start"].tap()
+    XCTAssertTrue(app.staticTexts["Cases"].waitForExistence(timeout: 5))
+    XCTAssertTrue(app.staticTexts["No open cases yet."].exists)
+    XCTAssertTrue(app.staticTexts["Delay Due"].exists, "the bar names the workspace")
+    shot("S03-cases-empty")
   }
 
-  func testTheSetupNameStopsAtSixtyCharacters() {
-    let app = launch("-offline")
-    let skip = app.buttons["Skip"]
-    if skip.waitForExistence(timeout: 5) { skip.tap() }
-    let name = app.textFields["setup.name"]
-    XCTAssertTrue(name.waitForExistence(timeout: 5))
-    XCTAssertEqual(name.placeholderValue, "Studio")
-    name.tap()
-    name.typeText(String(repeating: "a", count: 61))
-    app.buttons["setup.start"].tap()
-    XCTAssertTrue(app.staticTexts["Use 60 characters or fewer."].waitForExistence(timeout: 5))
-    shot("shell-setup-name")
+  /// S03 to S10: New delay opens the case with its six blocks in order, each opens its own titled sheet.
+  func testNewDelayOpensTheCaseAndEachBlockOpensItsSheet() {
+    let app = launch("-offline", "-seed")
+    let new = app.buttons["cases.new"]
+    XCTAssertTrue(new.waitForExistence(timeout: 5))
+    new.tap()
+    XCTAssertTrue(app.staticTexts["Case"].waitForExistence(timeout: 5))
+    XCTAssertTrue(app.staticTexts["Flight number pending"].exists)
+    XCTAssertTrue(app.staticTexts["Date pending"].exists)
+    let titles = ["Flight", "Airline's words", "Verdict", "Evidence", "Letter", "Reminders"]
+    var top = -CGFloat.infinity
+    for (part, title) in zip(["flight", "words", "verdict", "evidence", "letter", "reminders"], titles) {
+      let block = app.buttons["case.\(part)"]
+      if !block.isHittable { app.swipeUp() }
+      XCTAssertTrue(block.exists, part)
+      XCTAssertTrue(block.label.contains(title) && block.label.contains("Not filled yet"), block.label)
+      top = top == -.infinity ? block.frame.minY : top
+      XCTAssertGreaterThanOrEqual(block.frame.minY, top, "\(part) follows the block before it")
+      top = block.frame.minY
+    }
+    app.swipeDown()
+    shot("S04-case")
+    for (part, title) in zip(["flight", "words", "verdict", "evidence", "letter", "reminders"], titles) {
+      let block = app.buttons["case.\(part)"]
+      if !block.isHittable { app.swipeUp() }
+      block.tap()
+      let heading = app.staticTexts["sheet.title"]
+      XCTAssertTrue(heading.waitForExistence(timeout: 5), part)
+      XCTAssertEqual(heading.label, title)
+      shot("S\(5 + titles.firstIndex(of: title)!)-\(part)")
+      app.buttons["Close"].tap()
+      XCTAssertTrue(heading.waitForNonExistence(timeout: 5), part)
+    }
+    app.buttons["case.back"].tap()
+    XCTAssertTrue(app.buttons["cases.new"].waitForExistence(timeout: 5))
+    let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "cases.row.")).firstMatch
+    XCTAssertTrue(row.exists)
+    XCTAssertTrue(row.label.contains("Flight number pending") && row.label.contains("Draft"), row.label)
+  }
+
+  /// An answered case leaves Open and shows under Done with its flight, date and state.
+  func testAnAnsweredCaseShowsOnlyUnderDone() {
+    let app = launch("-offline", "-seed", "-seedCases")
+    XCTAssertTrue(app.staticTexts["Cases"].waitForExistence(timeout: 5))
+    let rows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "cases.row."))
+    XCTAssertEqual(rows.count, 1)
+    XCTAssertTrue(rows.firstMatch.label.contains("Draft"), rows.firstMatch.label)
+    shot("S03-cases-open")
+    app.buttons["Done"].tap()
+    XCTAssertTrue(app.buttons["cases.row.answered"].waitForExistence(timeout: 5))
+    XCTAssertEqual(rows.count, 1)
+    let label = app.buttons["cases.row.answered"].label
+    for words in ["AC123", "Oct 4, 2026", "Answered"] { XCTAssertTrue(label.contains(words), label) }
+    shot("S03-cases-done")
   }
 
   private func shot(_ name: String) {
