@@ -12,8 +12,8 @@
 import { execSync } from 'node:child_process';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { holdIfGameUp } from '../../../tools/gates/_common.mjs';
-import { loadChromium, runStep, startServer, stopServer, waitForMemory, slug } from '../../../tools/gates/_browser.mjs';
+import { pathToFileURL } from 'node:url';
+import { kitGateFolder } from '../../../tools/find-kit.mjs';
 
 const root = resolve(import.meta.dirname, '..', '..', '..');
 const argv = process.argv.slice(2);
@@ -73,6 +73,10 @@ async function reach(page) {
 }
 
 async function main() {
+  const gates = kitGateFolder(root);
+  const { holdIfGameUp } = await import(pathToFileURL(join(gates, '_common.mjs')).href);
+  const { loadChromium, runStep, startServer, stopServer, waitForMemory, slug } =
+    await import(pathToFileURL(join(gates, '_browser.mjs')).href);
   holdIfGameUp('reach_320');
   if (process.exitCode) return;
   const notRun = await waitForMemory('reach_320', 8, 10);

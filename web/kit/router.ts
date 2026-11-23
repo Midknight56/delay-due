@@ -211,6 +211,7 @@ export function createRouter(o: {
       let soFar = '';
       const limit = m === 'ONLY_ON_DEVICE' || startsOnDevice ? deviceTimeLeft() : f.cloudTimeoutMs ?? CLOUD_TIMEOUT_MS;
       const res = await withTimeout(limit, opts.signal, (s) => {
+        if (m !== 'ONLY_ON_DEVICE') o.preview?.assertClean?.(input.prompt);
         const inst = instance(f, m, cloudModel, opts.outputLanguage ?? f.outputLanguage ?? 'en');
         return opts.onText
           ? inst.stream(input, (chunk) => {

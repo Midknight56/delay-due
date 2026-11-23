@@ -1,13 +1,23 @@
-import { spawnSync } from 'node:child_process';
-import { existsSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { findKit, noKitMessage } from './find-kit.mjs';
 
-const shell = fileURLToPath(new URL('../', import.meta.url));
-const gates = join(shell, 'tools', 'gates');
-const files = existsSync(gates) ? readdirSync(gates, { withFileTypes: true }) : [];
-for (const name of files.filter((file) => file.isFile() && file.name.endsWith('_gate.mjs')).map((file) => file.name).sort()) {
-  const result = spawnSync(process.execPath, [join(gates, name)], { cwd: shell, stdio: 'inherit' });
-  if (result.error) console.error(result.error.message);
-  if (result.status !== 0) process.exitCode = 1;
+const root = resolve(import.meta.dirname, '..');
+const kit = findKit(root);
+if (!kit) {
+  console.error(noKitMessage);
+  process.exit(1);
+}
+
+const runner = pathToFileURL(join(kit, 'tools', 'gates', 'run-app-gates.mjs'));
+const { runAppGates } = await import(runner.href);
+for (const { name, pass, output } of runAppGates(root, kit)) {
+  const status = `${name}: ${pass ? 'PASS' : 'FAIL'}`;
+  const lines = output.split(/\r?\n/);
+  const receipt = lines.find((line) => line === status || line.startsWith(`${status} (`));
+  console.log(receipt ?? status);
+  if (!pass) {
+    for (const line of lines) if (line && line !== receipt) console.log(line);
+    process.exitCode = 1;
+  }
 }

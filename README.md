@@ -30,7 +30,7 @@ cd android
 sh ./gradlew :app:assembleDebug
 ```
 
-On Windows, use `.\gradlew.bat :app:assembleDebug` from the `android` folder.
+In PowerShell, run `.\gradlew.bat :app:assembleDebug` from the `android` folder.
 
 Run `npm run test:shared`, `npm run typecheck`, and `npm run test:rules` from the app root to check the shared code and access rules.
 The access tests use the Firestore emulator and need Java 21 or newer.
@@ -42,6 +42,14 @@ Put app text in `shared/tables/strings.domain.en.json`, app events in
 `shared/schemas/workspace_fields.schema.json`.
 The shell reads these files along with its own. A text key, event name, or
 workspace field name can appear only once across the shell and app files.
+
+## Personal scan
+
+Delay Due removes lines that may contain personal details before reading a flight notice.
+On web and Android, the send check also reads `shared/tables/personal_codes.json`.
+It checks for six character booking codes without regard to letter case.
+An exception applies only when it matches the whole code, as with flight numbers such as `AC1234`.
+The web build and Android app start require this file.
 
 ### Chart colours
 

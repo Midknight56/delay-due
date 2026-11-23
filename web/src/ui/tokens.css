@@ -122,6 +122,7 @@ textarea.input { min-height: 96px; resize: vertical; }
 .table, .table-stack, .table th, .table td { word-break: normal; overflow-wrap: normal; }
 .table td.num, .table th.num { width: 1%; text-align: right; font-family: var(--mono); white-space: nowrap; }
 .whole-word { white-space: nowrap; }
+.model-list { overflow-x: auto; }
 .table-measure { position: absolute; inset: 0 auto auto 0; visibility: hidden; }
 .table-stack { overflow-x: auto; font-size: 15px; }
 .table-record { margin: 0; padding: 8px 6px; border-bottom: 1px solid var(--line); }

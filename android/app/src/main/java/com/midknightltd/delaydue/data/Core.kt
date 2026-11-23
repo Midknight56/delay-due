@@ -80,6 +80,13 @@ class Core(val env: Env) {
         val allowList: Set<String> by lazy {
             Json.parseToJsonElement(Shared.text("tables/model-allowlist.json")).jsonArray.map { it.jsonPrimitive.content }.toSet()
         }
+
+        // The code table is a privacy check: a missing or broken table stops the app start, it never turns the check off.
+        private fun codeRules(): List<DenyRule> = try {
+            DenyRule.fromCodeTable(Shared.text("tables/personal_codes.json"))
+        } catch (e: Exception) {
+            throw IllegalStateException("shared/tables/personal_codes.json is missing or unreadable: ${e.message}", e)
+        }
     }
 
     private val ws = MutableStateFlow(env.store.loadWorkspace())
@@ -163,8 +170,8 @@ class Core(val env: Env) {
         deny = DenyList(
             listOf(
                 DenyRule("email", Regex("""[\w.+-]+@[\w-]+\.[\w.]+""")),
-                DenyRule("phone", Regex("""\+?\d[\d ()-]{7,}\d""")),
-            ),
+                DenyRule("phone", Regex("""\+?\d[\d\p{Zs}()-]{7,}\d""")),
+            ) + codeRules(),
         ),
         log = PayloadLog(env.prefs),
         clock = env.clock,

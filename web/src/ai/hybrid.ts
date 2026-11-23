@@ -8,6 +8,7 @@ import {
 import { features, modelTest } from './features';
 import type { OwnerStore } from '../data/ownerStore';
 import allow from '@shared/tables/model-allowlist.json';
+import personalCodes from '@shared/tables/personal_codes.json';
 import template from '../../../firebase/remoteconfig.template.json';
 import { schemaGuard } from '../data/schemas';
 
@@ -110,6 +111,7 @@ export function createHybrid(o: {
   signal: SignalWatcher;
   deviceId: string;
   ask: (d: PayloadDescription) => Promise<PreviewDecision>;
+  personalValues?: () => readonly string[];
   isCloudOn: () => boolean;
   /** A yes saved for this feature that lets a queued job send with no Send of its own (spec 16.A2). */
   hasStandingYes: (feature: string) => boolean;
@@ -126,8 +128,11 @@ export function createHybrid(o: {
   const log: string[] = [];
   const config = createKitConfig({ defaults: defaults(), allowList: allow as string[], modelListKeys: ['cloud_models_light', 'cloud_models_heavy'], source: o.source, log: (l) => log.push(l) });
   const guard = schemaGuard;
-  const preview = createPreview({ store: o.kv, ask: o.ask, account: () => o.owner().ownerKey,
-    canRemember: (feature) => feature !== 'second_reader' });
+  const preview = createPreview({
+    store: o.kv, ask: o.ask, account: () => o.owner().ownerKey,
+    canRemember: (feature) => feature !== 'second_reader',
+    personalCodes, personalValues: o.personalValues,
+  });
   const kitLedger = createLedger({ store: createKvLedgerStore(o.kv), now: o.now });
   const ledger: Ledger = { ...kitLedger, record: async (row) => { const e = await kitLedger.record(row); o.onRecord?.(row); return e; } };
   let router: Router;

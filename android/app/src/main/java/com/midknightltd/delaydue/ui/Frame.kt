@@ -149,18 +149,11 @@ fun BottomBar(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {
-                    // The tabs share one row: at the largest font (2.0) a tab name no longer fits with 8 dp each
-                    // side, so the tab name grows to 1.3 at most. Everything else on screen grows to the full size.
-                    val d = androidx.compose.ui.platform.LocalDensity.current
-                    androidx.compose.runtime.CompositionLocalProvider(
-                        androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d.density, minOf(d.fontScale, 1.3f)),
-                    ) {
-                        Text(
-                            text = tab.title,
-                            style = Type.smallBold,
-                            color = if (isSelected) Tokens.p.text else Tokens.p.secondText
-                        )
-                    }
+                    Text(
+                        text = tab.title,
+                        style = Type.smallBold,
+                        color = if (isSelected) Tokens.p.text else Tokens.p.secondText
+                    )
                     if (isSelected) {
                         Waterline(color = Tokens.p.focus, width = 24.dp)
                     } else {

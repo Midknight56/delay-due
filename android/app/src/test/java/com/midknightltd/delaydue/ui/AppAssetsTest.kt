@@ -2,9 +2,12 @@ package com.midknightltd.delaydue.ui
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
@@ -35,5 +38,10 @@ class AppAssetsTest {
         )) {
             assertTrue(assets.open("shared/$path").use { it.read() } >= 0, "Empty app asset: shared/$path")
         }
+    }
+
+    @Test fun theAppCodeTableShipsInTheApp() {
+        val table = assets.open("shared/tables/personal_codes.json").bufferedReader().use { it.readText() }
+        assertIs<JsonArray>(Json.parseToJsonElement(table))
     }
 }

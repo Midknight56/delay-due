@@ -1,10 +1,20 @@
 {
-  "kit_commit": "fa645e336ef536730afaa36253b4e506b1c81518",
+  "kit_commit": "0cd65b1da1be4ae2c3a525071270861e5bb55123",
   "name": "Delay Due",
   "short": "Delay Due",
   "slug": "delay-due",
   "pkg": "delaydue",
   "class": "DelayDue",
   "project": "delay-due",
-  "ios": true
+  "ios": true,
+  "resolved": {
+    "README.md": "0cd65b1da1be4ae2c3a525071270861e5bb55123",
+    "android/app/src/main/java/com/midknightltd/delaydue/data/Core.kt": "0cd65b1da1be4ae2c3a525071270861e5bb55123",
+    "android/app/src/test/java/com/midknightltd/delaydue/ui/AppAssetsTest.kt": "0cd65b1da1be4ae2c3a525071270861e5bb55123",
+    "web/package.json": "0cd65b1da1be4ae2c3a525071270861e5bb55123",
+    "web/playwright.config.ts": "0cd65b1da1be4ae2c3a525071270861e5bb55123",
+    "web/src/ai/hybrid.ts": "0cd65b1da1be4ae2c3a525071270861e5bb55123",
+    "web/src/screens/S19More.tsx": "0cd65b1da1be4ae2c3a525071270861e5bb55123",
+    "web/tests/e2e/judge-walk.mjs": "0cd65b1da1be4ae2c3a525071270861e5bb55123"
+  }
 }

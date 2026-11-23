@@ -8,7 +8,7 @@ const PORT = 4193;
 
 export default defineConfig({
   testDir: 'tests/e2e-cloud',
-  globalSetup: '../tools/gates/playwright_guard.mjs',
+  globalSetup: '../tools/browser-guard.mjs',
   timeout: 90_000,
   workers: 1,
   reporter: [['list']],

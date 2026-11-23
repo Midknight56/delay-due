@@ -22,8 +22,14 @@ export function createPreview(o: {
   canRemember?: (feature: string) => boolean;
   /** The signed in account, part of each receipt: another account is asked again. */
   account?: () => string | null;
+  personalCodes?: readonly PersonalCode[];
+  personalValues?: () => readonly string[];
 }): Preview {
   const canRemember = (feature: string) => o.canRemember?.(feature) ?? true;
+  const assertClean = (text: string) => {
+    const values = o.personalValues?.() ?? [];
+    if (values.length || o.personalCodes?.length) assertNoPersonal(text, values, o.personalCodes);
+  };
   const receipts = new Set<string>();
   const receiptOf = (d: PayloadDescription) =>
     sha256Hex(JSON.stringify([o.account?.() ?? '', d.feature, d.kind, d.text, d.attachments.map((a) => [a.mimeType, a.bytes, a.label ?? ''])]));
@@ -70,6 +76,7 @@ export function createPreview(o: {
       return { feature, kind, text: input.prompt, attachments, bytes, modelName, ...(canRemember(feature) ? {} : { canRemember: false }) };
     },
     async confirm(d) {
+      assertClean(d.text);
       const remember = canRemember(d.feature);
       if (remember && d.kind === 'text' && dontAskSet.has(d.feature)) return 'send';
       const r = remember ? null : await receiptOf(d);
@@ -86,6 +93,7 @@ export function createPreview(o: {
       return decision;
     },
     canRemember,
+    assertClean,
     receipt: receiptOf,
     async setDontAsk(feature, on) {
       // A feature whose yes is given for each payload never stores a standing yes.
@@ -124,8 +132,10 @@ const squash = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
 /** Digit runs in a text, allowing one space, dot, dash or slash between digits. */
 const digitRuns = (s: string) => (s.match(/\d(?:[ .\-/]?\d)*/g) ?? []).map((r) => r.replace(/\D/g, ''));
 
-/** Which of the personal values appear in the text. Case, space and punctuation blind; numbers compared as digits. */
-export function findPersonal(text: string, values: string[]): string[] {
+export type PersonalCode = { name: string; pattern: string; allow?: readonly string[] };
+
+/** Returns matching values followed by the names of matching app code rules. */
+export function findPersonal(text: string, values: readonly string[], codes: readonly PersonalCode[] = []): string[] {
   const tw = words(text);
   const ts = squash(text);
   const runs = digitRuns(text);
@@ -142,11 +152,19 @@ export function findPersonal(text: string, values: string[]): string[] {
       (vd.length >= 4 && runs.some((r) => r === vd || (vd.length >= 7 && r.includes(vd))));
     if (hit) hits.push(v);
   }
+  for (const { name, pattern, allow = [] } of codes) {
+    const exceptions = allow.map((rule) => new RegExp('^(?:' + rule + ')(?![\\s\\S])', 'iu'));
+    for (const [candidate] of text.matchAll(new RegExp(pattern, 'giu'))) {
+      if (exceptions.some((rule) => rule.test(candidate))) continue;
+      hits.push(name);
+      break;
+    }
+  }
   return hits;
 }
 
-/** Throws when a payload text holds any personal value. Use it in every payload builder. */
-export function assertNoPersonal(text: string, values: string[]): void {
-  const hits = findPersonal(text, values);
+/** Throws when a payload text holds a personal value or app code. */
+export function assertNoPersonal(text: string, values: readonly string[], codes?: readonly PersonalCode[]): void {
+  const hits = findPersonal(text, values, codes);
   if (hits.length > 0) throw new HybridError('forbidden_mode', `a personal value would go up (${hits.length} found)`);
 }

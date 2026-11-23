@@ -6,8 +6,8 @@ const baseURL = `http://127.0.0.1:${port}`;
 // Headless only, sound muted, one worker. The test build (`--mode e2e`) keeps the fake model and fake cloud (?fake=1).
 export default defineConfig({
   testDir: 'tests/e2e',
-  // Stops a direct `npx playwright test` while a game is up (exit 3 NOT RUN: game up). Kit file, runs once.
-  globalSetup: '../tools/gates/playwright_guard.mjs',
+  // Check free memory once for direct browser test runs too.
+  globalSetup: '../tools/browser-guard.mjs',
   timeout: 60_000,
   workers: 1,
   reporter: [['list']],

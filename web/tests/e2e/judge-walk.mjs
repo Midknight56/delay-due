@@ -1,11 +1,14 @@
 // Walk the shell at desktop or phone size and check that visible controls can be pressed.
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { chromium } from '@playwright/test';
-import { holdIfGameUp } from '../../../tools/gates/_common.mjs';
+import { kitGateFolder } from '../../../tools/find-kit.mjs';
 import { PHONE, measure, covered, noBuiltInModel } from './phone-layout.mjs';
 
+const gates = kitGateFolder(resolve(import.meta.dirname, '..', '..', '..'));
+const { holdIfGameUp } = await import(pathToFileURL(join(gates, '_common.mjs')).href);
 holdIfGameUp('judge-walk');
 const base = process.env.BASE ?? 'http://127.0.0.1:4191';
 const out = process.env.OUT ?? mkdtempSync(join(tmpdir(), 'judge-walk-'));
