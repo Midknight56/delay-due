@@ -1,8 +1,10 @@
 import SwiftUI
 
 /// The top bar: the app mark with a line under it, the signal chip and the sync chip. Chips never cut their words:
-/// when the title and both chips do not fit on one row, the chips move to their own row under the title. Only when
-/// even that row does not fit (very large text) do the chips merge into one status button that opens a status sheet.
+/// when the title and both chips do not fit on one row, the chips move to their own row under the title, and when the
+/// two chips do not fit side by side, each takes its own row. A title too long for its row ends in an ellipsis (its
+/// full text stays the accessible label). Only when even one chip does not fit (very large text) do the chips merge
+/// into one status button that opens a status sheet.
 struct TopBar: View {
   @Environment(AppModel.self) private var app
   var title: String?
@@ -12,13 +14,18 @@ struct TopBar: View {
   var body: some View {
     ViewThatFits(in: .horizontal) {
       HStack(spacing: T.pad) {
-        heading
+        heading(fits: true)
         Spacer(minLength: 0)
         chips
       }
       VStack(alignment: .leading, spacing: T.space.snug) {
-        heading
+        heading(fits: false)
         chips
+      }
+      .frame(maxWidth: .infinity, alignment: .leading)
+      VStack(alignment: .leading, spacing: T.space.snug) {
+        heading(fits: false)
+        VStack(alignment: .leading, spacing: T.space.snug) { signalChip; syncChip }
       }
       .frame(maxWidth: .infinity, alignment: .leading)
       merged
@@ -30,26 +37,39 @@ struct TopBar: View {
     .background(T.p.background)
   }
 
-  private var heading: some View {
+  /// `fits`: on the one row layout the title keeps its full width, so that layout is skipped when it does not fit.
+  /// On the stacked layouts the title has its own row and ends in an ellipsis when that row is too short.
+  private func heading(fits: Bool) -> some View {
     HStack(spacing: T.pad) {
       VStack(spacing: T.space.none) {
         AppMark(size: T.size.markBar)
         Waterline(color: T.p.main, width: T.size.markBar)
       }
-      Text(title ?? AppInfo.name).font(T.bodyBold).foregroundStyle(T.p.text).fixedSize()
+      let words = title ?? AppInfo.name
+      Text(words).font(T.bodyBold).foregroundStyle(T.p.text)
+        .lineLimit(1).truncationMode(.tail)
+        .fixedSize(horizontal: fits, vertical: false)
+        // ViewThatFits measures ideal widths: a title that may end in an ellipsis asks for none, then takes the row.
+        .frame(minWidth: 0, idealWidth: fits ? nil : 0, maxWidth: fits ? nil : .infinity, alignment: .leading)
+        .accessibilityLabel(words)
         .accessibilityAddTraits(.isHeader).accessibilityIdentifier("bar.title")
     }
   }
 
   private var chips: some View {
-    HStack(spacing: T.space.cozy) {
-      ChipView(text: app.signalWords, kind: app.online ? .plain : .waiting, icon: app.online ? "wifi" : "wifi.slash")
-        .fixedSize()
-        .accessibilityIdentifier("bar.signal")
-      Button(action: openLedger) { ChipView(text: app.syncWords, kind: .plain, icon: T.icon.sync).fixedSize() }
-        .buttonStyle(.plain).accessibilityLabel(S.t("chip.sync_label", ["status": app.syncWords]))
-        .accessibilityIdentifier("bar.sync")
-    }
+    HStack(spacing: T.space.cozy) { signalChip; syncChip }
+  }
+
+  private var signalChip: some View {
+    ChipView(text: app.signalWords, kind: app.online ? .plain : .waiting, icon: app.online ? "wifi" : "wifi.slash")
+      .fixedSize()
+      .accessibilityIdentifier("bar.signal")
+  }
+
+  private var syncChip: some View {
+    Button(action: openLedger) { ChipView(text: app.syncWords, kind: .plain, icon: T.icon.sync).fixedSize() }
+      .buttonStyle(.plain).accessibilityLabel(S.t("chip.sync_label", ["status": app.syncWords]))
+      .accessibilityIdentifier("bar.sync")
   }
 
   private var merged: some View {

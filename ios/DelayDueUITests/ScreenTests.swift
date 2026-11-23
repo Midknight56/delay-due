@@ -126,12 +126,28 @@ final class ScreenTests: XCTestCase {
     shot("shell-chip-offline")
   }
 
+  /// A picture never goes up unseen: the send sheet shows it with its size, and Send waits for the image tick.
+  func testAPictureSendShowsThePictureAndWaitsForTheTick() {
+    let app = launch("-uiTest", "imageSend")
+    let picture = app.images["up.image"]
+    XCTAssertTrue(picture.waitForExistence(timeout: 5), "the picture is shown")
+    XCTAssertTrue(app.staticTexts["120 x 80"].exists, "its size is shown")
+    let send = app.buttons["up.send"]
+    XCTAssertFalse(send.isEnabled, "Send waits for the tick")
+    let tick = app.switches["up.image_tick"]
+    XCTAssertTrue(tick.exists)
+    XCTAssertEqual(tick.label, "I checked this image. It has no personal or confidential content.")
+    tick.switches.firstMatch.tap()
+    XCTAssertTrue(send.waitForExistence(timeout: 2) && send.isEnabled, "the tick lets Send go")
+    shot("shell-send-picture")
+  }
+
   func testHeaderChipsNeverCutTheirWordsWithALongName() {
     let app = launch("-offline", "-uiTest", "topBars")
     let idealSignal = app.descendants(matching: .any)["test.ideal.signal"]
     let idealSync = app.descendants(matching: .any)["test.ideal.sync"]
     XCTAssertTrue(idealSignal.waitForExistence(timeout: 5))
-    for width in [375, 402] {
+    for width in ["360", "375", "402", "longTitle"] {
       let bar = app.descendants(matching: .any)["test.bar.\(width)"]
       XCTAssertTrue(bar.exists, "\(width)")
       let title = bar.descendants(matching: .any)["bar.title"]
@@ -146,7 +162,14 @@ final class ScreenTests: XCTestCase {
       for part in [title, signal, sync] {
         XCTAssertTrue(bar.frame.insetBy(dx: -1, dy: -1).contains(part.frame), "\(width): \(part.identifier) is outside the bar")
       }
+      // Chips that cannot sit side by side move down whole: one above the other, never cut.
+      if signal.frame.maxX + 1 > sync.frame.minX && signal.frame.minY < sync.frame.minY {
+        XCTAssertGreaterThanOrEqual(sync.frame.minY, signal.frame.maxY - 1, "\(width): stacked chips overlap")
+      }
     }
+    // The title too long for a row ends in an ellipsis inside the bar; its full text stays its accessible label.
+    let long = app.descendants(matching: .any)["test.bar.longTitle"].descendants(matching: .any)["bar.title"]
+    XCTAssertEqual(long.label, "Delay Due for the Night Shift Team")
     shot("shell-header-long-name")
   }
 
