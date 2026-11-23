@@ -42,6 +42,10 @@ class NavState(initial: Screen) {
         current.value = screen
     }
 
+    fun replaceCaseSheet(screen: Screen.Case) {
+        current.value = screen
+    }
+
     fun back(): Boolean {
         if (stack.isNotEmpty()) {
             current.value = stack.removeAt(stack.size - 1)

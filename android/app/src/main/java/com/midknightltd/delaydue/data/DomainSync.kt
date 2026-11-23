@@ -61,7 +61,8 @@ internal class DomainSync private constructor() {
     }
 
     fun body(target: Target, record: JsonObject): JsonObject {
-        val clean = if (privateFields.isEmpty()) record else stripPrivate(record).jsonObject
+        val safe = if (target.kind == "cases") cleanCaseNotice(record) else record
+        val clean = if (privateFields.isEmpty()) safe else stripPrivate(safe).jsonObject
         val derived = target.collection?.derived.orEmpty()
         return if (derived.isEmpty()) clean else JsonObject(clean + derived.associateWith { JsonNull })
     }

@@ -9,11 +9,12 @@ import kotlinx.serialization.json.jsonPrimitive
 
 internal val caseDefaults get() = Shared.json("tables/case_defaults.json")
 private val draftFields get() = caseDefaults.getValue("draft").jsonObject
+internal fun draftCaseField(name: String) = draftFields.caseField(name)
 
 internal fun JsonObject.caseField(name: String) = getValue(name).jsonPrimitive.content
 
 internal fun JsonObject.flightField(name: String): String? =
-    caseField(name).takeUnless { it == draftFields.caseField(name) }
+    caseText(name)?.takeUnless { it.isBlank() || it == draftFields.caseField(name) }
 
 internal fun Workspace.cases(): List<JsonObject> = domainRecords.entries
     .filter { (path, _) -> path.startsWith("cases/") && '/' !in path.substringAfter('/') }
@@ -29,4 +30,25 @@ internal fun Core.createCase(workspaceId: String): String? {
         "updated_at" to stamp,
     ))
     return id.takeIf { recordDomainChange("cases/$id", record, workspaceId) }
+}
+
+internal fun Core.updateCase(workspaceId: String, id: String, edit: (JsonObject) -> JsonObject?): JsonObject? {
+    val path = "cases/$id"
+    var result: JsonObject? = null
+    val saved = save({ workspace ->
+        if (workspace.record?.id != workspaceId) return@save null
+        val current = workspace.domainRecords[path] ?: return@save null
+        val changed = cleanCaseNotice(edit(current) ?: return@save null)
+        val state = changed.caseField("state")
+        val nextState = if (state != "draft" && state != "verdict") state
+            else if (caseVerdict(changed).amount != null) "verdict" else "draft"
+        val record = JsonObject(changed + mapOf(
+            "state" to JsonPrimitive(nextState),
+            "updated_at" to JsonPrimitive(now()),
+            "revision" to JsonPrimitive(current.caseField("revision").toInt() + 1),
+        ))
+        result = record
+        workspace.copy(domainRecords = workspace.domainRecords + (path to record))
+    }, path)
+    return result.takeIf { saved }
 }

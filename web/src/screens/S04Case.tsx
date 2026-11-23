@@ -3,6 +3,10 @@ import { useApp } from '../app/core';
 import { go, type Route } from '../app/route';
 import { Button, Sheet, t } from '../ui/parts';
 import { Home } from './S03Home';
+import { caseFlight, caseVerdict } from '../data/cases';
+import { FlightSheet } from './S05Flight';
+import { WordsSheet } from './S06Words';
+import { VerdictSheet, verdictAmount } from './S07Verdict';
 
 const sections = ['flight', 'words', 'verdict', 'evidence', 'letter', 'reminders'] as const;
 type Section = typeof sections[number];
@@ -10,7 +14,16 @@ type Section = typeof sections[number];
 function Case({ id, sheet }: { id: string | undefined; sheet: Section | undefined }) {
   const path = `case/${id}`;
   const opened = useRef<Section | null>(null);
-  const active = useApp().snap.cases.some((record) => record.id === id);
+  const record = useApp().snap.cases.find((item) => item.id === id);
+  const verdict = record && caseVerdict(record);
+  const statuses = record && verdict ? {
+    flight: caseFlight(record),
+    words: record.notice_text ? t('words.saved') : null,
+    verdict: verdictAmount(record, verdict) ?? (verdict.comparison === 'differ' ? t('verdict.differ')
+      : verdict.reason === 'not_stated' ? t('verdict.no_reason') : verdict.reason ? t('verdict.flight_needed')
+      : record.notice_text ? t('verdict.cannot_tell') : null),
+    evidence: null, letter: null, reminders: null,
+  } : null;
   useEffect(() => { if (!sheet) opened.current = null; }, [sheet]);
 
   function close() {
@@ -23,18 +36,24 @@ function Case({ id, sheet }: { id: string | undefined; sheet: Section | undefine
       <h1 class="title">{t('case.title')}</h1>
       <Button onClick={() => go('home')}>{t('common.back')}</Button>
     </header>
-    {active ? sections.map((part) => {
+    {record ? sections.map((part) => {
       const status = `case-status-${part}`;
       return <div class="case-block card" key={part}>
         <h2><button type="button" data-case-section={part} aria-describedby={status} onClick={() => {
           opened.current = part;
           go(`${path}?sheet=${part}`);
         }}>{t(`case.${part}`)}<span class="case-arrow" aria-hidden="true" /></button></h2>
-        <p id={status} class="small flush">{t('case.empty')}</p>
+        <p id={status} class="small flush">{statuses?.[part] ?? t('case.empty')}</p>
       </div>;
     }) : <p class="flush">{t('case.missing')}</p>}
-    {active && sheet && <Sheet key={sheet} title={t(`case.${sheet}`)} screen={`S${5 + sections.indexOf(sheet)}`}
-      onClose={close}>{null}</Sheet>}
+    {record && sheet && <Sheet key={sheet} title={t(`case.${sheet}`)} screen={`S${5 + sections.indexOf(sheet)}`} onClose={close}>
+      {sheet === 'flight' && <FlightSheet record={record} close={close} />}
+      {sheet === 'words' && <WordsSheet record={record} showVerdict={() => {
+        if (opened.current === 'words') opened.current = 'verdict';
+        go(`${path}?sheet=verdict`, true);
+      }} />}
+      {sheet === 'verdict' && <VerdictSheet record={record} />}
+    </Sheet>}
   </section>;
 }
 

@@ -1,24 +1,103 @@
 import defaults from '@shared/tables/case_defaults.json';
+import personalCodes from '@shared/tables/personal_codes.json';
+import { amountFor, type AmountInput } from '@shared/logic/amount';
+import { delayMinutes } from '@shared/logic/delay';
+import { claimBy } from '@shared/logic/dates';
+import { compareReads } from '@shared/logic/compare';
+import { personalHit } from '@shared/logic/personalScan';
+import { checkRead } from '@shared/logic/quote';
 import type { DomainRecord } from './schemas';
 
 export type CaseState = 'draft' | 'verdict' | 'sent' | 'answered';
+export const classes = ['control', 'safety', 'outside', 'not_stated'] as const;
+export type ReasonClass = typeof classes[number];
+export type Reason = { class: ReasonClass; quote: string };
+export type CaseRead = Reason & { side: 'device' | 'cloud'; model: string; at: string };
 
 export interface CaseRecord extends DomainRecord {
   id: string;
   flight_no: string;
   incident_date: string;
+  sched_arrival: string;
+  actual_arrival: string | null;
+  incident_type: AmountInput['incidentType'];
+  carrier_size: AmountInput['carrierSize'];
+  told_days_before: AmountInput['toldDaysBefore'];
+  chose_refund: boolean;
+  booking_ref?: string | null;
+  passenger_names?: string[] | null;
+  notice_text: string;
+  device_read: CaseRead | null;
+  cloud_read: CaseRead | null;
+  chosen_class: ReasonClass | null;
   state: CaseState;
+  revision: number;
   created_at: string;
 }
 
 export function draftCase(id: string, stamp: string): CaseRecord {
-  return { ...defaults.draft, id, state: 'draft', created_at: stamp, updated_at: stamp };
+  return { ...defaults.draft, id, state: 'draft', created_at: stamp, updated_at: stamp } as CaseRecord;
 }
 
-export function caseFlight(record: CaseRecord): string | null {
-  return record.flight_no === defaults.draft.flight_no ? null : record.flight_no;
+export function flightField(record: CaseRecord, name: 'flight_no' | 'incident_date' | 'sched_arrival' | 'actual_arrival'): string | null {
+  const value = record[name];
+  return value && value !== defaults.draft[name] ? value : null;
 }
 
-export function caseDate(record: CaseRecord): string | null {
-  return record.incident_date === defaults.draft.incident_date ? null : record.incident_date;
+export const caseFlight = (record: CaseRecord) => flightField(record, 'flight_no');
+export const caseDate = (record: CaseRecord) => flightField(record, 'incident_date');
+export const isDraftDate = (value: string) => value === defaults.draft.incident_date;
+export const isDraftArrival = (value: string) => value === defaults.draft.sched_arrival;
+
+export function caseVerdict(record: CaseRecord) {
+  const scheduled = flightField(record, 'sched_arrival');
+  const actual = flightField(record, 'actual_arrival');
+  const minutes = scheduled && actual ? delayMinutes(scheduled, actual) : null;
+  const date = caseDate(record);
+  const deadline = date ? claimBy(date) : null;
+  const device = record.device_read;
+  const cloud = record.cloud_read;
+  const comparison = device ? compareReads(device, cloud).status : null;
+  const reason = record.chosen_class ?? (comparison === 'differ' ? null : (device ?? cloud)?.class ?? null);
+  const read = [device, cloud].find((candidate) => candidate?.class === reason);
+  const ready = minutes !== null || (record.incident_type === 'cancellation' && record.actual_arrival === null && record.chose_refund);
+  const amount = reason && ready ? amountFor({
+    minutes, carrierSize: record.carrier_size, toldDaysBefore: record.told_days_before,
+    choseRefund: record.chose_refund, chosenClass: reason, incidentType: record.incident_type,
+  }) : null;
+  return { minutes, deadline, comparison, reason, read, amount };
+}
+
+export function daysLeft(record: CaseRecord, today: string) {
+  const date = caseDate(record);
+  const deadline = date && claimBy(date);
+  return deadline ? Math.round((Date.parse(deadline.date) - Date.parse(today)) / 86_400_000) : null;
+}
+
+const privateLabel = /\b(?:booking|reservation|confirmation)\s*(?:ref(?:erence)?|code|number|id|#)|\b(?:passenger(?:\s+names?)?\s*[:#-]|(?:travell?er|full|given|first|last)\s+name\b|name\s*:|PNR\b)|^\s*(?:dear|hello|hi|greetings|attention|attn)\b/i;
+const codeRules = personalCodes.map(({ pattern, allow }) => ({
+  pattern: new RegExp(pattern, 'gu'), allow: allow.map((entry) => new RegExp(entry, 'u')),
+}));
+const loneCode = /^\s*[A-Z0-9]{5,8}\s*$/;
+const nameLine = /^\p{Lu}[\p{Ll}'’-]+(?: +\p{Lu}[\p{Ll}'’-]+)+(?:[,.])?$/u;
+const normalize = (value: string) => value.normalize('NFKC').replace(/\s+/gu, ' ').trim();
+
+export function scrubNotice(text: string, record: Pick<CaseRecord, 'booking_ref' | 'passenger_names'>): string {
+  const values = [record.booking_ref ?? '', ...(record.passenger_names ?? [])].map(normalize).filter(Boolean);
+  const words = values.flatMap((value) => value.split(' ').filter((word) => word.length >= 2));
+  return text.split(/\r\n|[\n\r\u0085\u2028\u2029]/u).filter((line) => {
+    const scan = normalize(line);
+    return !personalHit(scan, [...values, ...words]) && !privateLabel.test(scan) &&
+      !loneCode.test(scan) && !nameLine.test(scan) && !codeRules.some(({ pattern, allow }) =>
+        [...scan.matchAll(pattern)].some(([value]) => !allow.some((safe) => safe.test(value))));
+  }).join('\n').trim();
+}
+
+/** Recheck old notices whenever a case is saved or prepared for sync. */
+export function cleanCaseNotice(record: CaseRecord): CaseRecord {
+  const notice_text = scrubNotice(record.notice_text, record);
+  const cleanRead = (read: CaseRead | null) =>
+    read && scrubNotice(read.quote, record) === read.quote.trim() && checkRead(read, notice_text).ok ? read : null;
+  return { ...record, notice_text, device_read: cleanRead(record.device_read), cloud_read: cleanRead(record.cloud_read),
+    chosen_class: notice_text === record.notice_text ? record.chosen_class : null };
 }

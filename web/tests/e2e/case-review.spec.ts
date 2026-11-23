@@ -1,0 +1,168 @@
+import { expect, test, type Page } from '@playwright/test';
+import type { app } from '../../src/app/core';
+
+type TestWindow = Window & { __shell: typeof app };
+const quote = 'Crew scheduling error';
+const person = 'Sample Person';
+const booking = 'Q4H7T2';
+
+async function start(page: Page, device = 'available') {
+  await page.goto('/?fake=1&device=' + device + '#/home');
+  await page.getByRole('button', { name: 'New delay', exact: true }).click();
+  await expect(page.locator('[data-screen=S4]')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => (window as TestWindow).__shell.state.account)).toBe('anonymous');
+}
+
+async function open(page: Page, name: string) {
+  await page.locator('[data-screen=S4]').getByRole('button', { name, exact: true }).click();
+  return page.getByRole('dialog', { name, exact: true });
+}
+
+async function seedFlight(page: Page) {
+  await page.evaluate(async ({ booking, person }) => {
+    const { repo } = (window as TestWindow).__shell;
+    const { cases: [draft], workspace } = repo.snap();
+    await repo.putDomainRecord('workspaces/' + workspace!.id + '/cases/' + draft!.id, {
+      ...draft, flight_no: 'ZZ123', incident_date: '2026-11-23',
+      sched_arrival: '2026-11-23T11:00:00-05:00', actual_arrival: '2026-11-23T17:20:00-05:00',
+      carrier_size: 'large', told_days_before: '14_or_less', revision: 2,
+      booking_ref: booking, passenger_names: [person],
+    });
+  }, { booking, person });
+}
+
+async function notice(page: Page, text: string, answers: string[]) {
+  await page.evaluate(({ quote, answers }) => {
+    const { demo } = (window as TestWindow).__shell;
+    demo!.scripts.push({ match: quote, steps: answers.map((answer) => ({ text: answer })) });
+  }, { quote, answers });
+  const words = await open(page, "Airline's words");
+  await words.getByLabel('Notice text').fill(text);
+  await words.getByRole('button', { name: 'Confirm and read' }).click();
+}
+
+const answer = (reason: string, exact = quote) => JSON.stringify({ class: reason, quote: exact });
+
+async function secondReader(page: Page) {
+  await page.getByRole('dialog', { name: 'Verdict' }).getByRole('button', { name: 'Second reader', exact: true }).click();
+  const preview = page.getByRole('dialog', { name: 'What goes up' });
+  await preview.getByRole('button', { name: 'Cloud help', exact: true }).click();
+  await preview.getByRole('button', { name: 'Yes', exact: true }).click();
+  await preview.getByLabel('Where do you live?').selectOption('CA');
+  await preview.getByRole('button', { name: 'Continue', exact: true }).click();
+  return preview;
+}
+
+test.use({ actionTimeout: 3500 });
+
+test('a draft has blank editable fields and no deadline', async ({ page }) => {
+  await start(page);
+  const flight = await open(page, 'Flight');
+  await expect(flight.getByLabel('Flight number')).toHaveValue('');
+  await expect(flight.getByLabel('Incident date')).toHaveValue('');
+  await expect(flight.getByLabel('Scheduled arrival')).toHaveValue('');
+  await expect(flight.getByLabel('Actual arrival')).toHaveValue('');
+  await flight.getByRole('button', { name: 'Close' }).click();
+  const verdict = await open(page, 'Verdict');
+  await expect(verdict).not.toContainText('0001');
+  await expect(verdict.getByText('No reason stated')).toBeVisible();
+});
+
+test('flight and confirmed notice give a $700 verdict and a claim date', async ({ page }) => {
+  await start(page);
+  const flight = await open(page, 'Flight');
+  await flight.getByLabel('Flight number').fill('ZZ123');
+  await flight.getByLabel('Incident date').fill('2026-11-23');
+  await flight.getByLabel('Scheduled arrival').fill('2026-11-23T11:00:00');
+  await flight.getByLabel('Actual arrival').fill('2026-11-23T17:20:00');
+  await flight.getByLabel('Scheduled UTC offset').fill('-05:00');
+  await flight.getByLabel('Actual UTC offset').fill('-05:00');
+  await flight.getByLabel('Carrier size').selectOption('large');
+  await flight.getByLabel('When were you told?').selectOption('14_or_less');
+  await flight.getByLabel('Booking reference').fill(booking);
+  await flight.getByLabel('Passenger names').fill(person);
+  await flight.getByRole('button', { name: 'Save flight' }).click();
+  await notice(page, quote, [answer('control')]);
+  const verdict = page.getByRole('dialog', { name: 'Verdict', exact: true });
+  await expect(verdict.getByText('Under section 19 this pays $700.')).toBeVisible();
+  await expect(verdict).toContainText('6 h 20 min late');
+  await expect(verdict).toContainText('Nov 22, 2027');
+  await expect.poll(() => page.evaluate(async () => {
+    const { repo, remote } = (window as TestWindow).__shell;
+    const { cases: [record], workspace } = repo.snap();
+    const sent = await remote.read('workspaces/' + workspace!.id + '/cases/' + record!.id);
+    return sent?.revision === record!.revision && !('booking_ref' in sent) && !('passenger_names' in sent) &&
+      ['amount', 'delay_minutes', 'claim_by', 'answer_due'].every((key) => sent[key] == null);
+  })).toBe(true);
+});
+
+test('the preview and sent body are scrubbed, and different answers require a pick', async ({ page }) => {
+  await start(page);
+  await seedFlight(page);
+  await notice(page, person + '\n' + booking + '\n' + quote, [answer('control'), answer('safety')]);
+  const verdict = page.getByRole('dialog', { name: 'Verdict', exact: true });
+  const preview = await secondReader(page);
+  await expect(preview).toContainText(quote);
+  const shown = await preview.locator('[data-payload]').innerText();
+  expect(shown.includes(person) || shown.includes(booking)).toBe(false);
+  await preview.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(verdict.getByText('Readers differ')).toBeVisible();
+  expect(await page.evaluate(({ booking, person }) => {
+    const { demo } = (window as TestWindow).__shell;
+    const sent = demo!.calls.find((call) => call.source === 'cloud')?.prompt ?? '';
+    return sent.includes('Crew scheduling error') && !sent.includes(booking) && !sent.includes(person);
+  }, { booking, person })).toBe(true);
+  await expect(verdict.getByText('Under section 19 this pays $700.')).toHaveCount(0);
+  await verdict.getByRole('button', { name: "Within the airline's control", exact: true }).click();
+  await expect(verdict.getByText('Under section 19 this pays $700.')).toBeVisible();
+  expect(await page.evaluate(() => (window as TestWindow).__shell.repo.snap().cases[0]?.chosen_class)).toBe('control');
+});
+
+test('a refusal is retried once and leaves a manual choice when both answers fail', async ({ page }) => {
+  await start(page);
+  await seedFlight(page);
+  await notice(page, quote, [answer('unknown'), answer('control', 'Different words')]);
+  await expect(page.getByRole('dialog', { name: 'Verdict' }).getByText('Cannot tell. Pick the class yourself.')).toBeVisible();
+  expect(await page.evaluate(() => (window as TestWindow).__shell.demo!.calls.length)).toBe(2);
+});
+
+test('a quota response keeps the device verdict and schedules another try', async ({ page }) => {
+  await start(page);
+  await seedFlight(page);
+  await notice(page, quote, [answer('control')]);
+  await page.evaluate(() => {
+    const { demo } = (window as TestWindow).__shell;
+    const build = demo!.model.bind(demo);
+    demo!.model = (options) => {
+      const model = build(options);
+      if (options.mode === 'ONLY_IN_CLOUD') {
+        model.generate = async () => { throw Object.assign(new Error('Too many requests'), { customErrorData: { status: 429 } }); };
+      }
+      return model;
+    };
+  });
+  const verdict = page.getByRole('dialog', { name: 'Verdict', exact: true });
+  await (await secondReader(page)).getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(verdict.getByText('Under section 19 this pays $700.')).toBeVisible();
+  await expect.poll(() => page.evaluate(async () => (await (window as TestWindow).__shell.hybrid.jobs.list())
+    .some((job) => job.lastError === 'rate_limited'))).toBe(true);
+});
+
+test('an offline review waits to show the preview and send', async ({ page }) => {
+  await start(page);
+  await seedFlight(page);
+  await notice(page, quote, [answer('control'), answer('control')]);
+  await page.context().setOffline(true);
+  const verdict = page.getByRole('dialog', { name: 'Verdict' });
+  await verdict.getByRole('button', { name: 'Second reader', exact: true }).click();
+  await expect(verdict.getByText('Second reader waiting')).toBeVisible();
+  expect(await page.evaluate(() => (window as TestWindow).__shell.demo!.calls.some((call) => call.source === 'cloud'))).toBe(false);
+  await page.context().setOffline(false);
+  const preview = page.getByRole('dialog', { name: 'What goes up' });
+  await preview.getByRole('button', { name: 'Cloud help', exact: true }).click();
+  await preview.getByRole('button', { name: 'Yes', exact: true }).click();
+  await preview.getByLabel('Where do you live?').selectOption('CA');
+  await preview.getByRole('button', { name: 'Continue', exact: true }).click();
+  await preview.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(verdict.getByText('Readers agree')).toBeVisible();
+});

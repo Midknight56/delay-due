@@ -79,3 +79,23 @@
   border-bottom: 2px solid var(--line);
 }
 .empty-ticket-stub { align-self: stretch; width: 28px; border-left: 2px dashed var(--line); }
+
+.arrival-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--gap);
+  align-items: start;
+}
+@media (min-width: 540px) {
+  .arrival-fields { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+}
+.case-row [data-claim-time] { flex-basis: 100%; }
+.verdict-ticket {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  align-items: stretch;
+}
+.ticket-stub { display: flex; flex-direction: column; gap: 8px; border-inline-end: 2px dashed var(--line); padding-inline-end: var(--pad); }
+.ticket-money { font-size: clamp(1rem, 4vw, 1.75rem); overflow-wrap: anywhere; }
+.ticket-details, .rules-rows { overflow-wrap: anywhere; }
+.rules-rows dd { margin: 0; }

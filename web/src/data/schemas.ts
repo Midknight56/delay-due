@@ -4,6 +4,7 @@ import { checkCollectionsTable, type DomainCollectionConfig } from '@shared/logi
 import collections from '@shared/tables/collections.domain.json';
 import deviceOnly from '@shared/tables/device_only.json';
 import changeSchema from '@shared/schemas/local/change.schema.json';
+import { cleanCaseNotice, type CaseRecord } from './cases';
 
 const schemaFiles = import.meta.glob('../../../shared/schemas/**/*.json', { eager: true, import: 'default' }) as Record<string, JsonSchema>;
 
@@ -67,8 +68,16 @@ function hasPrivate(value: unknown): boolean {
 
 export function cloudBody(path: string, record: DomainRecord | null): DomainRecord | null {
   if (record === null) return null;
-  const clean = (privateNames.size ? stripPrivate(record) : record) as DomainRecord;
-  const derived = syncPath(path)?.domain?.derived;
+  const target = syncPath(path);
+  const safe = target?.kind === 'cases' && typeof record.notice_text === 'string' &&
+    [record.device_read, record.cloud_read].every((read) => read === null ||
+      (typeof read === 'object' && read && 'quote' in read && typeof read.quote === 'string')) &&
+    (record.booking_ref == null || typeof record.booking_ref === 'string') &&
+    (record.passenger_names == null || (Array.isArray(record.passenger_names) &&
+      record.passenger_names.every((name) => typeof name === 'string')))
+    ? cleanCaseNotice(record as CaseRecord) : record;
+  const clean = (privateNames.size ? stripPrivate(safe) : safe) as DomainRecord;
+  const derived = target?.domain?.derived;
   return derived?.length ? { ...clean, ...Object.fromEntries(derived.map((field) => [field, null])) } : clean;
 }
 

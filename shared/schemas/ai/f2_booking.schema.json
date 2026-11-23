@@ -1,0 +1,12 @@
+{
+  "$id": "f2_booking.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "flight_no": { "type": "string", "maxLength": 8 },
+    "date": { "type": "string", "maxLength": 10 },
+    "sched_arrival": { "type": "string", "maxLength": 48 },
+    "booking_ref": { "type": "string", "maxLength": 12 },
+    "names": { "type": "array", "maxItems": 9, "items": { "type": "string", "minLength": 1, "maxLength": 80 } }
+  }
+}

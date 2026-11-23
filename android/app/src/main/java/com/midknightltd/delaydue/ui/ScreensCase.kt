@@ -8,9 +8,17 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
@@ -18,6 +26,12 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import com.midknightltd.delaydue.data.Core
+import com.midknightltd.delaydue.data.caseField
+import com.midknightltd.delaydue.data.caseVerdict
+import com.midknightltd.delaydue.data.flightField
+import com.midknightltd.delaydue.data.requestSecond
+import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
 
 enum class CaseSection(val word: String) {
@@ -30,28 +44,64 @@ enum class CaseSection(val word: String) {
 }
 
 @Composable
-fun CaseScreen(record: JsonObject?, screen: Screen.Case, nav: NavState) {
+fun CaseScreen(core: Core, workspace: String?, record: JsonObject?, screen: Screen.Case, nav: NavState) {
     val sheet = screen.sheet
+    val preview by core.sheetFlow.collectAsState()
+    val scope = rememberCoroutineScope()
+    var requesting by remember { mutableStateOf(false) }
     val tag = Modifier.testTag("case-screen")
     ScreenFrame(title = S("case.title"), onBack = { nav.back() },
         modifier = if (sheet == null) tag else tag.clearAndSetSemantics {}) {
         if (record == null) {
             Text(S("case.missing"), style = Type.body)
         } else {
+            val verdict = caseVerdict(record)
+            val hasNotice = record.caseField("notice_text").isNotEmpty()
+            val verdictStatus = verdictAmount(verdict) ?: when {
+                verdict.comparison == "differ" -> S("verdict.differ")
+                verdict.reason == "not_stated" -> S("verdict.no_reason")
+                verdict.reason != null -> S("verdict.flight_needed")
+                hasNotice -> S("verdict.cannot_tell")
+                else -> null
+            }
             for (section in CaseSection.entries) {
+                val status = when (section) {
+                    CaseSection.Flight -> record.flightField("flight_no")
+                    CaseSection.Words -> if (hasNotice) S("words.saved") else null
+                    CaseSection.Verdict -> verdictStatus
+                    else -> null
+                }
                 CaseCard(modifier = Modifier.testTag("case-block"), onClick = { nav.to(screen.copy(sheet = section)) }) {
                     Text(S(section.word), style = Type.heading, modifier = Modifier.semantics { heading() })
-                    Text(S("case.empty"), style = Type.small)
+                    Text(status ?: S("case.empty"), style = Type.small)
                 }
             }
         }
     }
-    if (record != null && sheet != null) {
+    if (record != null && sheet != null && workspace != null && preview == null) {
         ThemedDialog(
             onDismissRequest = { nav.back() },
             modifier = Modifier.testTag("case-sheet"),
             title = { Text(S(sheet.word), style = Type.title) },
             confirmButton = { QuietButton(S("common.close"), onClick = { nav.back() }) },
+            text = if (sheet in listOf(CaseSection.Flight, CaseSection.Words, CaseSection.Verdict)) ({
+                Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+                    when (sheet) {
+                        CaseSection.Flight -> FlightSheet(core, workspace, record) { nav.back() }
+                        CaseSection.Words -> WordsSheet(core, workspace, record) { nav.replaceCaseSheet(screen.copy(sheet = CaseSection.Verdict)) }
+                        CaseSection.Verdict -> VerdictSheet(core, workspace, record) {
+                            if (!requesting) {
+                                requesting = true
+                                scope.launch {
+                                    try { core.requestSecond(workspace, record) } finally { requesting = false }
+                                }
+                            }
+                        }
+                        else -> Unit
+                    }
+                }
+            }) else null,
         )
     }
 }

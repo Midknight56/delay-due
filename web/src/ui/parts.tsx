@@ -55,7 +55,7 @@ export function Reading({ word = 'common.reading', onStop }: { word?: string; on
   );
 }
 
-let open = 0;
+const openSheets: HTMLElement[] = [];
 export function Sheet({ title, onClose, children, label, screen }: { title: string; onClose?: () => void; children: ComponentChildren; label?: string; screen?: string }) {
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -64,10 +64,13 @@ export function Sheet({ title, onClose, children, label, screen }: { title: stri
       .filter((el) => el.tabIndex >= 0 && !el.matches(':disabled') && el.getClientRects().length);
     const prev = document.activeElement as HTMLElement | null;
     // While a sheet is open the screen behind it is inert: it cannot be clicked, focused or read out.
-    open += 1;
+    const previousSheet = openSheets.at(-1);
+    previousSheet?.setAttribute('inert', '');
+    openSheets.push(dialog);
     document.querySelector('.shell')?.setAttribute('inert', '');
     (controls()[0] ?? dialog).focus();
     const key = (e: KeyboardEvent) => {
+      if (openSheets.at(-1) !== dialog) return;
       if (e.key === 'Escape' && onClose) {
         e.preventDefault();
         onClose();
@@ -83,9 +86,13 @@ export function Sheet({ title, onClose, children, label, screen }: { title: stri
     window.addEventListener('keydown', key);
     return () => {
       window.removeEventListener('keydown', key);
-      open -= 1;
-      if (open === 0) document.querySelector('.shell')?.removeAttribute('inert');
-      prev?.focus?.();
+      const top = openSheets.at(-1) === dialog;
+      openSheets.splice(openSheets.indexOf(dialog), 1);
+      if (openSheets.length === 0) document.querySelector('.shell')?.removeAttribute('inert');
+      if (top) {
+        openSheets.at(-1)?.removeAttribute('inert');
+        prev?.focus?.();
+      }
     };
   }, []);
   return createPortal(

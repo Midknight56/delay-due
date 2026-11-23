@@ -1,7 +1,7 @@
 import { useRef, useState } from 'preact/hooks';
 import { app, guarded, useApp } from '../app/core';
 import { go } from '../app/route';
-import { caseDate, caseFlight, type CaseRecord } from '../data/cases';
+import { caseDate, caseFlight, daysLeft, type CaseRecord } from '../data/cases';
 import { Button, Empty, Seg, t } from '../ui/parts';
 import '../ui/cases.css';
 
@@ -14,6 +14,8 @@ export function filterCases(cases: CaseRecord[], done: boolean) {
 function CaseRow({ record, selected }: { record: CaseRecord; selected: boolean }) {
   const flight = caseFlight(record);
   const date = caseDate(record);
+  const today = new Intl.DateTimeFormat('sv-SE', { dateStyle: 'short' }).format(new Date());
+  const remaining = daysLeft(record, today);
   return <li>
     <a class="rowlink case-row" href={`#/case/${record.id}`} aria-current={selected ? 'page' : undefined}>
       <span class="grow stack-s">
@@ -24,7 +26,7 @@ function CaseRow({ record, selected }: { record: CaseRecord; selected: boolean }
       <span class={`chip ${record.state === 'answered' ? 'device' : 'plain'}`}>
         {t(`cases.state_${record.state}`)}
       </span>
-      <span data-claim-time hidden />
+      {remaining !== null && <span class="small" data-claim-time>{remaining < 0 ? t('cases.claim_passed') : t('cases.days_left', { count: remaining })}</span>}
     </a>
   </li>;
 }

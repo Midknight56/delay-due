@@ -14,6 +14,7 @@ import { traceBackend, traceRouter } from '../ai/trace';
 import type { DemoBackend, DeviceState } from '../ai/demoBackend';
 import { defaultConsent, cloudClosed, type Consent, type Closed } from '../ai/consent';
 import { jobHandlers, mirrorJob } from '../ai/jobs';
+import { reviewPendingSeconds } from '../ai/caseReads';
 import { t } from './copy';
 import { logJobChanges, logReject } from './events';
 
@@ -491,6 +492,7 @@ async function fetchConfig() {
   try {
     await app.hybrid.config.fetch();
     set({ freshFetch: true });
+    void reviewPendingSeconds().catch(() => undefined);
   } catch { /* failure leaves device and manual paths usable (16.A2) */ }
   finally { fetching = false; }
 }

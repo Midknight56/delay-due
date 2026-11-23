@@ -1,0 +1,7 @@
+{
+  "$id": "f1a_notice.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["text"],
+  "properties": { "text": { "type": "string", "minLength": 1, "maxLength": 4000 } }
+}

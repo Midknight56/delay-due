@@ -4,7 +4,7 @@ import type { OwnerStore, Tx } from './ownerStore';
 import { childCollections, cloudBody, syncPath, validCloudRecord, type DomainRecord } from './schemas';
 import { pulledRecord } from './domainPull';
 import type { DomainRow, Tree, TreeRemote } from './syncRemote';
-import { draftCase, type CaseRecord } from './cases';
+import { caseVerdict, cleanCaseNotice, draftCase, type CaseRecord } from './cases';
 
 export interface Workspace extends Record<string, unknown> {
   id: string;
@@ -86,6 +86,25 @@ export function createRepo({ store, now = () => new Date().toISOString(), id = (
         throw new Error('Invalid app record path');
       }
       await recordChange(store, tx, path, record);
+    });
+  }
+
+  function updateCase(id: string, edit: (current: CaseRecord) => CaseRecord | null) {
+    return write(async (tx) => {
+      const workspace = await root(tx);
+      if (!workspace) return null;
+      const path = workspace + '/cases/' + id;
+      const current = await tx.get<CaseRecord>('records', path);
+      if (!current) return null;
+      const updated = edit(current);
+      if (!updated) return null;
+      const next = cleanCaseNotice(updated);
+      if (next.state === 'draft' || next.state === 'verdict') {
+        next.state = caseVerdict(next).amount ? 'verdict' : 'draft';
+      }
+      const saved = { ...next, revision: current.revision + 1, updated_at: now() };
+      await recordChange(store, tx, path, saved);
+      return saved;
     });
   }
 
@@ -183,6 +202,7 @@ export function createRepo({ store, now = () => new Date().toISOString(), id = (
       });
     },
     putDomainRecord,
+    updateCase,
     async createCase(workspaceId: string) {
       const stamp = now();
       const record = draftCase(newId(Date.parse(stamp)), stamp);

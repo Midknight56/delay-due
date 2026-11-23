@@ -1,0 +1,7 @@
+[
+  {
+    "name": "Booking code",
+    "pattern": "\\b[A-Za-z0-9]{5,8}\\b",
+    "allow": ["\\b[A-Za-z]{5,8}\\b", "\\b[0-9]{5,8}\\b"]
+  }
+]

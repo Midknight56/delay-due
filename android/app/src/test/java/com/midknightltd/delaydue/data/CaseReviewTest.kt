@@ -1,0 +1,141 @@
+package com.midknightltd.delaydue.data
+
+import com.midknightltd.delaydue.debug.DebugWorld
+import com.midknightltd.delaydue.debug.FakeDeviceControl
+import com.midknightltd.delaydue.logic.LetterSlots
+import com.midknightltd.delaydue.logic.TestShared
+import com.midknightltd.delaydue.logic.fillLetter
+import com.midknightltd.delaydue.logic.remindersIcs
+import com.midknightltd.delaydue.ui.Seed
+import com.midknightltd.hybridkit.core.Mode
+import com.midknightltd.hybridkit.fake.FakeAnswer
+import com.midknightltd.hybridkit.fake.FakeWorld
+import com.midknightltd.hybridkit.gate.DeviceStatus
+import com.midknightltd.hybridkit.preview.Decision
+import com.midknightltd.hybridkit.preview.PreviewPresenter
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.*
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import kotlin.test.*
+
+@RunWith(RobolectricTestRunner::class)
+class CaseReviewTest {
+    @BeforeTest fun setup() = TestShared.install()
+
+    @Test fun bothReadersAreRegisteredWithTheRequiredModes() = runTest {
+        val core = DebugWorld(backgroundScope).core
+        assertEquals(Mode.PREFER_ON_DEVICE, core.router.feature("notice_reason").mode)
+        assertEquals(Mode.ONLY_IN_CLOUD, core.router.feature("second_reader").mode)
+    }
+
+    @Test fun draftMarkersHaveNoArrivalMathOrDeadline() {
+        val verdict = caseVerdict(caseDefaults.getValue("draft").jsonObject)
+        assertNull(verdict.minutes)
+        assertNull(verdict.deadline)
+    }
+
+    @Test fun savedFlightAndReasonGiveAmountAndDeadline() {
+        val verdict = caseVerdict(flight())
+        assertEquals(380L, verdict.minutes)
+        assertEquals(listOf(700), verdict.amount?.amounts)
+        assertEquals("2027-11-22", verdict.deadline?.date)
+        val amount = assertNotNull(verdict.amount)
+        val letter = fillLetter(null, LetterSlots("Sample Person", "Q4H7T2", "$" + amount.amounts.single(), amount.section))
+        assertTrue(letter.canExport && letter.body.contains("$700"))
+        val calendar = remindersIcs("sample", assertNotNull(verdict.deadline).date, null, "2026-11-23T12:00:00.000Z")
+        assertTrue(assertNotNull(calendar).contains("DTSTART;VALUE=DATE:20271122"))
+    }
+
+    @Test fun differentReadersNeedAPickAndAgreementUsesOne() {
+        val flight = flight()
+        val cloud = JsonObject(flight.getValue("device_read").jsonObject + ("side" to JsonPrimitive("cloud")))
+        assertEquals("agree", caseVerdict(JsonObject(flight + ("cloud_read" to cloud))).comparison)
+        val differ = JsonObject(flight + ("cloud_read" to JsonObject(cloud + ("class" to JsonPrimitive("safety")))))
+        assertEquals("differ", caseVerdict(differ).comparison)
+        assertNull(caseVerdict(differ).amount)
+        assertEquals(listOf(700), caseVerdict(JsonObject(differ + ("chosen_class" to JsonPrimitive("control")))).amount?.amounts)
+    }
+
+    @Test fun personalLinesAreRemovedBeforePreparingThePreview() {
+        val record = JsonObject(flight() + mapOf(
+            "booking_ref" to JsonPrimitive("Q4H7T2"),
+            "passenger_names" to JsonArray(listOf(JsonPrimitive("Sample Person"))),
+        ))
+        val clean = scrubNotice("Sample Person\nQ4H7T2\nBooking code ABCDEF\nCrew scheduling error", record)
+        assertEquals("Crew scheduling error", clean)
+    }
+
+    @Test fun cloudWriteLeavesOutBookingDetails() = runTest {
+        val world = DebugWorld(backgroundScope, signedIn = true)
+        Seed.workspace(world.core)
+        val core = world.core
+        val workspace = core.workspace.value.record!!.id
+        val id = core.createCase(workspace)!!
+        val path = "cases/$id"
+        val draft = core.workspace.value.domainRecords.getValue(path)
+        val local = assertNotNull(core.updateCase(workspace, id) { JsonObject(draft + mapOf(
+            "booking_ref" to JsonPrimitive("Q4H7T2"),
+            "passenger_names" to JsonArray(listOf(JsonPrimitive("Sample Person"))),
+        )) })
+        assertTrue("booking_ref" in local && "passenger_names" in local)
+        val write = assertIs<Core.CloudRecord.Ok>(core.cloudRecord("uid-test", path))
+        assertFalse("booking_ref" in write.data)
+        assertFalse("passenger_names" in write.data)
+    }
+
+    @Test fun refusalRetriesThenQuotaKeepsTheFirstAnswer() = runTest {
+        val world = DebugWorld(backgroundScope,
+            device = FakeDeviceControl(DeviceStatus.AVAILABLE), world = FakeWorld(deviceAvailable = true),
+            signedIn = true, answers = listOf(
+                FakeAnswer(NOTICE_REASON, text = """{"class":"control","quote":"Different words"}""", times = 1),
+                FakeAnswer(NOTICE_REASON, text = """{"class":"control","quote":"Crew scheduling error"}"""),
+                FakeAnswer(SECOND_READER, error = "rate_limited", http = 429),
+            ))
+        val core = world.core
+        core.start()
+        core.answerEligibility(true, "CA")
+        core.setCloudHelp(true)
+        Seed.workspace(core)
+        val workspace = core.workspace.value.record!!.id
+        val id = core.createCase(workspace)!!
+        fun current() = core.workspace.value.domainRecords.getValue("cases/$id")
+        core.updateCase(workspace, id) {
+            JsonObject(it + (flight() - setOf("device_read", "notice_text")) + mapOf(
+                "booking_ref" to JsonPrimitive("Q4H7T2"),
+                "passenger_names" to JsonArray(listOf(JsonPrimitive("Sample Person"))),
+            ))
+        }
+        val raw = "Sample Person\nQ4H7T2\nCrew scheduling error"
+        assertTrue(core.confirmNotice(workspace, id, raw))
+        assertEquals(2, world.engine.calls.count { it.spec.feature == NOTICE_REASON })
+        core.whatGoesUp.presenter = PreviewPresenter { payload ->
+            assertTrue(payload.text.contains("Crew scheduling error"))
+            assertFalse(payload.text.contains("Sample Person") || payload.text.contains("Q4H7T2"))
+            Decision.SEND
+        }
+        core.requestSecond(workspace, current())
+        val call = world.engine.calls.single { it.spec.feature == SECOND_READER }
+        assertFalse(call.prompt.contains("Sample Person") || call.prompt.contains("Q4H7T2"))
+        val job = core.env.jobStore.all().single()
+        assertEquals("rate_limited", job.lastError)
+        assertTrue(job.status in waitingReaderStates)
+        assertEquals(listOf(700), caseVerdict(current()).amount?.amounts)
+        assertNull(current().caseRead("cloud_read"))
+    }
+
+    private fun flight() = JsonObject(caseDefaults.getValue("draft").jsonObject + buildJsonObject {
+        put("flight_no", "ZZ123")
+        put("incident_date", "2026-11-23")
+        put("sched_arrival", "2026-11-23T11:00:00-05:00")
+        put("actual_arrival", "2026-11-23T17:20:00-05:00")
+        put("carrier_size", "large")
+        put("told_days_before", "14_or_less")
+        put("notice_text", "Crew scheduling error")
+        putJsonObject("device_read") {
+            put("class", "control")
+            put("quote", "Crew scheduling error")
+            put("side", "device")
+        }
+    })
+}

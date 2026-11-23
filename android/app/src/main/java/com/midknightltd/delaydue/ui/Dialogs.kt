@@ -1,8 +1,13 @@
 package com.midknightltd.delaydue.ui
 
+import android.app.DatePickerDialog
+import android.app.TimePickerDialog
+import android.content.Context
 import androidx.compose.material3.AlertDialog
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import java.time.LocalDate
+import java.time.LocalTime
 
 /**
  * The one dialog of the app. Material's AlertDialog draws its own default box when no colours are given, and the app
@@ -30,4 +35,19 @@ fun ThemedDialog(
         textContentColor = Tokens.p.text,
         iconContentColor = Tokens.p.text,
     )
+}
+
+private fun pickerTheme(dark: Boolean) =
+    if (dark) android.R.style.Theme_Material_Dialog_Alert else android.R.style.Theme_Material_Light_Dialog_Alert
+
+internal fun pickFlightDate(context: Context, dark: Boolean, initial: LocalDate, onPick: (LocalDate) -> Unit) {
+    DatePickerDialog(context, pickerTheme(dark), { _, year, month, day ->
+        onPick(LocalDate.of(year, month + 1, day))
+    }, initial.year, initial.monthValue - 1, initial.dayOfMonth).show()
+}
+
+internal fun pickFlightTime(context: Context, dark: Boolean, initial: LocalTime, onPick: (LocalTime) -> Unit) {
+    TimePickerDialog(context, pickerTheme(dark), { _, hour, minute ->
+        onPick(LocalTime.of(hour, minute))
+    }, initial.hour, initial.minute, true).show()
 }

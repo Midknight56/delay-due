@@ -186,7 +186,7 @@ class Core(val env: Env) {
         policy = ExponentialBackoff(failAfterTries = 20),
         // R10: a run that lapsed with no saved answer may have reached the cloud: held as uncertain until Try now.
         holdLapsed = true,
-        models = { config.models("cloud_models_heavy") },
+        models = { kind -> config.models(if (kind == SECOND_READER) "cloud_models_light" else "cloud_models_heavy") },
         deviceId = env.deviceId,
         clock = env.clock,
         hasStandingYes = { false },
@@ -197,6 +197,7 @@ class Core(val env: Env) {
     init {
         AppFeatures.forEach(router::register)
         registerModelTest()
+        registerCaseReaders()
     }
 
     val prefs: Prefs get() = priv.value.prefs ?: Prefs(deviceId = env.deviceId)
@@ -242,7 +243,11 @@ class Core(val env: Env) {
      */
     fun launchStart(): kotlinx.coroutines.Job {
         startJob.get()?.let { return it }
-        val job = env.scope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) { start() }
+        val job = env.scope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
+            start()
+            startSecondReaderRetries()
+            if (online) env.scope.launch { reviewPendingSecondReaders() }
+        }
         return if (startJob.compareAndSet(null, job)) job.also { it.start() } else { job.cancel(); startJob.get()!! }
     }
 
@@ -276,6 +281,7 @@ class Core(val env: Env) {
         if (!online) return
         if (!config.freshThisSession && env.refreshConfig()) config.markFresh()
         if (env.account.ensure(true) is SignInState.SignedIn) syncNow()
+        reviewPendingSecondReaders()
         // A signal coming back runs queued work only while the cloud is open (16.A2); each send checks its grant too.
         if (cloudOpen()) queue.runDue(true)
     }

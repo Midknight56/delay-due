@@ -1,7 +1,8 @@
 {
   "serve": {
-    "command": "npm --prefix web run preview:e2e",
-    "url": "http://127.0.0.1:4191"
+    "cwd": "web",
+    "command": "npm run build:e2e && npm exec -- vite preview --mode e2e --outDir dist-e2e --port {port} --strictPort --host 127.0.0.1",
+    "url": "http://127.0.0.1:{port}"
   },
   "playwrightFrom": "web",
   "waitFor": "main [data-screen], [role=dialog][data-screen]",
@@ -111,6 +112,39 @@
         {
           "waitFor": "[role=dialog][data-screen=S7]"
         }
+      ]
+    },
+    {
+      "name": "S05 Booking paste",
+      "path": "/?fake=1&device=available#/home",
+      "waitFor": "[data-screen=S3] button:has-text('New delay')",
+      "steps": [
+        { "click": "[data-screen=S3] button:has-text('New delay')" },
+        { "click": "[data-case-section=flight]" },
+        { "click": "[data-screen=S5] button:has-text('Paste booking')" },
+        { "waitFor": "[data-screen=S5] #booking-paste" }
+      ]
+    },
+    {
+      "name": "S06 Photo fallback",
+      "path": "/?fake=1&device=unavailable#/home",
+      "waitFor": "[data-screen=S3] button:has-text('New delay')",
+      "steps": [
+        { "click": "[data-screen=S3] button:has-text('New delay')" },
+        { "click": "[data-case-section=words]" },
+        { "click": "[data-screen=S6] button:has-text('Photo')" },
+        { "waitFor": "[data-screen=S6] [role=status]:has-text('Type or paste the words')" }
+      ]
+    },
+    {
+      "name": "S07 Rule rows",
+      "path": "/?fake=1#/home",
+      "waitFor": "[data-screen=S3] button:has-text('New delay')",
+      "steps": [
+        { "click": "[data-screen=S3] button:has-text('New delay')" },
+        { "click": "[data-case-section=verdict]" },
+        { "click": "[data-screen=S7] button:has-text('Why')" },
+        { "waitFor": "[data-screen=S7] .rules-rows" }
       ]
     },
     {

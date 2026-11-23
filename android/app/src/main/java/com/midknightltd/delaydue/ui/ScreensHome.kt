@@ -25,6 +25,7 @@ import com.midknightltd.delaydue.data.Core
 import com.midknightltd.delaydue.data.caseField
 import com.midknightltd.delaydue.data.cases
 import com.midknightltd.delaydue.data.createCase
+import com.midknightltd.delaydue.data.daysLeft
 import com.midknightltd.delaydue.data.flightField
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -71,7 +72,7 @@ fun HomeScreen(core: Core, nav: NavState) {
                 }
             } else {
                 for (record in rows) {
-                    CaseRow(record) { nav.to(Screen.Case(record.caseField("id"))) }
+                    CaseRow(record, core.env.today()) { nav.to(Screen.Case(record.caseField("id"))) }
                 }
             }
         }
@@ -79,7 +80,7 @@ fun HomeScreen(core: Core, nav: NavState) {
 }
 
 @Composable
-private fun CaseRow(record: JsonObject, open: () -> Unit) {
+private fun CaseRow(record: JsonObject, today: String, open: () -> Unit) {
     val flight = record.flightField("flight_no")
     val date = record.flightField("incident_date")?.let { LocalDate.parse(it).format(caseDay) }
     val state = record.caseField("state")
@@ -92,7 +93,9 @@ private fun CaseRow(record: JsonObject, open: () -> Unit) {
             }
             Text(S("cases.state_$state"), style = Type.smallBold)
         }
-        // Place the claim time under the row when it is available.
+        daysLeft(record, today)?.let { count ->
+            Text(if (count < 0) S("cases.claim_passed") else S("cases.days_left", "count" to count), style = Type.small)
+        }
     }
 }
 

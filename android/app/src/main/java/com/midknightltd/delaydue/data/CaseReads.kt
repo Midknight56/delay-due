@@ -1,0 +1,200 @@
+package com.midknightltd.delaydue.data
+
+import android.graphics.Bitmap
+import com.midknightltd.delaydue.logic.Shared
+import com.midknightltd.delaydue.logic.checkRead
+import com.midknightltd.hybridkit.ai.*
+import com.midknightltd.hybridkit.core.FailureKind
+import com.midknightltd.hybridkit.core.KitFailure
+import com.midknightltd.hybridkit.core.Mode
+import com.midknightltd.hybridkit.core.Side
+import com.midknightltd.hybridkit.preview.Decision
+import com.midknightltd.hybridkit.preview.Payload
+import com.midknightltd.hybridkit.preview.PersonalDataLeak
+import com.midknightltd.hybridkit.queue.*
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
+import kotlinx.serialization.json.*
+
+internal const val NOTICE_REASON = "notice_reason"
+internal const val SECOND_READER = "second_reader"
+internal const val BOOKING_PASTE = "booking_paste"
+internal const val NOTICE_PHOTO = "notice_photo"
+
+private const val REASON_SCHEMA = "ai/f1b_reason.schema.json"
+
+internal fun Core.registerCaseReaders() {
+    val models = { config.models("cloud_models_light") }
+    router.register(Feature(NOTICE_REASON, Mode.PREFER_ON_DEVICE, models, deviceAnswerTokens = 256))
+    router.register(Feature(BOOKING_PASTE, Mode.ONLY_ON_DEVICE, models, deviceAnswerTokens = 256))
+    router.register(Feature(NOTICE_PHOTO, Mode.ONLY_ON_DEVICE, models, deviceAnswerTokens = 1024))
+    router.register(Feature(SECOND_READER, Mode.ONLY_IN_CLOUD, models, stepDownOnQuota = false))
+    whatGoesUp.canRememberFor = { it != SECOND_READER }
+    whatGoesUp.account = { (env.account.state.value as? com.midknightltd.hybridkit.base.SignInState.SignedIn)?.uid }
+    queue.register(SECOND_READER) { job, model -> runSecondReader(job, model) }
+}
+
+internal fun Core.secondReaderEnabled() = env.configValue("second_reader_enabled") != "false"
+
+private fun Core.readerInput(record: JsonObject): Pair<String, KitPrompt> {
+    val limit = env.configValue("notice_max_chars")?.toIntOrNull()?.takeIf { it > 0 } ?: 2000
+    val text = scrubNotice(record.caseField("notice_text"), record).take(limit.coerceAtMost(2000)).trim()
+    val pack = Shared.json("rules/ca-appr.json")
+    val instructions = Regex("""\{pack\.(control_examples|safety_examples|outside_examples)}""")
+        .replace(Shared.text("prompts/f1b_reason.txt")) { hit ->
+            pack.getValue(hit.groupValues[1]).jsonArray.joinToString("; ") { it.jsonObject.caseField("text") }
+        }
+    return text to KitPrompt("Answer with a JSON object with class and quote fields.\n\n" +
+        instructions.replace("{notice_text}", text))
+}
+
+private fun jsonObject(raw: String) = runCatching { Json.parseToJsonElement(raw) as? JsonObject }.getOrNull()
+
+private fun Core.reason(raw: String, text: String): JsonObject? {
+    val answer = jsonObject(raw) ?: return null
+    if (!guard.check(REASON_SCHEMA, answer).ok) return null
+    val quote = answer.caseField("quote")
+    return answer.takeIf { text.contains(quote) && checkRead(answer.caseField("class"), quote, text).ok }
+}
+
+private fun Core.stampedRead(answer: JsonObject, reply: ModelReply<String>) = JsonObject(answer + mapOf(
+    "side" to JsonPrimitive(if (reply.side == Side.DEVICE) "device" else "cloud"),
+    "model" to JsonPrimitive((reply.cloudModel ?: reply.deviceModelName ?: "device").take(80)),
+    "at" to JsonPrimitive(now()),
+))
+
+internal suspend fun Core.confirmNotice(workspace: String, id: String, raw: String): Boolean {
+    val saved = updateCase(workspace, id) { current ->
+        JsonObject(current + mapOf(
+            "notice_text" to JsonPrimitive(scrubNotice(raw.take(4000), current)),
+            "device_read" to JsonNull, "cloud_read" to JsonNull, "chosen_class" to JsonNull,
+        ))
+    } ?: return false
+    val (text, prompt) = readerInput(saved)
+    if (text.isBlank()) return true
+    val answer = router.checked(NOTICE_REASON, prompt,
+        call = { input, _ -> router.text(NOTICE_REASON, input, Side.DEVICE) },
+        check = { rawAnswer -> if (reason(rawAnswer, text) == null) "Use one listed class and copy the quote exactly." else null },
+    )
+    val reply = answer.reply ?: return true
+    val read = reason(reply.value, text)?.takeIf { reply.side == Side.DEVICE } ?: return true
+    updateCase(workspace, id) { latest ->
+        if (latest["notice_text"] != saved["notice_text"] || latest.caseRead("device_read") != null) null
+        else JsonObject(latest + ("device_read" to stampedRead(read, reply)))
+    }
+    return true
+}
+
+internal suspend fun Core.readBooking(text: String): JsonObject? {
+    val result = router.text(BOOKING_PASTE, KitPrompt(
+        "Copy only fields present as JSON: flight_no, date (YYYY-MM-DD), sched_arrival (with offset), booking_ref, names (an array of strings). Leave missing fields empty.\n\n" + text.take(2000),
+    ), Side.DEVICE) as? RunResult.Ok ?: return null
+    return jsonObject(result.reply.value)?.takeIf {
+        result.reply.side == Side.DEVICE && guard.check("ai/f2_booking.schema.json", it).ok
+    }
+}
+
+internal suspend fun Core.readNoticePhoto(bitmap: Bitmap): String? {
+    val result = router.text(NOTICE_PHOTO, KitPrompt(
+        "Copy the words from this notice into the JSON field \"text\". Use only words in the picture.",
+        image = bitmap, imageBytes = bitmap.byteCount,
+    ), Side.DEVICE) as? RunResult.Ok ?: return null
+    val answer = jsonObject(result.reply.value) ?: return null
+    return answer.caseText("text")?.trim()?.takeIf {
+        it.isNotEmpty() && result.reply.side == Side.DEVICE && guard.check("ai/f1a_notice.schema.json", answer).ok
+    }
+}
+
+internal suspend fun Core.requestSecond(workspace: String, record: JsonObject) {
+    val id = record.caseField("id")
+    val target = "$workspace/$id"
+    if (!secondReaderEnabled() || env.jobStore.all().any { it.target == target && it.status in waitingReaderStates }) return
+    val (text, _) = readerInput(record)
+    if (text.isBlank()) return
+    val connected = online
+    val approved = connected && reviewSecond(workspace, id, text) is HandlerResult.Done
+    if (connected && !approved) return
+    val latest = this.workspace.value.takeIf { it.record?.id == workspace }?.domainRecords?.get("cases/$id")
+    if (latest?.get("notice_text") != record["notice_text"]) return
+    queue.enqueue(SECOND_READER, payload = text, target = target, approved = approved)
+    queue.runDue(online)
+}
+
+private suspend fun Core.askBeforeCloud(payload: Payload): Boolean = try {
+    whatGoesUp.ask(payload) == Decision.SEND
+} catch (_: PersonalDataLeak) {
+    false
+}
+
+private suspend fun Core.runSecondReader(job: CloudJob, model: String): HandlerResult {
+    val target = job.target ?: return HandlerResult.Fail("stale_notice")
+    val (workspaceId, id) = target.split('/', limit = 2).takeIf { it.size == 2 } ?: return HandlerResult.Fail("stale_notice")
+    return reviewSecond(workspaceId, id, job.payload, model)
+}
+
+private suspend fun Core.reviewSecond(workspaceId: String, id: String, expected: String?, model: String? = null): HandlerResult {
+    fun current() = workspace.value.takeIf { it.record?.id == workspaceId }?.domainRecords?.get("cases/$id")
+    val record = current() ?: return HandlerResult.Fail("stale_notice")
+    val (text, prompt) = readerInput(record)
+    if (!secondReaderEnabled() || text.isBlank() || text != expected) return HandlerResult.Fail("stale_notice")
+    if (model != null && !cloudOpen()) return HandlerResult.Retry(KitFailure(FailureKind.CLOUD_OFF))
+    if (!askBeforeCloud(Payload(SECOND_READER, prompt.text))) return HandlerResult.Fail("declined")
+    val latest = current() ?: return HandlerResult.Fail("stale_notice")
+    if (readerInput(latest).second.text != prompt.text) return HandlerResult.Fail("stale_notice")
+    if (model == null) return if (cloudOpen()) HandlerResult.Done() else HandlerResult.Fail("declined")
+    router.register(Feature(SECOND_READER, Mode.ONLY_IN_CLOUD, { listOf(model) }, stepDownOnQuota = false,
+        answerSchema = Shared.text("schemas/$REASON_SCHEMA")))
+    return when (val result = router.text(SECOND_READER, prompt, Side.CLOUD)) {
+        is RunResult.Failed -> HandlerResult.Retry(result.failure)
+        is RunResult.Ok -> {
+            val read = reason(result.reply.value, text)?.takeIf { result.reply.side == Side.CLOUD }
+                ?: return HandlerResult.Fail("quote")
+            val cloud = stampedRead(read, result.reply)
+            val saved = updateCase(workspaceId, id) { existing ->
+                if (record["notice_text"] != existing["notice_text"]) return@updateCase null
+                val differ = existing.caseRead("cloud_read") == null &&
+                    existing.caseRead("device_read")?.caseText("class")?.let { it != cloud.caseField("class") } == true
+                JsonObject(existing + mapOf(
+                    "cloud_read" to cloud,
+                    "chosen_class" to if (differ) JsonNull else existing.getValue("chosen_class"),
+                ))
+            }
+            if (saved != null) HandlerResult.Done() else HandlerResult.Fail("stale_notice")
+        }
+    }
+}
+
+internal val waitingReaderStates = setOf(JobStatus.WAITING, JobStatus.WAITING_QUOTA, JobStatus.RUNNING, JobStatus.BLOCKED)
+
+internal suspend fun Core.reviewPendingSecondReaders() {
+    for (job in env.jobStore.all()) {
+        if (!online || !secondReaderEnabled()) return
+        if (job.kind != SECOND_READER || job.approved || job.status != JobStatus.WAITING) continue
+        val target = job.target?.split('/', limit = 2) ?: continue
+        if (target.size != 2) continue
+        val (workspaceId, id) = target
+        if (workspace.value.record?.id != workspaceId) continue
+        val approved = reviewSecond(workspaceId, id, job.payload) is HandlerResult.Done
+        if (workspace.value.record?.id != workspaceId || env.jobStore.all().none { it == job }) continue
+        if (approved) env.jobStore.put(job.copy(approved = true))
+        else queue.remove(job.id)
+    }
+}
+
+internal fun Core.startSecondReaderRetries() {
+    env.scope.launch {
+        combine(env.jobStore.observe(), env.signal.online, privateData) { jobs, connected, _ ->
+            jobs.filter { it.kind == SECOND_READER && it.approved &&
+                (it.status == JobStatus.WAITING || it.status == JobStatus.WAITING_QUOTA) }
+                .minOfOrNull { it.nextTryAt }?.takeIf { connected && cloudOpen() }
+        }.distinctUntilChanged().collectLatest { due ->
+            if (due != null) {
+                delay((due - env.clock.nowMs()).coerceAtLeast(1))
+                env.scope.launch { queue.runDue(online) }
+            }
+        }
+    }
+}

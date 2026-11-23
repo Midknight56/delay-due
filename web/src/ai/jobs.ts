@@ -2,10 +2,13 @@ import type { Job, JobHandler } from '@kit';
 import { app } from '../app/core';
 import { sha256Hex } from '../data/journal';
 import { jobDoc } from '../data/jobDoc';
+import { runSecond } from './caseReads';
 
 /** Add a handler for each queued feature an app introduces. */
 export function jobHandlers(): Record<string, JobHandler> {
-  return {};
+  const handlers: Record<string, JobHandler> = {};
+  handlers.second_reader = (job, context) => runSecond(job, context);
+  return handlers;
 }
 
 async function jobDocumentId(id: string): Promise<string> {
