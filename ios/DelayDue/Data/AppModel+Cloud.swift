@@ -68,11 +68,14 @@ extension AppModel {
     let title: String
     let modelName: String
     let text: String
+    /// Pictures that go up with the text. The send sheet shows each one, and Send waits for the image tick.
+    var files: [FilePart] = []
   }
 
   func recordSend(_ request: SendRequest) -> Bool {
     let record = PayloadLogRec(attemptId: Dates.newId(), feature: request.feature, at: Dates.stamp(),
-                               payloadSha256: Self.sha(request.text), contentBytes: request.text.utf8.count,
+                               payloadSha256: Self.sha(request.text),
+                               contentBytes: request.text.utf8.count + request.files.reduce(0) { $0 + $1.data.count },
                                displayText: request.text)
     guard commitPrivate([("payload_log", record.attemptId, record)]) else { return false }
     try? privateStore.remove(payloads.dropFirst(Self.payloadLimit).map { ("payload_log", $0.attemptId) })

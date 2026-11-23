@@ -3,6 +3,8 @@ options:
   deploymentTarget:
     iOS: "26.0"
 packages:
+  DelayLogic:
+    path: DelayLogic
   HybridKit:
     path: Kit
   GoogleSignIn:
@@ -52,6 +54,8 @@ targets:
           STRIP_STYLE: all
           COPY_PHASE_STRIP: YES
     dependencies:
+      - package: DelayLogic
+        product: DelayLogic
       - package: HybridKit
         product: HybridKit
       - package: HybridKit
@@ -76,6 +80,8 @@ targets:
     sources:
       - path: DelayDueTests
     dependencies:
+      - package: DelayLogic
+        product: DelayLogic
       - target: DelayDue
       - package: HybridKit
         product: HybridKitTesting

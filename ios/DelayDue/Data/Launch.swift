@@ -13,6 +13,8 @@ enum Launch {
   static var fresh: Bool { args.contains("-fresh") }
   static var offline: Bool { args.contains("-offline") }
   static var seed: Bool { args.contains("-seed") }
+  /// With -seed: one open draft and one answered case (Data/Cases.swift `seedCases`).
+  static var seedCases: Bool { args.contains("-seedCases") }
   static var fakeModel: Bool { args.contains("-fakeModel") }
   static var modelMissing: Bool { args.contains("-modelMissing") }
   static var modelDownloading: Bool { args.contains("-modelDownloading") }
