@@ -1,5 +1,6 @@
 import defaults from '@shared/tables/case_defaults.json';
 import personalCodes from '@shared/tables/personal_codes.json';
+import capsTable from '@shared/tables/caps_words.json';
 import { amountFor, type AmountInput } from '@shared/logic/amount';
 import { delayMinutes } from '@shared/logic/delay';
 import { compareReads } from '@shared/logic/compare';
@@ -77,10 +78,14 @@ export function daysLeft(record: CaseRecord, today: string) {
 
 const privateLabel = /\b(?:booking|reservation|confirmation)\s*(?:ref(?:erence)?|code|number|id|#)|\b(?:passenger(?:\s+names?)?\s*[:#-]|(?:travell?er|full|given|first|last)\s+name\b|name\s*:|PNR\b)|^\s*(?:dear|hello|hi|greetings|attention|attn)\b/i;
 const codeRules = personalCodes.map(({ pattern, allow }) => ({
-  pattern: new RegExp(pattern, 'gu'), allow: allow.map((entry) => new RegExp(entry, 'u')),
+  // An allow entry must match the whole code, as in the kit's send scan, never a part of it.
+  pattern: new RegExp(pattern, 'gu'), allow: allow.map((entry) => new RegExp(`^(?:${entry})$`, 'u')),
 }));
-const loneCode = /^\s*[A-Z0-9]{5,8}\s*$/;
-const nameLine = /^\p{Lu}[\p{Ll}'’-]+(?: +\p{Lu}[\p{Ll}'’-]+)+(?:[,.])?$/u;
+// The shared code table matches without case (as the kit does), so it lets every 6 letter word pass. A booking code
+// can be 6 capital letters, so here a 6 letter word in capitals counts as a code unless it is a common capital word.
+const capsCode = /\b[A-Z]{6}\b/gu;
+const capsWords = new Set<string>(capsTable);
+const nameLine =/^\p{Lu}[\p{Ll}'’-]+(?: +\p{Lu}[\p{Ll}'’-]+)+(?:[,.])?$/u;
 const normalize = (value: string) => value.normalize('NFKC').replace(/\s+/gu, ' ').trim();
 
 export function scrubNotice(text: string, record: Pick<CaseRecord, 'booking_ref' | 'passenger_names'>): string {
@@ -89,7 +94,8 @@ export function scrubNotice(text: string, record: Pick<CaseRecord, 'booking_ref'
   return text.split(/\r\n|[\n\r\u0085\u2028\u2029]/u).filter((line) => {
     const scan = normalize(line);
     return !personalHit(scan, [...values, ...words]) && !privateLabel.test(scan) &&
-      !loneCode.test(scan) && !nameLine.test(scan) && !codeRules.some(({ pattern, allow }) =>
+      !nameLine.test(scan) && ![...scan.matchAll(capsCode)].some(([word]) => !capsWords.has(word)) &&
+      !codeRules.some(({ pattern, allow }) =>
         [...scan.matchAll(pattern)].some(([value]) => !allow.some((safe) => safe.test(value))));
   }).join('\n').trim();
 }

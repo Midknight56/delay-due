@@ -13,7 +13,6 @@ private val privateRules = listOf(
     DenyRule("phone", Regex("""\+?\d(?:[\s.()-]*\d){9,}""")),
     DenyRule("booking label", Regex("""\b(?:booking|reservation|confirmation)\s*(?:ref(?:erence)?|code|number|id|#)|\bPNR\b""", RegexOption.IGNORE_CASE)),
     DenyRule("passenger label", Regex("""\b(?:passenger(?:\s+names?)?\s*[:#-]|(?:travell?er|full|given|first|last)\s+name\b|name\s*:)|^\s*(?:dear|hello|hi|greetings|attention|attn)\b""", RegexOption.IGNORE_CASE)),
-    DenyRule("code line", Regex("""^\s*[A-Z0-9]{5,8}\s*$""")),
     DenyRule("name line", Regex("""^\p{Lu}[\p{Ll}'’-]+(?: +\p{Lu}[\p{Ll}'’-]+)+(?:[,.])?$""")),
 )
 private val codeRules by lazy {
@@ -22,7 +21,11 @@ private val codeRules by lazy {
         Regex(rule.caseField("pattern")) to rule.getValue("allow").jsonArray.map { allowed -> Regex(allowed.jsonPrimitive.content) }
     }
 }
-private val lineBreak = Regex("""\r\n|[\n\r\u0085\u2028\u2029]""")
+// The shared code table matches without case (as the kit does), so it lets every 6 letter word pass. A booking code
+// can be 6 capital letters, so here a 6 letter word in capitals counts as a code unless it is a common capital word.
+private val capsCode = Regex("""(?<![A-Za-z0-9_])[A-Z]{6}(?![A-Za-z0-9_])""")
+private val capsWords by lazy { Shared.element("tables/caps_words.json").jsonArray.map { it.jsonPrimitive.content }.toSet() }
+private val lineBreak =Regex("""\r\n|[\n\r\u0085\u2028\u2029]""")
 private val whitespace = Regex("""(?U)\s+""")
 private fun normalized(text: String) = Normalizer.normalize(text, Normalizer.Form.NFKC).replace(whitespace, " ").trim()
 
@@ -33,7 +36,8 @@ internal fun scrubNotice(text: String, record: JsonObject): String {
     val deny = DenyList(privateRules + lookup.map { DenyRule("private field", Regex(Regex.escape(it), RegexOption.IGNORE_CASE)) })
     return text.split(lineBreak).filter { line ->
         val scan = normalized(line)
-        deny.findings(Payload("notice_reason", scan)).isEmpty() && codeRules.none { (pattern, allow) ->
+        deny.findings(Payload("notice_reason", scan)).isEmpty() &&
+            capsCode.findAll(scan).all { it.value in capsWords } && codeRules.none { (pattern, allow) ->
             pattern.findAll(scan).any { match -> allow.none { it.matches(match.value) } }
         }
     }

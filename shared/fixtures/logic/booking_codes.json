@@ -1,0 +1,24 @@
+{
+  "about": "Each line goes through the notice scrub both readers get, with no booking code or name saved on the case. removed: true means the line holds a 6 character booking code and must never leave the device. Codes can be all capitals: only common capital words in tables/caps_words.json pass.",
+  "cases": [
+    { "line": "Your flight AC123 was delayed", "removed": false },
+    { "line": "Flight AC1234 left late", "removed": false },
+    { "line": "Rebooked on WS3456 and 3K1234", "removed": false },
+    { "line": "We are sorry for the delay on Monday", "removed": false },
+    { "line": "Your FLIGHT was delayed", "removed": false },
+    { "line": "please call us", "removed": false },
+    { "line": "PLEASE NOTE the REFUND AMOUNT", "removed": false },
+    { "line": "Seat AB12C was moved", "removed": false },
+    { "line": "Gate AB12CD3 changed", "removed": false },
+    { "line": "Voucher AB12CDE8 issued", "removed": false },
+    { "line": "Ref ZX8K2P", "removed": true },
+    { "line": "ref zx8k2p", "removed": true },
+    { "line": "Q4H7T2", "removed": true },
+    { "line": "Flight AC123 under 4HQ7TZ was late", "removed": true },
+    { "line": "Trip 7KQ2ZX confirmed", "removed": true },
+    { "line": "Booking ref QXBRTM", "removed": true },
+    { "line": "Your trip QXBRTM was delayed", "removed": true },
+    { "line": "QXBRTM", "removed": true },
+    { "line": "Claim 123456 was opened", "removed": true }
+  ]
+}
