@@ -1,0 +1,35 @@
+{
+  "projectId": "delay-due",
+  "allowList": "shared/tables/model-allowlist.json",
+  "modelScan": [
+    "web/src",
+    "android/app/src",
+    "ios",
+    "shared",
+    "firebase/remoteconfig.template.json"
+  ],
+  "cloudRegions": "shared/rules/cloud-regions.json",
+  "rcTemplate": "firebase/remoteconfig.template.json",
+  "publicText": [
+    "README.md",
+    "NOTICE",
+    "PRIVACY.md",
+    "docs"
+  ],
+  "receipts": "docs/receipts",
+  "releaseScan": [
+    "web/dist"
+  ],
+  "secretsIgnore": [],
+  "prodGuard": {
+    "keys": [
+      "VITE_FIREBASE_API_KEY",
+      "VITE_FIREBASE_APP_ID",
+      "VITE_FIREBASE_AUTH_DOMAIN",
+      "VITE_FIREBASE_PROJECT_ID",
+      "VITE_RECAPTCHA_ENTERPRISE_SITE_KEY"
+    ],
+    "testMode": "e2e",
+    "markers": []
+  }
+}

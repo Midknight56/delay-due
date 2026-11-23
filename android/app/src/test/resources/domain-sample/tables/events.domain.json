@@ -1,0 +1,154 @@
+{
+  "hours_setup": {
+    "period_kind": [
+      "weekly",
+      "biweekly",
+      "semimonthly",
+      "monthly"
+    ],
+    "rule_kind": [
+      "none",
+      "weekly",
+      "daily"
+    ]
+  },
+  "shift_read": {
+    "source": [
+      "device",
+      "cloud",
+      "builtin",
+      "none"
+    ],
+    "rows": "int",
+    "result": [
+      "success",
+      "failed",
+      "cancelled",
+      "blocked"
+    ]
+  },
+  "shift_save": {
+    "source": [
+      "typed",
+      "picker",
+      "schedule"
+    ]
+  },
+  "shift_change": {
+    "action": [
+      "edit",
+      "delete",
+      "worked_as_planned"
+    ],
+    "result": [
+      "success",
+      "failed",
+      "cancelled",
+      "blocked"
+    ]
+  },
+  "schedule_read": {
+    "source": [
+      "device",
+      "none"
+    ],
+    "rows": "int",
+    "result": [
+      "success",
+      "failed",
+      "cancelled",
+      "blocked"
+    ]
+  },
+  "schedule_confirm": {
+    "rows": "int"
+  },
+  "stub_read": {
+    "source": [
+      "device",
+      "typed",
+      "none"
+    ],
+    "input": [
+      "photo",
+      "paste",
+      "type"
+    ],
+    "result": [
+      "success",
+      "failed",
+      "cancelled",
+      "blocked"
+    ]
+  },
+  "stub_check": {
+    "state": [
+      "open",
+      "match",
+      "short",
+      "over",
+      "cannot_tell"
+    ]
+  },
+  "payroll_note_write": {
+    "source": [
+      "device",
+      "cloud",
+      "builtin",
+      "none"
+    ],
+    "result": [
+      "success",
+      "failed",
+      "cancelled",
+      "blocked"
+    ]
+  },
+  "payroll_note_action": {
+    "action": [
+      "edit",
+      "copy",
+      "share",
+      "mark_sent"
+    ],
+    "result": [
+      "success",
+      "failed",
+      "cancelled",
+      "blocked"
+    ]
+  },
+  "hours_record_export": {
+    "format": [
+      "pdf",
+      "csv",
+      "copy"
+    ],
+    "result": [
+      "success",
+      "failed",
+      "cancelled",
+      "blocked"
+    ]
+  },
+  "hours_rule_change": {
+    "kind": [
+      "none",
+      "weekly",
+      "daily"
+    ]
+  },
+  "hours_rules_read": {
+    "source": [
+      "cloud",
+      "none"
+    ],
+    "cards": "int",
+    "result": [
+      "success",
+      "failed",
+      "cancelled",
+      "blocked"
+    ]
+  }
+}

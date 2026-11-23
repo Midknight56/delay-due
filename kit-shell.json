@@ -1,0 +1,10 @@
+{
+  "kit_commit": "fa645e336ef536730afaa36253b4e506b1c81518",
+  "name": "Delay Due",
+  "short": "Delay Due",
+  "slug": "delay-due",
+  "pkg": "delaydue",
+  "class": "DelayDue",
+  "project": "delay-due",
+  "ios": true
+}

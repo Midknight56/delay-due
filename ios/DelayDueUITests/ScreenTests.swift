@@ -1,0 +1,213 @@
+import XCTest
+
+@MainActor
+final class ScreenTests: XCTestCase {
+  func testMoreRendersTheCancelledGoogleLinkLine() {
+    let app = launch("-seed", "-screen", "S19", "-uiTest", "cancelledLink")
+    app.buttons["more.link_google"].tap()
+
+    let error = app.staticTexts["more.link_cancelled"]
+    XCTAssertTrue(error.waitForExistence(timeout: 5))
+    XCTAssertEqual(error.label, "Google sign in did not finish. Try again.")
+  }
+
+  func testTheGoogleLinkErrorLineRendersThePopupInstructions() {
+    let app = launch("-seed", "-screen", "S19", "-uiTest", "blockedLink")
+    app.buttons["more.link_google"].tap()
+
+    let error = app.staticTexts["more.link_blocked"]
+    XCTAssertTrue(error.waitForExistence(timeout: 5))
+    XCTAssertEqual(error.label, "Your browser closed the Google window. Allow popups for this site, then try again.")
+  }
+
+  func testASavedWorkspaceOpensHomeEvenWhenTheTourIsUnfinished() {
+    let app = launch("-offline", "-uiTest", "savedWorkspace")
+
+    assertHome(app, workspace: "Studio")
+    XCTAssertFalse(app.buttons["Skip"].exists)
+    XCTAssertFalse(app.staticTexts["Your workspace"].exists)
+  }
+
+  func testFinishingTheTourWithAWorkspaceShowsHome() {
+    let app = launch("-offline", "-uiTest", "finishTour")
+    XCTAssertTrue(app.buttons["Skip"].waitForExistence(timeout: 5))
+    app.buttons["test.finish-tour"].tap()
+
+    assertHome(app, workspace: "Studio")
+    XCTAssertFalse(app.staticTexts["Your workspace"].exists)
+  }
+
+  func testBothWorkspacesAndTheChoiceNotesFitInOrderOnA320PointScreen() {
+    let app = launch("-offline", "-uiTest", "clashCard", "-AppleLocale", "en_US")
+    let viewport = app.descendants(matching: .any)["test.clash.viewport"]
+    XCTAssertTrue(viewport.waitForExistence(timeout: 5))
+    let bounds = viewport.frame
+    XCTAssertEqual(bounds.width, 320, accuracy: 1)
+    XCTAssertEqual(bounds.height, 568, accuracy: 1)
+
+    let expected = [
+      "Account in use",
+      "This device",
+      "120 records, saved Nov 20, 2026",
+      "Your account",
+      "4321 records, saved Nov 18, 2026",
+      "Use account workspace",
+      "This device's workspace is saved in Older workspaces. Then the account workspace opens.",
+      "Keep this workspace",
+      "Nothing changes. This device keeps its own workspace.",
+    ]
+    var bottom = bounds.minY
+    for label in expected {
+      let element = viewport.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label)).firstMatch
+      XCTAssertTrue(element.exists, label)
+      let frame = element.frame
+      XCTAssertFalse(frame.isEmpty, label)
+      XCTAssertTrue(bounds.insetBy(dx: -1, dy: -1).contains(frame), "\(label): \(frame) must fit in \(bounds)")
+      XCTAssertGreaterThanOrEqual(frame.minY, bottom - 1, "\(label) follows the previous row")
+      bottom = frame.maxY
+    }
+  }
+
+  func testTheArchivedWorkspaceOpensFromOlderWorkspacesAfterSwitchingAccounts() {
+    let app = launch("-screen", "S19", "-uiTest", "accountWorkspace")
+    app.buttons["more.link_google"].tap()
+    let useAccount = app.buttons.matching(NSPredicate(format: "label == %@", "Use account workspace")).firstMatch
+    XCTAssertTrue(useAccount.waitForExistence(timeout: 5))
+    useAccount.tap()
+    XCTAssertTrue(useAccount.waitForNonExistence(timeout: 5))
+    app.buttons["tab.home"].tap()
+    assertHome(app, workspace: "Account studio")
+
+    app.buttons["tab.more"].tap()
+    app.buttons["Older workspaces"].tap()
+    let title = app.staticTexts["Older workspaces"]
+    XCTAssertTrue(title.waitForExistence(timeout: 5))
+    let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "older.")).firstMatch
+    XCTAssertTrue(row.exists)
+    XCTAssertTrue(row.label.contains("This device's studio"))
+    XCTAssertTrue(row.label.contains("1 record"), row.label)
+    row.tap()
+    app.buttons["restore.open"].tap()
+
+    assertHome(app, workspace: "This device's studio")
+    XCTAssertTrue(title.waitForNonExistence(timeout: 5))
+  }
+
+  func testAnUnreportedAnswerShowsOnlyTheUnknownChip() {
+    let app = launch("-offline", "-seed", "-screen", "S20", "-uiTest", "unknownSource")
+    runModelProbe(app)
+
+    XCTAssertTrue(app.staticTexts["Source not reported"].exists)
+    XCTAssertFalse(app.staticTexts["On this device"].exists)
+    XCTAssertFalse(app.staticTexts["In the cloud"].exists)
+  }
+
+  func testAReportedSideStillShowsItsOwnChip() {
+    for (scenario, words) in [("deviceSource", "On this device"), ("cloudSource", "In the cloud")] {
+      let app = launch("-offline", "-seed", "-screen", "S20", "-uiTest", scenario)
+      runModelProbe(app)
+      XCTAssertTrue(app.staticTexts[words].exists, words)
+      app.terminate()
+    }
+  }
+
+  func testTheLocalPrivacyPageRendersItsTitleAndExplanation() {
+    let app = launch("-offline", "-seed", "-screen", "privacy")
+    XCTAssertTrue(app.staticTexts["Privacy"].waitForExistence(timeout: 5))
+    let explanation = "Your workspace stays on this device unless you enable sync. You can review model sends in What goes up and remove your data from More."
+    let body = app.staticTexts.matching(NSPredicate(format: "label == %@", explanation)).firstMatch
+    XCTAssertTrue(body.exists)
+  }
+
+  func testTheStatusChipSaysOfflineWithNoSignal() {
+    let app = launch("-offline", "-seed")
+    XCTAssertTrue(app.staticTexts["Offline"].waitForExistence(timeout: 5))
+    XCTAssertFalse(app.staticTexts["0 bars"].exists)
+    shot("shell-chip-offline")
+  }
+
+  func testHeaderChipsNeverCutTheirWordsWithALongName() {
+    let app = launch("-offline", "-uiTest", "topBars")
+    let idealSignal = app.descendants(matching: .any)["test.ideal.signal"]
+    let idealSync = app.descendants(matching: .any)["test.ideal.sync"]
+    XCTAssertTrue(idealSignal.waitForExistence(timeout: 5))
+    for width in [375, 402] {
+      let bar = app.descendants(matching: .any)["test.bar.\(width)"]
+      XCTAssertTrue(bar.exists, "\(width)")
+      let title = bar.descendants(matching: .any)["bar.title"]
+      let signal = bar.descendants(matching: .any)["bar.signal"]
+      let sync = bar.descendants(matching: .any)["bar.sync"]
+      XCTAssertTrue(title.exists && signal.exists && sync.exists, "\(width): title and both chips are shown")
+      XCTAssertEqual(signal.frame.width, idealSignal.frame.width, accuracy: 1, "\(width): signal chip is cut")
+      XCTAssertEqual(sync.frame.width, idealSync.frame.width, accuracy: 1, "\(width): sync chip is cut")
+      for (a, b) in [(title, signal), (title, sync), (signal, sync)] {
+        XCTAssertFalse(a.frame.intersects(b.frame), "\(width): \(a.identifier) overlaps \(b.identifier)")
+      }
+      for part in [title, signal, sync] {
+        XCTAssertTrue(bar.frame.insetBy(dx: -1, dy: -1).contains(part.frame), "\(width): \(part.identifier) is outside the bar")
+      }
+    }
+    shot("shell-header-long-name")
+  }
+
+  func testTheSetupErrorIsPlainTextUnderTheField() {
+    let app = launch("-offline")
+    let skip = app.buttons["Skip"]
+    if skip.waitForExistence(timeout: 5) { skip.tap() }
+    let name = app.textFields["setup.name"]
+    XCTAssertTrue(name.waitForExistence(timeout: 5))
+    name.tap()
+    name.typeText(String(repeating: "a", count: 61))
+    let error = app.staticTexts["Use 60 characters or fewer."]
+    XCTAssertTrue(error.waitForExistence(timeout: 5))
+    XCTAssertFalse(app.buttons["setup.start.why"].exists, "the error is not a button")
+    XCTAssertGreaterThan(error.frame.minY, name.frame.maxY)
+    XCTAssertLessThan(error.frame.maxY, app.buttons["setup.start"].frame.minY)
+    XCTAssertFalse(app.buttons["setup.start"].isEnabled)
+  }
+
+  func testTheSetupNameStopsAtSixtyCharacters() {
+    let app = launch("-offline")
+    let skip = app.buttons["Skip"]
+    if skip.waitForExistence(timeout: 5) { skip.tap() }
+    let name = app.textFields["setup.name"]
+    XCTAssertTrue(name.waitForExistence(timeout: 5))
+    XCTAssertEqual(name.placeholderValue, "Studio")
+    name.tap()
+    name.typeText(String(repeating: "a", count: 61))
+    app.buttons["setup.start"].tap()
+    XCTAssertTrue(app.staticTexts["Use 60 characters or fewer."].waitForExistence(timeout: 5))
+    shot("shell-setup-name")
+  }
+
+  private func shot(_ name: String) {
+    let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+    attachment.name = name
+    attachment.lifetime = .keepAlways
+    add(attachment)
+  }
+
+  private func launch(_ flags: String...) -> XCUIApplication {
+    continueAfterFailure = false
+    let app = XCUIApplication()
+    app.launchArguments = ["-fresh", "-fakeModel"] + flags
+    app.launch()
+    return app
+  }
+
+  private func assertHome(_ app: XCUIApplication, workspace: String, file: StaticString = #filePath, line: UInt = #line) {
+    XCTAssertTrue(app.staticTexts[workspace].waitForExistence(timeout: 5), file: file, line: line)
+    let home = app.buttons["tab.home"]
+    XCTAssertEqual(home.label, "Home", file: file, line: line)
+    XCTAssertTrue(home.isSelected, file: file, line: line)
+  }
+
+  private func runModelProbe(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+    let probe = app.buttons["gate.try"]
+    XCTAssertTrue(probe.waitForExistence(timeout: 5), file: file, line: line)
+    probe.tap()
+    let answer = app.staticTexts["gate.result"]
+    XCTAssertTrue(answer.waitForExistence(timeout: 5), file: file, line: line)
+    XCTAssertEqual(answer.label, "A short answer from the model.", file: file, line: line)
+  }
+}

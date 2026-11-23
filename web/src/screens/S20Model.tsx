@@ -1,0 +1,66 @@
+// S20 On device model: the state in plain words and one action. "Try it" runs on the device only; "Try cloud" goes
+// through S21 first.
+import { useEffect, useState } from 'preact/hooks';
+import { t, Button, Sheet, SourceChip, Reading } from '../ui/parts';
+import { app, useApp, askUp, cloudOpen, runModelCheck } from '../app/core';
+import { go } from '../app/route';
+import { sourceSide } from '../ai/jobNote';
+import { ModelMissing } from '../ui/modelCard';
+
+const WORDS: Record<string, string> = { no_api: 'gate.no_api', unavailable: 'gate.unavailable', downloadable: 'gate.downloadable', downloading: 'gate.downloading', available: 'gate.available', error: 'gate.error' };
+
+export function ModelScreen() {
+  const s = useApp();
+  const g = s.gate;
+  const [help, setHelp] = useState(false);
+  const [out, setOut] = useState<{ text: string; side: 'device' | 'cloud' | 'unknown'; ms: number } | { error: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { app.telemetry.log('model_state', { platform: 'web', state: g.kind }); }, [g.kind]);
+  const pct = g.kind === 'downloading' ? Math.round(g.progress * 100) : 0;
+  const get = async () => {
+    app.telemetry.log('model_get_start', { platform: 'web' });
+    const r = await app.hybrid.gate.get();
+    app.telemetry.log('model_get_end', { platform: 'web', ok: r.kind === 'available' ? '1' : '0' });
+  };
+  const tryIt = async (cloud = false) => {
+    setBusy(true);
+    try {
+      if (cloud) {
+        const desc = app.hybrid.router.describe('model_test', { prompt: t('gate.test_prompt') }, { mode: 'ONLY_IN_CLOUD' });
+        if (!app.hybrid.preview.dontAsk(desc.feature) && await askUp(desc) !== 'send') return;
+        if (!cloudOpen()) return;
+      }
+      const result = await runModelCheck(cloud ? 'ONLY_IN_CLOUD' : 'ONLY_ON_DEVICE');
+      setOut({ text: result.text, side: sourceSide(result), ms: result.ms });
+    } catch { setOut({ error: cloud ? 'refused' : 'no_answer' }); }
+    finally { setBusy(false); }
+  };
+  return (
+    <section data-screen="S20" class="stack">
+      <Button small class="backbtn" onClick={() => go('more')}>{t('common.back')}</Button>
+      <h1 class="title">{t('more.model')}</h1>
+      <div class="card" data-gate={g.kind}>
+        <strong id="gate-words">{t(WORDS[g.kind] ?? 'gate.error', { pct })}</strong>
+        {g.kind === 'downloading' && <div class="bar" role="progressbar" aria-labelledby="gate-words" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><span style={{ '--fill': `${pct}%` }} /></div>}
+        {g.kind === 'no_api' && <Button onClick={() => setHelp(true)}>{t('gate.how')}</Button>}
+        {g.kind === 'unavailable' && <ModelMissing />}
+        {g.kind === 'downloadable' && <Button kind="main" onClick={get}>{t('gate.get')}</Button>}
+        {(g.kind === 'no_api' || g.kind === 'unavailable' || g.kind === 'error') && <Button onClick={() => app.hybrid.gate.refresh()}>{t('gate.check')}</Button>}
+        {g.kind === 'available' && <Button kind="main" disabled={busy} onClick={() => tryIt()}>{t('gate.try')}</Button>}
+        {s.online && cloudOpen() && <Button disabled={busy} onClick={() => tryIt(true)}>{t('gate.try_cloud')}</Button>}
+      </div>
+      {busy && <Reading />}
+      {out && ('error' in out ? <p class="err" role="alert">{t(out.error === 'no_answer' ? 'gate.no_answer' : 'err.cloud_refused')}</p> : (
+        <div class="card" data-try>
+          <p class="pre-line">{out.text}</p>
+          <div class="row-line"><SourceChip source={out.side} /><span class="small">{t('gate.took', { ms: `${(out.ms / 1000).toFixed(1)} s` })}</span></div>
+        </div>
+      ))}
+      {help && (
+        <Sheet title={t('gate.how')} onClose={() => setHelp(false)}>
+          <ol class="steps">{t('gate.help').split(/\s(?=\d\.\s)/).map((line) => <li key={line}>{line.replace(/^\d\.\s/, '')}</li>)}</ol>
+        </Sheet>
+      )}
+    </section>
+  );
+}

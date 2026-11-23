@@ -1,0 +1,54 @@
+# Dependencies and builds
+node_modules/
+dist/
+web/dist/
+web/dist-e2e/
+web/test-results/
+coverage/
+test-results/
+playwright-report/
+
+# Secrets and local config. Never commit these.
+.env
+.env.*
+!.env.example
+.firebaserc
+google-services.json
+GoogleService-Info.plist
+firebase-config*.json
+web/src/firebase-config.local.ts
+# Private configs stay out of git; the example files show judges and builders what goes there.
+configs/**
+!configs/*/
+!configs/*/*.example.json
+*.p8
+*.p12
+*.pem
+*.key
+*.keystore
+*.jks
+*debug-token*
+.dev.vars
+
+# Firebase tools
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
+.firebase/
+emulator-data/
+build/
+firebase-config.local.*
+
+# Internal notes
+docs/internal/
+web/dist-size/
+web/dist-r37/
+
+# Device proof: the proof build and its local receipts (raw model answers). Never committed.
+web/dist-proof/
+web/tests/real/.receipts/
+
+# Filled by tools/fill-kit.mjs
+tools/gates/*.mjs
+tools/gates/*.ps1
+tools/gates/README.md

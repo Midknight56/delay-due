@@ -1,0 +1,58 @@
+{
+  "conditions": [
+    {
+      "name": "cloud_allow_region",
+      "expression": "device.country in ['us', 'ca', 'au', 'nz', 'jm']",
+      "tagColor": "GREEN"
+    }
+  ],
+  "parameters": {
+    "cloud_enabled": {
+      "defaultValue": {
+        "value": "false"
+      },
+      "conditionalValues": {
+        "cloud_allow_region": {
+          "value": "true"
+        }
+      },
+      "description": "Cloud model calls. On only in the allow list of shared/rules/cloud-regions.json.",
+      "valueType": "BOOLEAN"
+    },
+    "cloud_allowed_countries": {
+      "defaultValue": {
+        "value": "[\"US\",\"CA\",\"AU\",\"NZ\",\"JM\"]"
+      },
+      "description": "Countries where cloud help is available. The app also checks the country the person gives.",
+      "valueType": "STRING"
+    },
+    "cloud_policy_version": {
+      "defaultValue": {
+        "value": "1"
+      },
+      "description": "Raised when the region list or the terms change; the app asks for consent again.",
+      "valueType": "STRING"
+    },
+    "cloud_models_light": {
+      "defaultValue": {
+        "value": "gemini-3.5-flash-lite,gemini-3.8-flash"
+      },
+      "description": "Ordered models for light requests.",
+      "valueType": "STRING"
+    },
+    "cloud_models_heavy": {
+      "defaultValue": {
+        "value": "gemini-3.5-flash-lite,gemini-4-hydrogen,gemini-3.8-flash"
+      },
+      "description": "Ordered models for heavy requests.",
+      "valueType": "STRING"
+    },
+    "queue_min_gap_ms": {
+      "defaultValue": {
+        "value": "4000"
+      },
+      "description": "Least time between two cloud calls from one device.",
+      "valueType": "NUMBER"
+    }
+  }
+}

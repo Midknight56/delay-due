@@ -1,0 +1,197 @@
+import java.io.File
+import javax.inject.Inject
+
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.plugin.serialization")
+    id("org.jetbrains.kotlin.plugin.compose")
+    id("com.google.devtools.ksp")
+}
+
+// Check the packaged shared assets and sign in resource after every release.
+apply(from = "../kit/release-check.gradle.kts")
+
+
+// The Firebase config file is never committed. It is copied in from the private configs folder when present.
+val firebaseConfig = file("google-services.json")
+val privateConfig = File(
+    (findProperty("delaydue.configs") as String?) ?: "${rootDir}/../configs/delay-due",
+    "google-services.json",
+)
+// Copied on every build when it differs, so a stale copy (one without the Google sign in client) never ships.
+if (privateConfig.exists() && (!firebaseConfig.exists() || !firebaseConfig.readBytes().contentEquals(privateConfig.readBytes()))) {
+    privateConfig.copyTo(firebaseConfig, overwrite = true)
+}
+if (firebaseConfig.exists()) apply(plugin = "com.google.gms.google-services")
+// An app built without its Firebase config has no Firebase at all, so a build, bundle or install stops here with one
+// plain line. Unit tests do not need the file and still run.
+if (!firebaseConfig.exists()) {
+    gradle.taskGraph.whenReady {
+        // Only the top level tasks (assembleRelease, bundleDebug, installDebug); unit tests use inner bundle tasks.
+        val topLevel = Regex("^(assemble|bundle|install)([A-Z][a-z]+)?$")
+        val builds = allTasks.any { task -> task.project == project && topLevel.matches(task.name) }
+        if (builds) {
+            throw GradleException(
+                "google-services.json is missing: put it in ${privateConfig.parentFile.canonicalPath} " +
+                    "(copy google-services.example.json there and see README, Build it).",
+            )
+        }
+    }
+}
+
+// shared/ (rules, schemas, prompts, strings, fonts, fixtures) is the one source for all three platforms.
+val sharedDir = file("${rootDir}/../shared")
+val sharedAssets = layout.buildDirectory.dir("generated/sharedAssets")
+val syncShared by tasks.registering(Sync::class) {
+    from(sharedDir) {
+        exclude("fixtures/**", "logic/**", "**/*.test.ts")
+    }
+    into(sharedAssets.map { it.dir("shared") })
+}
+
+abstract class GenerateTheme @Inject constructor(private val execOperations: ExecOperations) : DefaultTask() {
+    @get:InputFile abstract val script: RegularFileProperty
+    @get:InputFiles abstract val palettes: ConfigurableFileCollection
+    @get:OutputDirectory abstract val kotlinOutput: DirectoryProperty
+    @get:OutputDirectory abstract val resourceOutput: DirectoryProperty
+
+    @TaskAction
+    fun generate() {
+        execOperations.exec {
+            commandLine("node", script.get().asFile, "--android", kotlinOutput.get().asFile, resourceOutput.get().asFile)
+        }
+    }
+}
+
+android {
+    namespace = "com.midknightltd.delaydue"
+    compileSdk = 37
+
+    defaultConfig {
+        applicationId = "com.midknightltd.delaydue"
+        minSdk = 26
+        targetSdk = 36
+        versionCode = 1
+        versionName = "0.1.0"
+        if (!firebaseConfig.exists()) resValue("string", "default_web_client_id", "")
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    // The release key lives outside git (the secrets folder); the build reads its note file. With no note file, a
+    // release build is made unsigned, so a fresh clone still builds.
+    val signingNote = file((findProperty("delaydue.signing") as String?) ?: "${System.getProperty("user.home")}/.cloudflare/delay-due-release.local.txt")
+    val signingValues = if (signingNote.exists()) signingNote.readLines().filter { "=" in it && !it.startsWith("#") }
+        .associate { it.substringBefore("=").trim() to it.substringAfter("=").trim() } else emptyMap()
+    if (signingValues.isNotEmpty()) {
+        signingConfigs {
+            create("release") {
+                storeFile = file(signingValues.getValue("KEYSTORE_PATH"))
+                storePassword = signingValues.getValue("KEYSTORE_PASSWORD")
+                keyAlias = signingValues.getValue("KEY_ALIAS")
+                keyPassword = signingValues.getValue("KEY_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            if (signingValues.isNotEmpty()) signingConfig = signingConfigs.getByName("release")
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    buildFeatures {
+        compose = true
+        buildConfig = true
+        resValues = true
+    }
+
+    sourceSets {
+        getByName("main").assets.srcDir(sharedAssets.get().asFile)
+    }
+
+    testOptions {
+        unitTests.isReturnDefaultValues = true
+        unitTests.isIncludeAndroidResources = true
+        unitTests.all {
+            it.systemProperty("kit.fixtures", "${rootDir}/../shared/fixtures")
+            it.systemProperty("shared.dir", "${rootDir}/../shared")
+            it.systemProperty("captures.dir", "${rootDir}/build/captures")
+            it.maxHeapSize = "2g"
+        }
+    }
+
+    packaging {
+        resources.excludes += setOf("META-INF/{AL2.0,LGPL2.1}", "META-INF/LICENSE*")
+    }
+}
+
+androidComponents.onVariants { variant ->
+    val generateTheme = tasks.register<GenerateTheme>("generate${variant.name.replaceFirstChar(Char::uppercaseChar)}Theme") {
+        script.set(file("${rootDir}/../tools/theme.mjs"))
+        palettes.from(sharedDir.resolve("tables/theme.json"), file("${rootDir}/../web/kit/shell-theme.json"))
+    }
+    variant.sources.kotlin!!.addGeneratedSourceDirectory(generateTheme, GenerateTheme::kotlinOutput)
+    variant.sources.res!!.addGeneratedSourceDirectory(generateTheme, GenerateTheme::resourceOutput)
+}
+
+kotlin {
+    jvmToolchain(17)
+    compilerOptions {
+        optIn.add("com.google.firebase.ai.type.PublicPreviewAPI")
+        optIn.add("androidx.compose.material3.ExperimentalMaterial3Api")
+    }
+}
+
+
+// The app's version stays under 1.0 until he approves 1.0 (docs/VERSION-1.0-APPROVED.md must hold his words).
+val versionGate by tasks.registering {
+    doLast {
+        val name = android.defaultConfig.versionName ?: "0"
+        val major = name.substringBefore('.').toIntOrNull() ?: 0
+        if (major >= 1 && !file("${rootDir}/../docs/VERSION-1.0-APPROVED.md").exists()) {
+            throw GradleException("version $name is 1.0 or more without docs/VERSION-1.0-APPROVED.md")
+        }
+    }
+}
+tasks.named("preBuild") { dependsOn(versionGate, syncShared) }
+
+dependencies {
+    implementation(project(":kit"))
+    ksp("com.google.firebase:firebase-ai-ksp-processor:17.0.0")
+
+    val composeBom = platform("androidx.compose:compose-bom:2026.09.00")
+    implementation(composeBom)
+    implementation("androidx.compose.ui:ui")
+    implementation("androidx.compose.ui:ui-tooling-preview")
+    implementation("androidx.compose.material3:material3")
+    implementation("androidx.compose.foundation:foundation")
+    implementation("androidx.activity:activity-compose:1.13.0")
+    implementation("androidx.navigation:navigation-compose:2.10.2")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.11.0")
+    debugImplementation("androidx.compose.ui:ui-tooling")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
+
+    testImplementation("org.jetbrains.kotlin:kotlin-test-junit:2.4.21")
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0")
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.18")
+    testImplementation(composeBom)
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    testImplementation("androidx.test.ext:junit:1.3.0")
+
+    androidTestImplementation(composeBom)
+    androidTestImplementation("androidx.compose.ui:ui-test-junit4")
+    androidTestImplementation("androidx.test.ext:junit:1.3.0")
+    androidTestImplementation("androidx.test:runner:1.7.0")
+}
+
+// Batch proof build (-Pproof only): kit proof.gradle.
+apply(from = "../kit/proof.gradle")

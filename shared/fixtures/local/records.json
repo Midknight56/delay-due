@@ -1,0 +1,90 @@
+{
+  "change": {
+    "schema_version": 1,
+    "id": "00000000-0000-4000-8000-000000000005",
+    "owner_key": "local/example",
+    "path": "workspaces/00000000-0000-4000-8000-000000000001",
+    "base_sha256": null,
+    "after": {
+      "id": "00000000-0000-4000-8000-000000000001",
+      "schema_version": 1,
+      "revision": 1,
+      "created_at": "2026-11-17T20:00:00.001Z",
+      "updated_at": "2026-11-17T20:00:00.001Z",
+      "name": "Example workspace"
+    },
+    "state": "pending"
+  },
+  "consent": {
+    "schema_version": 1,
+    "owner_key": "local/example",
+    "sync_on": false,
+    "cloud_help_on": false,
+    "adult": "unknown",
+    "current_country": null,
+    "text_features": [],
+    "file_grants": [],
+    "updated_at": "2026-11-17T20:00:00.001Z"
+  },
+  "deletion": {
+    "schema_version": 1,
+    "owner_key": "local/example",
+    "scope": "local",
+    "phase": "requested",
+    "started_at": "2026-11-17T20:00:00.001Z"
+  },
+  "ledger_entry": {
+    "schema_version": 1,
+    "id": "00000000-0000-4000-8000-000000000005",
+    "attempt_id": "00000000-0000-4000-8000-000000000005",
+    "work_id": "00000000-0000-4000-8000-000000000005",
+    "feature": "task",
+    "mode": "ONLY_ON_DEVICE",
+    "source": "device",
+    "model": null,
+    "outcome": "success",
+    "reject_reason": null,
+    "payload_bytes": 24,
+    "ms": 20,
+    "at": "2026-11-17T20:00:00.001Z"
+  },
+  "payload": {
+    "schema_version": 1,
+    "prompt": "Name three common shapes.",
+    "attachments": []
+  },
+  "payload_log": {
+    "schema_version": 1,
+    "attempt_id": "00000000-0000-4000-8000-000000000005",
+    "feature": "model_test",
+    "at": "2026-11-17T20:00:00.001Z",
+    "prompt_version": 1,
+    "payload_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+    "content_bytes": 24,
+    "display_text": "Name three common shapes."
+  },
+  "prefs": {
+    "schema_version": 1,
+    "device_id": "00000000-0000-4000-8000-000000000006",
+    "tour_done": true,
+    "private_device": "unknown"
+  },
+  "work": {
+    "schema_version": 1,
+    "id": "00000000-0000-4000-8000-000000000005",
+    "owner_key": "local/example",
+    "workspace_id": "00000000-0000-4000-8000-000000000001",
+    "feature": "task",
+    "phase": "queued",
+    "prompt_version": 1,
+    "payload_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+    "payload_file": "work/00000000-0000-4000-8000-000000000005/payload.json",
+    "target_hashes": {},
+    "consent_hash": null,
+    "attempts": 0,
+    "next_try_at": null,
+    "result_file": null,
+    "apply_cursor": 0,
+    "cancelled": false
+  }
+}

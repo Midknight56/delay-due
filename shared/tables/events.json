@@ -1,0 +1,391 @@
+{
+  "tour_start": {
+    "skipped": [
+      "0",
+      "1"
+    ]
+  },
+  "tour_end": {
+    "skipped": [
+      "0",
+      "1"
+    ]
+  },
+  "workspace_create": {},
+  "model_get_start": {
+    "platform": [
+      "web",
+      "android"
+    ],
+    "ok": [
+      "0",
+      "1"
+    ]
+  },
+  "model_get_end": {
+    "platform": [
+      "web",
+      "android"
+    ],
+    "ok": [
+      "0",
+      "1"
+    ]
+  },
+  "model_state": {
+    "platform": [
+      "web",
+      "android",
+      "ios"
+    ],
+    "state": [
+      "no_api",
+      "unavailable",
+      "downloadable",
+      "downloading",
+      "available",
+      "error"
+    ]
+  },
+  "preview_send": {
+    "feature": "feature",
+    "kind": [
+      "text",
+      "photo",
+      "pdf"
+    ]
+  },
+  "preview_not_now": {
+    "feature": "feature",
+    "kind": [
+      "text",
+      "photo",
+      "pdf"
+    ]
+  },
+  "cloud_switch": {
+    "on": [
+      "0",
+      "1"
+    ]
+  },
+  "sync_switch": {
+    "on": [
+      "0",
+      "1"
+    ]
+  },
+  "consent_start": {
+    "feature": "feature",
+    "kind": [
+      "text",
+      "photo",
+      "pdf"
+    ],
+    "result": [
+      "send",
+      "not_now",
+      "cancel"
+    ]
+  },
+  "consent_end": {
+    "feature": "feature",
+    "kind": [
+      "text",
+      "photo",
+      "pdf"
+    ],
+    "result": [
+      "send",
+      "not_now",
+      "cancel"
+    ]
+  },
+  "save_copy_start": {
+    "ok": [
+      "0",
+      "1"
+    ]
+  },
+  "save_copy_end": {
+    "ok": [
+      "0",
+      "1"
+    ]
+  },
+  "restore_start": {
+    "ok": [
+      "0",
+      "1"
+    ]
+  },
+  "restore_end": {
+    "ok": [
+      "0",
+      "1"
+    ]
+  },
+  "wait_cloud_shown": {
+    "feature": "feature"
+  },
+  "job_wait": {
+    "kind": [
+      "task"
+    ],
+    "reason": [
+      "schema",
+      "not_json",
+      "empty",
+      "ids",
+      "digits",
+      "personal",
+      "length",
+      "paragraphs",
+      "words",
+      "unknown_slot",
+      "missing_slot",
+      "forbidden",
+      "stale",
+      "offline",
+      "http_429",
+      "http_503",
+      "http_401",
+      "http_403",
+      "http_413",
+      "check_failed",
+      "unknown"
+    ]
+  },
+  "job_done": {
+    "kind": [
+      "task"
+    ],
+    "reason": [
+      "schema",
+      "not_json",
+      "empty",
+      "ids",
+      "digits",
+      "personal",
+      "length",
+      "paragraphs",
+      "words",
+      "unknown_slot",
+      "missing_slot",
+      "forbidden",
+      "stale",
+      "offline",
+      "http_429",
+      "http_503",
+      "http_401",
+      "http_403",
+      "http_413",
+      "check_failed",
+      "unknown"
+    ]
+  },
+  "job_fail": {
+    "kind": [
+      "task"
+    ],
+    "reason": [
+      "schema",
+      "not_json",
+      "empty",
+      "ids",
+      "digits",
+      "personal",
+      "length",
+      "paragraphs",
+      "words",
+      "unknown_slot",
+      "missing_slot",
+      "forbidden",
+      "stale",
+      "offline",
+      "http_429",
+      "http_503",
+      "http_401",
+      "http_403",
+      "http_413",
+      "check_failed",
+      "unknown"
+    ]
+  },
+  "link_start": {
+    "provider": [
+      "google",
+      "apple"
+    ],
+    "ok": [
+      "0",
+      "1"
+    ],
+    "choice": [
+      "account",
+      "this"
+    ]
+  },
+  "link_end": {
+    "provider": [
+      "google",
+      "apple"
+    ],
+    "ok": [
+      "0",
+      "1"
+    ],
+    "choice": [
+      "account",
+      "this"
+    ],
+    "reason": [
+      "blocked",
+      "cancelled",
+      "failed"
+    ]
+  },
+  "sign_out_start": {
+    "ok": [
+      "0",
+      "1"
+    ]
+  },
+  "sign_out_end": {
+    "ok": [
+      "0",
+      "1"
+    ]
+  },
+  "delete_data_start": {
+    "ok": [
+      "0",
+      "1"
+    ]
+  },
+  "delete_data_end": {
+    "ok": [
+      "0",
+      "1"
+    ]
+  },
+  "check_reject": {
+    "feature": "feature",
+    "reason": [
+      "schema",
+      "not_json",
+      "empty",
+      "ids",
+      "digits",
+      "personal",
+      "length",
+      "paragraphs",
+      "words",
+      "unknown_slot",
+      "missing_slot",
+      "forbidden",
+      "stale",
+      "offline",
+      "http_429",
+      "http_503",
+      "http_401",
+      "http_403",
+      "http_413",
+      "check_failed",
+      "unknown"
+    ]
+  },
+  "error_shown": {
+    "code": [
+      "offline",
+      "http_429",
+      "http_503",
+      "http_401",
+      "http_403",
+      "http_413",
+      "check_failed",
+      "unknown",
+      "device_busy",
+      "device_quota",
+      "save_failed"
+    ]
+  },
+  "workspace_create_start": {},
+  "workspace_create_end": {
+    "result": [
+      "success",
+      "failed",
+      "cancelled",
+      "blocked"
+    ]
+  },
+  "workspace_edit_start": {},
+  "workspace_edit_end": {
+    "result": [
+      "success",
+      "failed",
+      "cancelled",
+      "blocked"
+    ]
+  },
+  "sync_change_start": {
+    "on": [
+      "0",
+      "1"
+    ]
+  },
+  "sync_change_end": {
+    "on": [
+      "0",
+      "1"
+    ],
+    "result": [
+      "success",
+      "failed",
+      "cancelled",
+      "blocked"
+    ]
+  },
+  "archive_start": {
+    "action": [
+      "save",
+      "restore"
+    ]
+  },
+  "archive_end": {
+    "action": [
+      "save",
+      "restore"
+    ],
+    "result": [
+      "success",
+      "failed",
+      "cancelled",
+      "blocked"
+    ]
+  },
+  "job_action_start": {
+    "action": [
+      "retry",
+      "cancel"
+    ],
+    "kind": [
+      "task"
+    ]
+  },
+  "job_action_end": {
+    "action": [
+      "retry",
+      "cancel"
+    ],
+    "kind": [
+      "task"
+    ],
+    "result": [
+      "success",
+      "failed",
+      "cancelled",
+      "blocked"
+    ]
+  }
+}
