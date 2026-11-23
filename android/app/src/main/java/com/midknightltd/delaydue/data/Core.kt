@@ -314,8 +314,9 @@ class Core(val env: Env) {
     }
 
     /** Saves an app record and its pending change together. A null record journals a delete. */
-    fun recordDomainChange(key: String, record: JsonObject?): Boolean = save({ current ->
-        current.copy(domainRecords = if (record == null) current.domainRecords - key else current.domainRecords + (key to record))
+    fun recordDomainChange(key: String, record: JsonObject?, workspaceId: String? = null): Boolean = save({ current ->
+        if (workspaceId != null && current.record?.id != workspaceId) null
+        else current.copy(domainRecords = if (record == null) current.domainRecords - key else current.domainRecords + (key to record))
     }, key)
 
     private fun saveLocked(next: Workspace): Boolean {

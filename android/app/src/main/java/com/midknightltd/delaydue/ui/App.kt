@@ -40,6 +40,7 @@ private fun ShellContent(
     }
 
     val nav = rememberNavState(initialScreen ?: defaultScreen, core)
+    LaunchedEffect(ws.record?.id) { nav.showDoneCases = false }
     // After Delete my data the app starts over at the tour, as web does (it reloads the page).
     // Only on that change (the tour was done, now it is not): a screen opened on an empty workspace stays where it is.
     val tourWasDone = androidx.compose.runtime.remember { booleanArrayOf(ws.tourDone) }
@@ -88,7 +89,7 @@ private fun ShellContent(
                 is Screen.Setup -> SetupScreen(core = core, nav = nav)
                 is Screen.Main -> {
                     when (currentScreen.tab) {
-                        MainTab.Home -> HomeScreen(core)
+                        MainTab.Home -> HomeScreen(core, nav)
                         MainTab.More -> ScreensMore(
                             core = core,
                             onOpenGate = { nav.to(Screen.GateScreen) },
@@ -99,6 +100,7 @@ private fun ShellContent(
                         )
                     }
                 }
+                is Screen.Case -> CaseScreen(ws.domainRecords["cases/${currentScreen.id}"], currentScreen, nav)
                 is Screen.GateScreen -> ScreensModel(core = core, onBack = { nav.back() })
                 is Screen.WhatGoesUpScreen -> ScreensWhatGoesUp(core = core, onBack = { nav.back() }, ask = currentScreen.ask)
                 is Screen.LedgerScreen -> ScreensLedger(core = core, onBack = { nav.back() })

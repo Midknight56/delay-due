@@ -31,7 +31,8 @@ try {
     await button('Start').click();
   });
   await step('setup', async () => {
-    await page.getByRole('textbox', { name: 'Workspace name' }).fill('Example workspace');
+    await page.getByLabel('Rule pack').selectOption('ca-appr');
+    await page.getByLabel('Currency').selectOption('CAD');
     await button('Start').click();
     await page.locator('[data-screen="S3"]').waitFor();
   });

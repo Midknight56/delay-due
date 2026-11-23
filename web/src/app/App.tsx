@@ -9,7 +9,7 @@ import { useBarHeight, useLoose } from '../ui/fit';
 import appInfo from '@shared/tables/app.json';
 import { Tour } from '../screens/S01Tour';
 import { Setup } from '../screens/S02Setup';
-import { Home } from '../screens/S03Home';
+import { CaseWorkspace } from '../screens/S04Case';
 import { More } from '../screens/S19More';
 import { ModelScreen } from '../screens/S20Model';
 import { WhatGoesUp, UpLog } from '../screens/S21Up';
@@ -58,7 +58,7 @@ function TopBar() {
   );
 }
 
-const TABS: Array<['home' | 'more', string]> = [['home', 'tab.home'], ['more', 'tab.more']];
+const TABS: Array<['home' | 'more', string]> = [['home', 'cases.title'], ['more', 'tab.more']];
 
 function TabBar({ current }: { current: string }) {
   const bar = useBarHeight<HTMLElement>('--tab-h');
@@ -83,14 +83,15 @@ function Screen({ r }: { r: Route }) {
   switch (r.name) {
     case 'tour': return <Tour />;
     case 'setup': return <Setup />;
-    case 'home': return <Home />;
+    case 'home':
+    case 'case': return <CaseWorkspace route={r} />;
     case 'more': return <More sheet={r.q.get('sheet')} />;
     case 'model': return <ModelScreen />;
     case 'up': return <UpLog />;
     case 'ledger': return <Ledger />;
     case 'about': return <About />;
     case 'conflicts': return <Conflicts />;
-    default: return <Home />;
+    default: return <CaseWorkspace route={r} />;
   }
 }
 

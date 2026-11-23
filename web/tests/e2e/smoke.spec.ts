@@ -28,7 +28,7 @@ for (const [r, screen] of Object.entries(ROUTES)) {
   });
 }
 
-test('setup saves a named workspace and a reload goes straight home', async ({ page }) => {
+test('setup saves the workspace and a reload goes straight to Cases', async ({ page }) => {
   await page.goto('/?fake=1#/setup');
   await completeSetup(page);
   const home = page.locator('[data-screen="S3"]');
@@ -36,7 +36,7 @@ test('setup saves a named workspace and a reload goes straight home', async ({ p
   const workspace = () => page.evaluate(() => (window as Window & { __shell: typeof app }).__shell.repo.snap().workspace);
   await expect(heading).toBeVisible();
   const saved = await workspace();
-  expect(saved?.name.trim()).toBeTruthy();
+  expect(saved?.name).toBe('Delay Due');
   await page.goto('/?fake=1&reload=1#/tour');
   await expect(heading).toBeVisible();
   expect(await workspace()).toEqual(saved);

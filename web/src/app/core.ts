@@ -363,7 +363,7 @@ function signedInFirst(b: AiBackend): AiBackend {
 // ---------- start ----------
 
 const emptyState = (fake: boolean): AppState => ({
-  ready: false, snap: { workspace: null, jobs: [] },
+  ready: false, snap: { workspace: null, jobs: [], cases: [] },
   prefs: { schema_version: 1, device_id: crypto.randomUUID(), tour_done: false, private_device: 'unknown' },
   consent: defaultConsent('pending', nowIso()), online: navigator.onLine, offline: { ready: false, noShell: false, updateReady: false }, waiting: 0, account: 'none', gate: { kind: 'no_api' },
   freshFetch: false, conflicts: [], jobs: [], ask: null, toast: null, storageError: false, fake,

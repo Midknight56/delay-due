@@ -1,8 +1,10 @@
+import { newId } from '@kit';
 import { canonical, recordChange, writeTables, type Change } from './journal';
 import type { OwnerStore, Tx } from './ownerStore';
 import { childCollections, cloudBody, syncPath, validCloudRecord, type DomainRecord } from './schemas';
 import { pulledRecord } from './domainPull';
 import type { DomainRow, Tree, TreeRemote } from './syncRemote';
+import { draftCase, type CaseRecord } from './cases';
 
 export interface Workspace extends Record<string, unknown> {
   id: string;
@@ -29,7 +31,7 @@ export interface JobDoc extends Record<string, unknown> {
   updated_at: string;
 }
 
-export interface Snapshot { workspace: Workspace | null; jobs: JobDoc[] }
+export interface Snapshot { workspace: Workspace | null; jobs: JobDoc[]; cases: CaseRecord[] }
 
 export const workspacePath = (id: string) => 'workspaces/' + id;
 const isWorkspace = (key: string) => /^workspaces\/[^/]+$/.test(key);
@@ -46,18 +48,23 @@ export function createRepo({ store, now = () => new Date().toISOString(), id = (
   id?: () => string;
   onWrite?: () => void;
 }) {
-  let snapshot: Snapshot = { workspace: null, jobs: [] };
+  let snapshot: Snapshot = { workspace: null, jobs: [], cases: [] };
   const subscribers = new Set<(value: Snapshot) => void>();
 
   async function load() {
     try {
-      const records = await store.all<Workspace | JobDoc>('records');
+      const records = await store.all<Workspace | JobDoc | CaseRecord>('records');
       const saved = records.find(({ key }) => isWorkspace(key));
       const workspace = saved?.value as Workspace | undefined;
       if (saved && !validCloudRecord(saved.key, cloudBody(saved.key, saved.value))) throw new Error('Invalid workspace record');
       const prefix = workspace ? workspacePath(workspace.id) + '/jobs/' : '';
       const jobs = workspace ? records.filter(({ key }) => key.startsWith(prefix)).map(({ value }) => value as JobDoc) : [];
-      snapshot = { workspace: workspace ?? null, jobs };
+      const casePrefix = workspace ? workspacePath(workspace.id) + '/cases/' : '';
+      const cases = workspace ? records
+        .filter(({ key }) => key.startsWith(casePrefix) && !key.slice(casePrefix.length).includes('/'))
+        .map(({ value }) => value as CaseRecord)
+        .sort((a, b) => b.created_at.localeCompare(a.created_at) || a.id.localeCompare(b.id)) : [];
+      snapshot = { workspace: workspace ?? null, jobs, cases };
     } catch (error) {
       throw new LoadError(error);
     }
@@ -70,6 +77,16 @@ export function createRepo({ store, now = () => new Date().toISOString(), id = (
     await load();
     onWrite?.();
     return result;
+  }
+
+  function putDomainRecord(path: string, record: DomainRecord | null) {
+    return write(async (tx) => {
+      const workspace = await root(tx);
+      if (!workspace || !path.startsWith(workspace + '/') || !syncPath(path)?.domain) {
+        throw new Error('Invalid app record path');
+      }
+      await recordChange(store, tx, path, record);
+    });
   }
 
   async function savePull(
@@ -165,14 +182,12 @@ export function createRepo({ store, now = () => new Date().toISOString(), id = (
         if (path) await recordChange(store, tx, path + '/jobs/' + job.id, job);
       });
     },
-    putDomainRecord(path: string, record: DomainRecord | null) {
-      return write(async (tx) => {
-        const workspace = await root(tx);
-        if (!workspace || !path.startsWith(workspace + '/') || !syncPath(path)?.domain) {
-          throw new Error('Invalid app record path');
-        }
-        await recordChange(store, tx, path, record);
-      });
+    putDomainRecord,
+    async createCase(workspaceId: string) {
+      const stamp = now();
+      const record = draftCase(newId(Date.parse(stamp)), stamp);
+      await putDomainRecord(workspacePath(workspaceId) + '/cases/' + record.id, record);
+      return record;
     },
     pullTree(tree: Tree, stillCurrent: () => boolean = () => true) {
       return savePull(tree.workspace, tree.children ?? [], stillCurrent);

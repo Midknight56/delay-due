@@ -27,6 +27,6 @@ class StringKeysTest {
         val typed = Regex("""^\s*\w+\(("[^".]+")\)""", RegexOption.MULTILINE).findAll(File("src/main/java/com/midknightltd/delaydue/ui/Nav.kt").readText())
             .map { it.value.trim() }.toList()
         assertEquals("tab words typed in Nav.kt", emptyList<String>(), typed)
-        assertEquals(listOf("tab.home", "tab.more").map { S(it) }, MainTab.entries.map { it.title })
+        assertEquals(listOf("cases.title", "tab.more").map { S(it) }, MainTab.entries.map { it.title })
     }
 }

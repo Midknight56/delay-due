@@ -1,29 +1,80 @@
 {
-  "default": "Shell",
+  "default": "Boarding pass",
   "palettes": {
-    "Shell": {
+    "Boarding pass": {
       "light": {
-        "background": "#F6F4EF",
-        "surface": "#FFFDFA",
-        "raised": "#E5ECF5",
-        "text": "#1F3A5F",
-        "second_text": "#465C76",
-        "second_on_raised": "#45536A",
-        "line": "#465C76",
-        "main": "#E07A3F",
-        "main_text": "#191A26",
-        "device": "#D9F1E5",
-        "device_text": "#19513E",
-        "cloud": "#DDECFB",
-        "cloud_text": "#1F3A5F",
-        "wait": "#F9E5B4",
-        "wait_text": "#693B12",
-        "error": "#9B352C",
-        "error_on_raised": "#972B2B",
-        "accent": "#CC6833",
-        "focus": "#1F3A5F",
+        "background": "#F4F7FB",
+        "surface": "#FFFFFF",
+        "raised": "#E5EDF9",
+        "text": "#0A2A66",
+        "second_text": "#405780",
+        "second_on_raised": "#405780",
+        "line": "#0A2A66",
+        "main": "#F26B21",
+        "main_text": "#081D3D",
+        "device": "#1E8E5A",
+        "device_text": "#05120B",
+        "cloud": "#DCE9FC",
+        "cloud_text": "#0A2A66",
+        "wait": "#FFE6D6",
+        "wait_text": "#672608",
+        "error": "#942F27",
+        "error_on_raised": "#942F27",
+        "accent": "#EA6820",
+        "focus": "#0A2A66",
+        "shade": "#030D21"
+      },
+      "series": { "light": ["#0A2A66", "#EA6820", "#1E8E5A"] }
+    },
+    "Departure board": {
+      "light": {
+        "background": "#101418",
+        "surface": "#192129",
+        "raised": "#252D35",
+        "text": "#FFF2D8",
+        "second_text": "#E1CBB0",
+        "second_on_raised": "#E1CBB0",
+        "line": "#BCA890",
+        "main": "#FFB000",
+        "main_text": "#101418",
+        "device": "#18372D",
+        "device_text": "#BDECCD",
+        "cloud": "#223243",
+        "cloud_text": "#DFEAFC",
+        "wait": "#3B2A10",
+        "wait_text": "#FFD68A",
+        "error": "#FFAAA0",
+        "error_on_raised": "#FFAAA0",
+        "accent": "#FFB000",
+        "focus": "#FFDB8B",
         "shade": "#000000"
-      }
+      },
+      "series": { "light": ["#FFB000", "#88D5A7", "#92C9F2"] }
+    },
+    "Sky": {
+      "light": {
+        "background": "#0B2545",
+        "surface": "#102F51",
+        "raised": "#153C60",
+        "text": "#F1FAFF",
+        "second_text": "#B7DAF2",
+        "second_on_raised": "#B7DAF2",
+        "line": "#8DD3F8",
+        "main": "#8DD3F8",
+        "main_text": "#0B2545",
+        "device": "#163F43",
+        "device_text": "#B7EFD9",
+        "cloud": "#183F66",
+        "cloud_text": "#DAF2FF",
+        "wait": "#403342",
+        "wait_text": "#FFE0B2",
+        "error": "#FFBCC0",
+        "error_on_raised": "#FFBCC0",
+        "accent": "#8DD3F8",
+        "focus": "#E0F6FF",
+        "shade": "#030E1C"
+      },
+      "series": { "light": ["#8DD3F8", "#A7E6BF", "#FFCF8B"] }
     }
   }
 }

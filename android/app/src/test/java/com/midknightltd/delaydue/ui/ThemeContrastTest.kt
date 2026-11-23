@@ -68,6 +68,34 @@ class ThemeContrastTest {
     private val themeName get() = themeTable.getValue("default").jsonPrimitive.content
     private val themePalette get() = themeTable.getValue("palettes").jsonObject.getValue(themeName).jsonObject
 
+    @Test fun allThreeDelayPalettesMeetTheirContrastFloors() {
+        val palettes = themeTable.getValue("palettes").jsonObject
+        assertEquals("Boarding pass", themeName)
+        assertEquals(setOf("Boarding pass", "Departure board", "Sky"), palettes.keys)
+        for ((name, entry) in palettes) {
+            val roles = entry.jsonObject.getValue("light").jsonObject
+            fun color(role: String) = Color(0xff000000L or roles.getValue(role).jsonPrimitive.content.removePrefix("#").toLong(16))
+            val palette = Palette.default.copy(
+                background = color("background"), surface = color("surface"), raised = color("raised"),
+                text = color("text"), secondText = color("second_text"), secondOnRaised = color("second_on_raised"),
+                line = color("line"), main = color("main"), mainText = color("main_text"),
+                deviceChip = color("device"), deviceChipText = color("device_text"),
+                cloudChip = color("cloud"), cloudChipText = color("cloud_text"),
+                waiting = color("wait"), waitingText = color("wait_text"),
+                error = color("error"), errorOnRaised = color("error_on_raised"),
+                accent = color("accent"), focus = color("focus"), shade = color("shade"),
+            )
+            assertEquals(emptyList(), Contrast.faults(pairs(palette)), name)
+            val series = entry.jsonObject.getValue("series").jsonObject.getValue("light").jsonArray
+            assertTrue(series.size in 2..8, name)
+            assertEquals(series.size, series.distinct().size, name)
+            for (sample in series) {
+                val argb = (0xff000000L or sample.jsonPrimitive.content.removePrefix("#").toLong(16)).toInt()
+                assertTrue(Contrast.ratio(argb, palette.surface.toArgb()) >= 3, "$name series $sample")
+            }
+        }
+    }
+
     @Test fun theDefaultUsesTheShellColors() {
         val light = themePalette.getValue("light").jsonObject
         val palette = Palette.default

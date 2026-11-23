@@ -1,6 +1,6 @@
 // Shared UI parts: words, buttons, chips, sheets, fields, the accent line.
 import type { ComponentChildren, JSX, ButtonHTMLAttributes } from 'preact';
-import { useEffect, useRef } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 import { createPortal } from 'preact/compat';
 import { t } from '../app/strings';
 export { t };
@@ -58,13 +58,28 @@ export function Reading({ word = 'common.reading', onStop }: { word?: string; on
 let open = 0;
 export function Sheet({ title, onClose, children, label, screen }: { title: string; onClose?: () => void; children: ComponentChildren; label?: string; screen?: string }) {
   const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
+    const dialog = ref.current!;
+    const controls = () => [...dialog.querySelectorAll<HTMLElement>('button, a[href], input, select, textarea, [tabindex]')]
+      .filter((el) => el.tabIndex >= 0 && !el.matches(':disabled') && el.getClientRects().length);
+    const prev = document.activeElement as HTMLElement | null;
     // While a sheet is open the screen behind it is inert: it cannot be clicked, focused or read out.
     open += 1;
     document.querySelector('.shell')?.setAttribute('inert', '');
-    const prev = document.activeElement as HTMLElement | null;
-    ref.current?.querySelector<HTMLElement>('input, select, textarea, button')?.focus();
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape' && onClose) onClose(); };
+    (controls()[0] ?? dialog).focus();
+    const key = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && onClose) {
+        e.preventDefault();
+        onClose();
+      }
+      if (e.key !== 'Tab') return;
+      const nodes = controls();
+      const edge = (e.shiftKey ? nodes[0] : nodes.at(-1)) ?? dialog;
+      if (document.activeElement === edge || !dialog.contains(document.activeElement)) {
+        e.preventDefault();
+        ((e.shiftKey ? nodes.at(-1) : nodes[0]) ?? dialog).focus();
+      }
+    };
     window.addEventListener('keydown', key);
     return () => {
       window.removeEventListener('keydown', key);
@@ -75,7 +90,7 @@ export function Sheet({ title, onClose, children, label, screen }: { title: stri
   }, []);
   return createPortal(
     <div class="scrim" onClick={(e) => { if (e.target === e.currentTarget && onClose) onClose(); }}>
-      <div class="sheet" role="dialog" aria-modal="true" aria-label={label ?? title} data-screen={screen} ref={ref}>
+      <div class="sheet" role="dialog" aria-modal="true" aria-label={label ?? title} data-screen={screen} tabIndex={-1} ref={ref}>
         <div class="sheet-head">
           <h2 class="title">{title}</h2>
           {onClose && <Button small onClick={onClose}>{t('common.close')}</Button>}

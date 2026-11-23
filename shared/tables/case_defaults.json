@@ -1,0 +1,27 @@
+{
+  "currency": "CAD",
+  "draft": {
+    "pack": "ca-appr",
+    "incident_type": "delay",
+    "flight_no": "??",
+    "incident_date": "0001-01-01",
+    "sched_arrival": "0001-01-01T00:00:00Z",
+    "actual_arrival": "0001-01-01T00:00:00Z",
+    "carrier_size": "unsure",
+    "told_days_before": "unsure",
+    "chose_refund": false,
+    "notice_text": "",
+    "device_read": null,
+    "cloud_read": null,
+    "chosen_class": null,
+    "sent_on": null,
+    "received_on": null,
+    "answered_on": null,
+    "state": "draft",
+    "revision": 1,
+    "amount": null,
+    "claim_by": null,
+    "answer_due": null,
+    "delay_minutes": null
+  }
+}

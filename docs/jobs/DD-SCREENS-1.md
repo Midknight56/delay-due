@@ -1,14 +1,14 @@
-# Job DD-SCREENS-1: the Boarding pass look, Setup, Cases and the Case page frame (web and Android)
+# Job DD SCREENS 1, the Boarding pass look, Setup, Cases and the Case page frame (web and Android)
 
 Worktree: `C:\Users\adria\projects\delay-due-screens1` (branch `dd-screens-1`, from main cc6a9b5).
 
-Read first: the spec `C:\Users\adria\projects\shipatonv2-fb-lead\docs\contest-plans-2026-11-16\firebase-buildhybridai-2026\SPEC-DELAY-DUE.md`
-(sections 3, 4, 11 and 14), and the shared rules `...\WORK-PLAN-NEW-APPS.md` Part 1. For how a finished app of this kit
+Read first: the app spec in the plan folder
+(sections 3, 4, 11 and 14), and the shared rules file in the plan folder, Part 1. For how a finished app of this kit
 does the same things, read Count My Hours: `C:\Users\adria\projects\count-my-hours` (web `web/src/screens`, Android
 `android/app/src/main/java/com/midknightltd/countmyhours/ui`, its `shared/tables/theme.json`, its e2e and layout
 tests). Read the record shape in `shared/schemas/case.schema.json` and `shared/tables/collections.domain.json`
 (another team owns those, `firebase/`, `configs/` and `tools/rules-test`: read, never edit; list any missing field).
-A parallel job (DD-LOGIC) writes `shared/rules/`, `shared/logic/` delay, amount, dates, quote, compare, letter and ics
+A parallel logic job writes `shared/rules/`, `shared/logic/` delay, amount, dates, quote, compare, letter and ics
 and the Android `logic/` ports: do not create or edit those files. This job shows no amounts or dates yet.
 
 ## What to build
@@ -22,7 +22,7 @@ and the Android `logic/` ports: do not create or edit those files. This job show
    money (CAD); Start saves the workspace once (the shell's setup guard stays).
 3. S03 Cases (home, replaces the placeholder home): "New delay" button; a row per case with flight number, date and
    state; filter Open (draft, verdict, sent) or Done (answered); empty state with one line and a picture made of
-   shapes from the theme (no stock art). Days left to claim is left out until DD-LOGIC lands (a slot in the row the
+   shapes from the theme (no stock art). Days left to claim is left out until the logic job lands (a slot in the row the
    next job fills).
 4. S04 Case: one scroll with 6 blocks in this order: Flight, Airline's words, Verdict, Evidence, Letter, Reminders.
    Each block shows its title, a one line state ("Not filled yet") and opens its sheet route; the sheets are empty
@@ -61,5 +61,5 @@ Copy `.env.local` is not needed for these checks; if a check needs it, say which
 ## Must not
 
 Touch `ios/`, `firebase/`, `configs/`, `tools/rules-test`, `docs/receipts`, `shared/schemas/*.schema.json`,
-`shared/tables/*.domain.json` other than `strings.domain.en.json`, `shared/rules/`, `shared/logic/` files DD-LOGIC
+`shared/tables/*.domain.json` other than `strings.domain.en.json`, `shared/rules/`, `shared/logic/` files the logic job
 owns, any secret, or the kit repo. No airline names. Commit or push. Never delete a gradle.lock you did not write.

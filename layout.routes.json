@@ -9,6 +9,11 @@
   "a11yReportOnly": [],
   "routes": [
     {
+      "name": "S02 Setup",
+      "path": "/?fake=1#/setup",
+      "waitFor": "[data-screen=S2] select#rule-pack"
+    },
+    {
       "name": "S1 tour step 1",
       "path": "/?fake=1#/tour"
     },
@@ -34,8 +39,136 @@
       ]
     },
     {
-      "name": "Home",
-      "path": "/?fake=1#/home"
+      "name": "S03 Cases",
+      "path": "/?fake=1#/home",
+      "waitFor": "[data-screen=S3] button:has-text(\"New delay\")"
+    },
+    {
+      "name": "S04 Case",
+      "path": "/?fake=1#/home",
+      "waitFor": "[data-screen=S3] button:has-text(\"New delay\")",
+      "steps": [
+        {
+          "click": "[data-screen=S3] button:has-text(\"New delay\")"
+        },
+        {
+          "waitFor": "[data-screen=S4]"
+        }
+      ]
+    },
+    {
+      "name": "S05 Flight",
+      "path": "/?fake=1#/home",
+      "waitFor": "[data-screen=S3] button:has-text(\"New delay\")",
+      "steps": [
+        {
+          "click": "[data-screen=S3] button:has-text(\"New delay\")"
+        },
+        {
+          "waitFor": "[data-screen=S4]"
+        },
+        {
+          "click": "[data-case-section=flight]"
+        },
+        {
+          "waitFor": "[role=dialog][data-screen=S5]"
+        }
+      ]
+    },
+    {
+      "name": "S06 Airline's words",
+      "path": "/?fake=1#/home",
+      "waitFor": "[data-screen=S3] button:has-text(\"New delay\")",
+      "steps": [
+        {
+          "click": "[data-screen=S3] button:has-text(\"New delay\")"
+        },
+        {
+          "waitFor": "[data-screen=S4]"
+        },
+        {
+          "click": "[data-case-section=words]"
+        },
+        {
+          "waitFor": "[role=dialog][data-screen=S6]"
+        }
+      ]
+    },
+    {
+      "name": "S07 Verdict",
+      "path": "/?fake=1#/home",
+      "waitFor": "[data-screen=S3] button:has-text(\"New delay\")",
+      "steps": [
+        {
+          "click": "[data-screen=S3] button:has-text(\"New delay\")"
+        },
+        {
+          "waitFor": "[data-screen=S4]"
+        },
+        {
+          "click": "[data-case-section=verdict]"
+        },
+        {
+          "waitFor": "[role=dialog][data-screen=S7]"
+        }
+      ]
+    },
+    {
+      "name": "S08 Evidence",
+      "path": "/?fake=1#/home",
+      "waitFor": "[data-screen=S3] button:has-text(\"New delay\")",
+      "steps": [
+        {
+          "click": "[data-screen=S3] button:has-text(\"New delay\")"
+        },
+        {
+          "waitFor": "[data-screen=S4]"
+        },
+        {
+          "click": "[data-case-section=evidence]"
+        },
+        {
+          "waitFor": "[role=dialog][data-screen=S8]"
+        }
+      ]
+    },
+    {
+      "name": "S09 Letter",
+      "path": "/?fake=1#/home",
+      "waitFor": "[data-screen=S3] button:has-text(\"New delay\")",
+      "steps": [
+        {
+          "click": "[data-screen=S3] button:has-text(\"New delay\")"
+        },
+        {
+          "waitFor": "[data-screen=S4]"
+        },
+        {
+          "click": "[data-case-section=letter]"
+        },
+        {
+          "waitFor": "[role=dialog][data-screen=S9]"
+        }
+      ]
+    },
+    {
+      "name": "S10 Reminders",
+      "path": "/?fake=1#/home",
+      "waitFor": "[data-screen=S3] button:has-text(\"New delay\")",
+      "steps": [
+        {
+          "click": "[data-screen=S3] button:has-text(\"New delay\")"
+        },
+        {
+          "waitFor": "[data-screen=S4]"
+        },
+        {
+          "click": "[data-case-section=reminders]"
+        },
+        {
+          "waitFor": "[role=dialog][data-screen=S10]"
+        }
+      ]
     },
     {
       "name": "More",
@@ -49,17 +182,27 @@
       "name": "Up",
       "path": "/?fake=1#/more",
       "steps": [
-        { "eval": "(async () => { await window.__shell.hybrid.ledger.record({ feature: 'model_test', source: 'cloud', ok: true, modelName: 'preview-text-model-version', bytesUp: 123456789 }); location.hash = '#/up'; })()" },
-        { "waitFor": "[data-up-log] :is(td, dd):has-text('preview-text-model-version'):visible" }
+        {
+          "eval": "(async () => { await window.__shell.hybrid.ledger.record({ feature: 'model_test', source: 'cloud', ok: true, modelName: 'preview-text-model-version', bytesUp: 123456789 }); location.hash = '#/up'; })()"
+        },
+        {
+          "waitFor": "[data-up-log] :is(td, dd):has-text('preview-text-model-version'):visible"
+        }
       ]
     },
     {
       "name": "Ledger",
       "path": "/?fake=1&ledgerLabel=Rate%20schedule#/ledger",
       "steps": [
-        { "waitFor": "[data-ledger] :is(th, dd):has-text('Rate schedule'):visible" },
-        { "waitFor": "[data-ledger] :is(th, dt):has-text('Waiting'):visible" },
-        { "eval": "(() => { const stacked = Boolean(document.querySelector('[data-ledger] .table-record')); if ((innerWidth === 360 && !stacked) || (innerWidth === 1280 && stacked)) throw new Error('Ledger should stack at 360 px and show columns at 1280 px'); })()" }
+        {
+          "waitFor": "[data-ledger] :is(th, dd):has-text('Rate schedule'):visible"
+        },
+        {
+          "waitFor": "[data-ledger] :is(th, dt):has-text('Waiting'):visible"
+        },
+        {
+          "eval": "(() => { const stacked = Boolean(document.querySelector('[data-ledger] .table-record')); if ((innerWidth === 360 && !stacked) || (innerWidth === 1280 && stacked)) throw new Error('Ledger should stack at 360 px and show columns at 1280 px'); })()"
+        }
       ]
     },
     {

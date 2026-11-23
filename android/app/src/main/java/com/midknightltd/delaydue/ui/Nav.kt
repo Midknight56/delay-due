@@ -3,10 +3,12 @@ package com.midknightltd.delaydue.ui
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 
 enum class MainTab(val key: String) {
-    Home("tab.home"),
+    Home("cases.title"),
     More("tab.more");
 
     val title: String get() = S(key)
@@ -16,6 +18,7 @@ sealed interface Screen {
     data object Tour : Screen
     data object Setup : Screen
     data class Main(val tab: MainTab = MainTab.Home) : Screen
+    data class Case(val id: String, val sheet: CaseSection? = null) : Screen
     data object GateScreen : Screen
     data class WhatGoesUpScreen(val ask: Boolean = false) : Screen
     data object LedgerScreen : Screen
@@ -24,12 +27,14 @@ sealed interface Screen {
 
 fun Screen.tab(): MainTab? = when (this) {
     is Screen.Main -> tab
+    is Screen.Case -> MainTab.Home
     Screen.Tour, Screen.Setup -> null
     Screen.GateScreen, is Screen.WhatGoesUpScreen, Screen.LedgerScreen, Screen.AboutScreen -> MainTab.More
 }
 
 class NavState(initial: Screen) {
     val current: MutableState<Screen> = mutableStateOf(initial)
+    var showDoneCases by mutableStateOf(false)
     private val stack = mutableListOf<Screen>()
 
     fun to(screen: Screen) {

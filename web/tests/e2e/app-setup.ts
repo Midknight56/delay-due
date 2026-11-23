@@ -1,11 +1,11 @@
 import { expect, type Page } from '@playwright/test';
 
-export const homeHeading = 'Home';
+export const homeHeading = 'Cases';
 
 export async function completeSetup(page: Page) {
   const screen = page.locator('[data-screen="S2"]');
-  await expect(screen.getByRole('textbox')).toHaveCount(1);
-  await screen.getByRole('textbox', { name: 'Workspace name' }).fill('My workspace');
+  await expect(screen.getByLabel('Rule pack')).toHaveValue('ca-appr');
+  await expect(screen.getByLabel('Currency')).toHaveValue('CAD');
   await screen.getByRole('button', { name: 'Start', exact: true }).click();
-  await expect(page.locator('[data-screen="S3"]').getByText('Your workspace is ready.')).toBeVisible();
+  await expect(page.locator('[data-screen="S3"]').getByText('No open cases yet.')).toBeVisible();
 }

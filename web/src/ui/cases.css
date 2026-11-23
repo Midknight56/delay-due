@@ -1,0 +1,81 @@
+.case-workspace, .cases-list, .case-detail { min-width: 0; }
+.case-workspace:not(.has-case) { max-width: 720px; }
+.case-workspace.has-case .cases-list { display: none; }
+
+@media (min-width: 900px) {
+  .case-workspace.has-case {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    align-items: start;
+    gap: var(--gap);
+  }
+  .case-workspace.has-case .cases-list { display: flex; }
+}
+
+.cases-list > .seg > .btn { flex: 1 1 auto; }
+.case-row { text-decoration: none; flex-wrap: wrap; }
+.case-row > .grow { min-width: min(100%, 8ch); overflow-wrap: anywhere; }
+.case-row[aria-current='page'] { box-shadow: inset 0 0 0 2px var(--line); }
+.case-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--gap);
+}
+.case-block { position: relative; gap: 0; padding: 0 0 var(--pad); }
+.case-block h2 { font-size: 18px; }
+.case-block button {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--gap);
+  width: 100%;
+  min-height: 44px;
+  padding: var(--pad) var(--edge);
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+.case-block button::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
+.case-arrow {
+  align-self: center;
+  width: 8px;
+  height: 8px;
+  border-block-start: 2px solid currentColor;
+  border-inline-end: 2px solid currentColor;
+  transform: rotate(45deg);
+}
+.case-block p { padding: 0 var(--edge); }
+
+.empty-ticket {
+  display: flex;
+  align-items: center;
+  width: 128px;
+  max-width: 100%;
+  height: 72px;
+  border: 2px solid var(--line);
+  border-radius: 12px;
+  background: var(--raised);
+}
+.empty-ticket-clock {
+  position: relative;
+  width: 36px;
+  height: 36px;
+  margin: auto;
+  border: 3px solid var(--accent);
+  border-radius: 50%;
+}
+.empty-ticket-clock::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 50%;
+  width: 10px;
+  height: 12px;
+  border-left: 2px solid var(--line);
+  border-bottom: 2px solid var(--line);
+}
+.empty-ticket-stub { align-self: stretch; width: 28px; border-left: 2px dashed var(--line); }

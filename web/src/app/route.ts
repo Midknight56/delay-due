@@ -31,7 +31,7 @@ export function useRoute(): Route {
 
 /** The tab root a route belongs to. */
 export function tabOf(name: string): 'home' | 'more' {
-  return name === 'home' ? 'home' : 'more';
+  return name === 'home' || name === 'case' ? 'home' : 'more';
 }
 
 export function routeFor(o: { hasWorkspace: boolean; tourDone: boolean; route: string }): string | null {
