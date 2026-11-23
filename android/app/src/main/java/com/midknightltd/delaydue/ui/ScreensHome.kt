@@ -26,7 +26,7 @@ import com.midknightltd.delaydue.data.caseField
 import com.midknightltd.delaydue.data.cases
 import com.midknightltd.delaydue.data.createCase
 import com.midknightltd.delaydue.data.daysLeft
-import com.midknightltd.delaydue.data.flightField
+import com.midknightltd.delaydue.data.caseText
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -81,8 +81,8 @@ fun HomeScreen(core: Core, nav: NavState) {
 
 @Composable
 private fun CaseRow(record: JsonObject, today: String, open: () -> Unit) {
-    val flight = record.flightField("flight_no")
-    val date = record.flightField("incident_date")?.let { LocalDate.parse(it).format(caseDay) }
+    val flight = record.caseText("flight_no")
+    val date = record.caseText("incident_date")?.let { LocalDate.parse(it).format(caseDay) }
     val state = record.caseField("state")
     CaseCard(onClick = open) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Tokens.gap),

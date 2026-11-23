@@ -1,8 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
-import type { Repo } from '../../src/data/repo';
+import type { app } from '../../src/app/core';
 
 declare global {
-  interface Window { __shell: { repo: Repo } }
+  interface Window { __shell: typeof app }
 }
 
 const blocks = ['Flight', "Airline's words", 'Verdict', 'Evidence', 'Letter', 'Reminders'];
@@ -18,6 +18,7 @@ async function createCase(page: Page) {
   await page.goto('/?fake=1#/home');
   await cases(page).getByRole('button', { name: 'New delay', exact: true }).click();
   await expect(page.locator('[data-screen="S4"]')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => window.__shell.state.account)).toBe('anonymous');
 }
 
 test('Setup saves once and opens the Cases empty state', async ({ page }) => {
@@ -40,7 +41,8 @@ test('New delay opens six blocks in order, each with a sheet', async ({ page }) 
   await createCase(page);
   const detail = page.locator('[data-screen="S4"]');
   await expect(detail.getByRole('heading', { level: 2 })).toHaveText(blocks);
-  await expect(detail.getByText('Not filled yet', { exact: true })).toHaveCount(6);
+  await expect(detail.getByRole('button', { name: 'Flight', exact: true })).toHaveAccessibleDescription('Not filled yet');
+  await expect(detail.getByText('Not filled yet', { exact: true })).toHaveCount(5);
   for (const title of blocks) {
     const opener = detail.getByRole('button', { name: title, exact: true });
     await opener.click();
@@ -53,7 +55,8 @@ test('New delay opens six blocks in order, each with a sheet', async ({ page }) 
   await page.reload();
   await expect(detail).toBeVisible();
   await detail.getByRole('button', { name: 'Back', exact: true }).click();
-  await cases(page).getByRole('link', { name: /Draft/ }).click();
+  const row = cases(page).getByRole('link', { name: /Flight number pending.*Date pending.*Draft/ });
+  await row.click();
   await expect(detail).toBeVisible();
 });
 
@@ -65,6 +68,7 @@ test('an answered case appears in Done with the flight and date', async ({ page 
     const draft = cases[0]!;
     await repo.putDomainRecord(`workspaces/${workspace!.id}/cases/${draft.id}`, {
       ...draft, state: 'answered', revision: 2, flight_no: 'ZZ123', incident_date: '2026-11-02',
+      sched_arrival: '2026-11-02T11:00:00Z', actual_arrival: '2026-11-02T17:20:00Z',
     });
   });
   await page.locator('[data-screen="S4"]').getByRole('button', { name: 'Back', exact: true }).click();

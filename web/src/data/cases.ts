@@ -16,9 +16,9 @@ export type CaseRead = Reason & { side: 'device' | 'cloud'; model: string; at: s
 
 export interface CaseRecord extends DomainRecord {
   id: string;
-  flight_no: string;
-  incident_date: string;
-  sched_arrival: string;
+  flight_no: string | null;
+  incident_date: string | null;
+  sched_arrival: string | null;
   actual_arrival: string | null;
   incident_type: AmountInput['incidentType'];
   carrier_size: AmountInput['carrierSize'];
@@ -39,28 +39,23 @@ export function draftCase(id: string, stamp: string): CaseRecord {
   return { ...defaults.draft, id, state: 'draft', created_at: stamp, updated_at: stamp } as CaseRecord;
 }
 
-export function flightField(record: CaseRecord, name: 'flight_no' | 'incident_date' | 'sched_arrival' | 'actual_arrival'): string | null {
-  const value = record[name];
-  return value && value !== defaults.draft[name] ? value : null;
+const flightFields = ['flight_no', 'incident_date', 'sched_arrival', 'actual_arrival'] as const;
+
+export function missingVerdictFields(record: CaseRecord) {
+  return flightFields.filter((field) => record[field] === null &&
+    (field !== 'actual_arrival' || record.incident_type !== 'cancellation'));
 }
 
-export const caseFlight = (record: CaseRecord) => flightField(record, 'flight_no');
-export const caseDate = (record: CaseRecord) => flightField(record, 'incident_date');
-export const isDraftDate = (value: string) => value === defaults.draft.incident_date;
-export const isDraftArrival = (value: string) => value === defaults.draft.sched_arrival;
-
 export function caseVerdict(record: CaseRecord) {
-  const scheduled = flightField(record, 'sched_arrival');
-  const actual = flightField(record, 'actual_arrival');
+  const { sched_arrival: scheduled, actual_arrival: actual, incident_date: date } = record;
   const minutes = scheduled && actual ? delayMinutes(scheduled, actual) : null;
-  const date = caseDate(record);
   const deadline = date ? claimBy(date) : null;
   const device = record.device_read;
   const cloud = record.cloud_read;
   const comparison = device ? compareReads(device, cloud).status : null;
   const reason = record.chosen_class ?? (comparison === 'differ' ? null : (device ?? cloud)?.class ?? null);
   const read = [device, cloud].find((candidate) => candidate?.class === reason);
-  const ready = minutes !== null || (record.incident_type === 'cancellation' && record.actual_arrival === null && record.chose_refund);
+  const ready = missingVerdictFields(record).length === 0 && (minutes !== null || actual === null);
   const amount = reason && ready ? amountFor({
     minutes, carrierSize: record.carrier_size, toldDaysBefore: record.told_days_before,
     choseRefund: record.chose_refund, chosenClass: reason, incidentType: record.incident_type,
@@ -69,7 +64,7 @@ export function caseVerdict(record: CaseRecord) {
 }
 
 export function daysLeft(record: CaseRecord, today: string) {
-  const date = caseDate(record);
+  const date = record.incident_date;
   const deadline = date && claimBy(date);
   return deadline ? Math.round((Date.parse(deadline.date) - Date.parse(today)) / 86_400_000) : null;
 }

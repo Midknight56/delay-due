@@ -3,10 +3,10 @@ import { useApp } from '../app/core';
 import { go, type Route } from '../app/route';
 import { Button, Sheet, t } from '../ui/parts';
 import { Home } from './S03Home';
-import { caseFlight, caseVerdict } from '../data/cases';
+import { caseVerdict } from '../data/cases';
 import { FlightSheet } from './S05Flight';
 import { WordsSheet } from './S06Words';
-import { VerdictSheet, verdictAmount } from './S07Verdict';
+import { VerdictSheet, verdictAmount, verdictMissingLine } from './S07Verdict';
 
 const sections = ['flight', 'words', 'verdict', 'evidence', 'letter', 'reminders'] as const;
 type Section = typeof sections[number];
@@ -17,9 +17,9 @@ function Case({ id, sheet }: { id: string | undefined; sheet: Section | undefine
   const record = useApp().snap.cases.find((item) => item.id === id);
   const verdict = record && caseVerdict(record);
   const statuses = record && verdict ? {
-    flight: caseFlight(record),
+    flight: record.flight_no,
     words: record.notice_text ? t('words.saved') : null,
-    verdict: verdictAmount(record, verdict) ?? (verdict.comparison === 'differ' ? t('verdict.differ')
+    verdict: verdictMissingLine(record) ?? verdictAmount(record, verdict) ?? (verdict.comparison === 'differ' ? t('verdict.differ')
       : verdict.reason === 'not_stated' ? t('verdict.no_reason') : verdict.reason ? t('verdict.flight_needed')
       : record.notice_text ? t('verdict.cannot_tell') : null),
     evidence: null, letter: null, reminders: null,

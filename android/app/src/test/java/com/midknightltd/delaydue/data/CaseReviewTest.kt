@@ -29,7 +29,7 @@ class CaseReviewTest {
         assertEquals(Mode.ONLY_IN_CLOUD, core.router.feature("second_reader").mode)
     }
 
-    @Test fun draftMarkersHaveNoArrivalMathOrDeadline() {
+    @Test fun blankDraftHasNoArrivalMathOrDeadline() {
         val verdict = caseVerdict(caseDefaults.getValue("draft").jsonObject)
         assertNull(verdict.minutes)
         assertNull(verdict.deadline)
@@ -82,6 +82,52 @@ class CaseReviewTest {
         val write = assertIs<Core.CloudRecord.Ok>(core.cloudRecord("uid-test", path))
         assertFalse("booking_ref" in write.data)
         assertFalse("passenger_names" in write.data)
+        for (field in listOf("flight_no", "incident_date", "sched_arrival", "actual_arrival")) {
+            assertEquals(JsonNull, write.data[field], field)
+        }
+    }
+
+    @Test fun noReaderRunsForADelayWithoutActualArrival() = runTest {
+        val world = DebugWorld(backgroundScope,
+            device = FakeDeviceControl(DeviceStatus.AVAILABLE), world = FakeWorld(deviceAvailable = true),
+            signedIn = true, answers = listOf(
+                FakeAnswer(NOTICE_REASON, text = """{"class":"control","quote":"Crew scheduling error"}"""),
+                FakeAnswer(SECOND_READER, text = """{"class":"control","quote":"Crew scheduling error"}"""),
+            ))
+        val core = world.core
+        core.start()
+        core.answerEligibility(true, "CA")
+        core.setCloudHelp(true)
+        core.whatGoesUp.presenter = PreviewPresenter { Decision.SEND }
+        Seed.workspace(core)
+        val workspace = core.workspace.value.record!!.id
+        val id = core.createCase(workspace)!!
+        val saved = assertNotNull(core.updateCase(workspace, id) {
+            JsonObject(it + (flight() - setOf("notice_text", "device_read")) + ("actual_arrival" to JsonNull))
+        })
+        assertTrue(core.confirmNotice(workspace, id, "Crew scheduling error"))
+        val current = core.workspace.value.domainRecords.getValue("cases/$id")
+        core.requestSecond(workspace, current)
+        assertEquals("draft", saved.caseField("state"))
+        assertEquals("draft", current.caseField("state"))
+        assertNull(caseVerdict(current).amount)
+        assertEquals(0, world.engine.calls.size)
+        assertEquals(0, core.env.jobStore.all().size)
+    }
+
+    @Test fun cancellationWithNoNewBookingCanReachVerdict() = runTest {
+        val core = DebugWorld(backgroundScope).core
+        Seed.workspace(core)
+        val workspace = core.workspace.value.record!!.id
+        val id = core.createCase(workspace)!!
+        val saved = assertNotNull(core.updateCase(workspace, id) {
+            JsonObject(it + (flight() - setOf("device_read")) + mapOf(
+                "incident_type" to JsonPrimitive("cancellation"),
+                "chosen_class" to JsonPrimitive("control"),
+                "actual_arrival" to JsonNull,
+            ))
+        })
+        assertEquals("verdict", saved.caseField("state"))
     }
 
     @Test fun refusalRetriesThenQuotaKeepsTheFirstAnswer() = runTest {

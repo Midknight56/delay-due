@@ -3,7 +3,7 @@ import { delayMinutes } from '@shared/logic/delay';
 import { parseDay } from '@shared/logic/calendarDay';
 import { readBooking } from '../ai/caseReads';
 import { app, guarded } from '../app/core';
-import { caseDate, caseFlight, flightField, isDraftArrival, isDraftDate, type CaseRecord } from '../data/cases';
+import type { CaseRecord } from '../data/cases';
 import { Button, Field, t } from '../ui/parts';
 
 const numberPattern = /^[A-Z0-9]{2,8}$/;
@@ -16,19 +16,20 @@ function splitTime(value: string | null) {
 }
 
 function joinTime({ local, offset }: ReturnType<typeof splitTime>) {
-  return local && offset ? local + (local.length === 16 ? ':00' : '') + offset.trim().toUpperCase() : '';
+  if (!local && !offset.trim()) return null;
+  return local && offset.trim() ? local + (local.length === 16 ? ':00' : '') + offset.trim().toUpperCase() : '';
 }
 
 function validTime(value: string) {
-  return !!value && delayMinutes(value, value) === 0 && !isDraftArrival(value);
+  return delayMinutes(value, value) === 0;
 }
 
 export function FlightSheet({ record, close }: { record: CaseRecord; close: () => void }) {
-  const [flight, setFlight] = useState(caseFlight(record) ?? '');
-  const [date, setDate] = useState(caseDate(record) ?? '');
+  const [flight, setFlight] = useState(record.flight_no ?? '');
+  const [date, setDate] = useState(record.incident_date ?? '');
   const [arrivals, setArrivals] = useState(() => ({
-    sched_arrival: splitTime(flightField(record, 'sched_arrival')),
-    actual_arrival: splitTime(flightField(record, 'actual_arrival')),
+    sched_arrival: splitTime(record.sched_arrival),
+    actual_arrival: splitTime(record.actual_arrival),
   }));
   const [type, setType] = useState(record.incident_type);
   const [size, setSize] = useState(record.carrier_size);
@@ -57,7 +58,7 @@ export function FlightSheet({ record, close }: { record: CaseRecord; close: () =
         setFlight(value.flight_no);
         fields.push('number');
       }
-      if (typeof value.date === 'string' && !isDraftDate(value.date) && parseDay(value.date)) {
+      if (typeof value.date === 'string' && parseDay(value.date)) {
         setDate(value.date);
         fields.push('date');
       }
@@ -83,20 +84,24 @@ export function FlightSheet({ record, close }: { record: CaseRecord; close: () =
 
   async function save() {
     const repo = app.repo;
+    const number = flight.trim().toUpperCase();
     const scheduled = joinTime(arrivals.sched_arrival);
     const actual = joinTime(arrivals.actual_arrival);
-    const noArrival = type === 'cancellation' && !arrivals.actual_arrival.local && !arrivals.actual_arrival.offset.trim();
     const people = names.split(/\r?\n/).map((name) => name.trim()).filter(Boolean);
-    if (!numberPattern.test(flight.trim().toUpperCase())) return setError('flight.invalid_number');
-    if (!parseDay(date) || isDraftDate(date)) return setError('flight.invalid_date');
-    if (!validTime(scheduled) || (!noArrival && !validTime(actual))) return setError('flight.invalid_time');
+    const required = record.state === 'sent' || record.state === 'answered';
+    if ((required || number) && !numberPattern.test(number)) return setError('flight.invalid_number');
+    if ((required || date) && !parseDay(date)) return setError('flight.invalid_date');
+    if ((scheduled !== null && !validTime(scheduled)) || (actual !== null && !validTime(actual)) ||
+      (required && (scheduled === null || (type === 'delay' && actual === null)))) {
+      return setError(required ? 'flight.invalid_time' : 'flight.invalid_draft_time');
+    }
     if (people.length > 9 || people.some((name) => name.length > 80)) return setError('flight.invalid_names');
     setError('');
     setBusy(true);
     try {
       const saved = await guarded(() => repo.updateCase(record.id, (current) => ({
-        ...current, flight_no: flight.trim().toUpperCase(), incident_date: date, incident_type: type,
-        sched_arrival: scheduled, actual_arrival: noArrival ? null : actual,
+        ...current, flight_no: number || null, incident_date: date || null, incident_type: type,
+        sched_arrival: scheduled, actual_arrival: actual,
         carrier_size: size, told_days_before: told, chose_refund: refund,
         booking_ref: booking.trim() || null, passenger_names: people.length ? people : null,
       })));

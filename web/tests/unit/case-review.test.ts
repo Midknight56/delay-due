@@ -13,8 +13,13 @@ const flight = {
   device_read: { class: 'control', quote, side: 'device', model: 'device', at: draft.created_at },
 } as cases.CaseRecord;
 
-it('keeps draft markers out of arrival math and the claim date', () => {
+it('keeps blank draft fields out of arrival math and the claim date', () => {
   expect(cases.caseVerdict(draft)).toMatchObject({ minutes: null, deadline: null });
+});
+
+it('does not calculate compensation when the flight number or incident date is missing', () => {
+  expect(cases.caseVerdict({ ...flight, flight_no: null }).amount).toBeNull();
+  expect(cases.caseVerdict({ ...flight, incident_date: null }).amount).toBeNull();
 });
 
 it('uses the saved times and reason for compensation and the deadline', () => {

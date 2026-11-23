@@ -60,14 +60,18 @@ class DelayCasesTest {
         assertTrue(Regex("^[0-7][0-9A-HJKMNP-TV-Z]{25}$").matches(id))
         val nodes = rule.onAllNodesWithTag("case-block").fetchSemanticsNodes()
         assertEquals(blocks, nodes.map { it.config[SemanticsProperties.Text].first().text })
-        assertTrue(nodes.all { it.config[SemanticsProperties.Text].any { label -> label.text == "Not filled yet" } })
+        val missing = "Add the flight number, incident date, scheduled arrival, and actual arrival first."
+        assertEquals(blocks.map { if (it == "Verdict") missing else "Not filled yet" },
+            nodes.map { it.config[SemanticsProperties.Text].last().text })
         for (title in blocks) {
             rule.onNode(hasText(title) and hasClickAction()).performScrollTo().performClick()
             rule.onNodeWithTag("case-sheet").assertExists()
             rule.onNodeWithText(title).assertExists()
+            if (title == "Verdict") rule.onNodeWithText(missing).assertExists()
             rule.onNodeWithText("Close").performClick()
         }
         rule.onNodeWithText("Back").performClick()
+        rule.onNode(hasText("Flight number pending") and hasText("Date pending") and hasClickAction()).assertExists()
         rule.onNode(hasText("Draft") and hasClickAction()).performClick()
         rule.onNodeWithTag("case-screen").assertExists()
         assertEquals(1, world.core.workspace.value.domainRecords.size)
@@ -81,6 +85,8 @@ class DelayCasesTest {
             "revision" to JsonPrimitive(2),
             "flight_no" to JsonPrimitive("ZZ123"),
             "incident_date" to JsonPrimitive("2026-11-02"),
+            "sched_arrival" to JsonPrimitive("2026-11-02T11:00:00Z"),
+            "actual_arrival" to JsonPrimitive("2026-11-02T17:20:00Z"),
         ))
         rule.runOnIdle { assertTrue(world.core.recordDomainChange(path, answered)) }
         rule.onNodeWithText("Back").performClick()

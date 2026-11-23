@@ -33,14 +33,14 @@ private fun arrivalTime(value: String): String {
     return if (zone.range.first == 16) stamp.substring(0, 16) + ":00" + zone.value else stamp
 }
 
-private fun validTime(value: String) = value != draftCaseField("sched_arrival") && delayMinutes(value, value) == 0L
+private fun validTime(value: String) = delayMinutes(value, value) == 0L
 
 @Composable
 internal fun FlightSheet(core: Core, workspace: String, record: JsonObject, onSaved: () -> Unit) {
-    var flight by rememberSaveable { mutableStateOf(record.flightField("flight_no").orEmpty()) }
-    var date by rememberSaveable { mutableStateOf(record.flightField("incident_date").orEmpty()) }
-    var scheduled by rememberSaveable { mutableStateOf(record.flightField("sched_arrival").orEmpty()) }
-    var actual by rememberSaveable { mutableStateOf(record.flightField("actual_arrival").orEmpty()) }
+    var flight by rememberSaveable { mutableStateOf(record.caseText("flight_no").orEmpty()) }
+    var date by rememberSaveable { mutableStateOf(record.caseText("incident_date").orEmpty()) }
+    var scheduled by rememberSaveable { mutableStateOf(record.caseText("sched_arrival").orEmpty()) }
+    var actual by rememberSaveable { mutableStateOf(record.caseText("actual_arrival").orEmpty()) }
     var type by rememberSaveable { mutableStateOf(record.caseField("incident_type")) }
     var size by rememberSaveable { mutableStateOf(record.caseField("carrier_size")) }
     var told by rememberSaveable { mutableStateOf(record.caseField("told_days_before")) }
@@ -78,7 +78,7 @@ internal fun FlightSheet(core: Core, workspace: String, record: JsonObject, onSa
                 try {
                     core.readBooking(text)?.let { fields ->
                         fields.caseText("flight_no")?.takeIf(numberPattern::matches)?.let { flight = it; source("number") }
-                        fields.caseText("date")?.takeIf { it != draftCaseField("incident_date") && parseDay(it) != null }
+                        fields.caseText("date")?.takeIf { parseDay(it) != null }
                             ?.let { date = it; source("date") }
                         fields.caseText("sched_arrival")?.takeIf(::validTime)?.let { scheduled = it; source("sched_arrival") }
                         fields.caseText("booking_ref")?.takeIf(String::isNotBlank)?.let { booking = it; source("booking") }
@@ -124,22 +124,24 @@ internal fun FlightSheet(core: Core, workspace: String, record: JsonObject, onSa
         val number = flight.trim().uppercase(Locale.ROOT)
         val scheduledTime = arrivalTime(scheduled)
         val actualTime = arrivalTime(actual)
-        val noArrival = type == "cancellation" && actualTime.isEmpty()
         val people = names.lineSequence().map(String::trim).filter(String::isNotEmpty).toList()
+        val required = record.caseField("state") in listOf("sent", "answered")
+        val timeError = if (required) "flight.invalid_time" else "flight.invalid_draft_time"
         error = when {
-            !numberPattern.matches(number) -> "flight.invalid_number"
-            date == draftCaseField("incident_date") || parseDay(date) == null -> "flight.invalid_date"
-            !validTime(scheduledTime) || (!noArrival && !validTime(actualTime)) -> "flight.invalid_time"
+            (required || number.isNotEmpty()) && !numberPattern.matches(number) -> "flight.invalid_number"
+            (required || date.isNotEmpty()) && parseDay(date) == null -> "flight.invalid_date"
+            (required || scheduledTime.isNotEmpty()) && !validTime(scheduledTime) -> timeError
+            (actualTime.isNotEmpty() || (required && type == "delay")) && !validTime(actualTime) -> timeError
             people.size > 9 || people.any { it.length > 80 } -> "flight.invalid_names"
             else -> ""
         }
         if (error.isNotEmpty()) return@save
         val updated = core.updateCase(workspace, record.caseField("id")) { old -> JsonObject(old + buildJsonObject {
-            put("flight_no", number)
-            put("incident_date", date)
+            put("flight_no", number.takeIf(String::isNotEmpty))
+            put("incident_date", date.takeIf(String::isNotEmpty))
             put("incident_type", type)
-            put("sched_arrival", scheduledTime)
-            put("actual_arrival", if (noArrival) JsonNull else JsonPrimitive(actualTime))
+            put("sched_arrival", scheduledTime.takeIf(String::isNotEmpty))
+            put("actual_arrival", actualTime.takeIf(String::isNotEmpty))
             put("carrier_size", size)
             put("told_days_before", told)
             put("chose_refund", refund)

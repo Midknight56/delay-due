@@ -55,7 +55,7 @@ async function secondReader(page: Page) {
 
 test.use({ actionTimeout: 3500 });
 
-test('a draft has blank editable fields and no deadline', async ({ page }) => {
+test('a draft syncs blank flight fields and shows what is missing', async ({ page }) => {
   await start(page);
   const flight = await open(page, 'Flight');
   await expect(flight.getByLabel('Flight number')).toHaveValue('');
@@ -64,9 +64,39 @@ test('a draft has blank editable fields and no deadline', async ({ page }) => {
   await expect(flight.getByLabel('Actual arrival')).toHaveValue('');
   await flight.getByRole('button', { name: 'Close' }).click();
   const verdict = await open(page, 'Verdict');
-  await expect(verdict).not.toContainText('0001');
-  await expect(verdict.getByText('No reason stated')).toBeVisible();
+  await expect.soft(verdict.getByText('Add the flight number, incident date, scheduled arrival, and actual arrival first.')).toBeVisible();
+  await expect.poll(() => page.evaluate(async () => {
+    const { repo, remote } = (window as TestWindow).__shell;
+    const { cases: [record], workspace } = repo.snap();
+    const sent = await remote.read('workspaces/' + workspace!.id + '/cases/' + record!.id);
+    return sent && [sent.flight_no, sent.incident_date, sent.sched_arrival, sent.actual_arrival];
+  }), { timeout: 4000 }).toEqual([null, null, null, null]);
 });
+
+for (const [type, state, calls] of [['delay', 'draft', 0], ['cancellation', 'verdict', 1]] as const) {
+  test(`a ${type} without actual arrival stays in ${state} after confirming the notice`, async ({ page }) => {
+    await start(page);
+    const flight = await open(page, 'Flight');
+    await flight.getByLabel('Flight number').fill('ZZ123');
+    await flight.getByLabel('Incident date').fill('2026-11-23');
+    await flight.getByLabel('Scheduled arrival').fill('2026-11-23T11:00:00');
+    await flight.getByLabel('Scheduled UTC offset').fill('-05:00');
+    await flight.getByLabel('Incident type').selectOption(type);
+    await flight.getByRole('button', { name: 'Save flight' }).click();
+    await expect(flight).toHaveCount(0);
+    await notice(page, quote, [answer('control')]);
+    const verdict = page.getByRole('dialog', { name: 'Verdict', exact: true });
+    await expect(verdict).toBeVisible();
+    if (type === 'delay') {
+      await expect.soft(verdict.getByText('Add the actual arrival first.')).toBeVisible();
+      await expect.soft(verdict.getByRole('button', { name: 'Second reader', exact: true })).toHaveCount(0);
+    }
+    expect(await page.evaluate(() => {
+      const { demo, repo } = (window as TestWindow).__shell;
+      return [repo.snap().cases[0]?.state, demo!.calls.length];
+    })).toEqual([state, calls]);
+  });
+}
 
 test('flight and confirmed notice give a $700 verdict and a claim date', async ({ page }) => {
   await start(page);

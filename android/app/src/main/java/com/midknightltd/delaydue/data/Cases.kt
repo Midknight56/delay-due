@@ -9,12 +9,8 @@ import kotlinx.serialization.json.jsonPrimitive
 
 internal val caseDefaults get() = Shared.json("tables/case_defaults.json")
 private val draftFields get() = caseDefaults.getValue("draft").jsonObject
-internal fun draftCaseField(name: String) = draftFields.caseField(name)
 
 internal fun JsonObject.caseField(name: String) = getValue(name).jsonPrimitive.content
-
-internal fun JsonObject.flightField(name: String): String? =
-    caseText(name)?.takeUnless { it.isBlank() || it == draftFields.caseField(name) }
 
 internal fun Workspace.cases(): List<JsonObject> = domainRecords.entries
     .filter { (path, _) -> path.startsWith("cases/") && '/' !in path.substringAfter('/') }

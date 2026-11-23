@@ -33,6 +33,17 @@ import kotlinx.serialization.json.*
 private fun money(amount: Int) = "$" + NumberFormat.getIntegerInstance(Locale.CANADA).format(amount)
 private val day = DateTimeFormatter.ofPattern("MMM d, uuuu", Locale.ENGLISH)
 
+internal fun verdictMissingLine(record: JsonObject): String? {
+    val fields = record.missingVerdictFields().map { S("verdict.missing_$it") }
+    val list = when (fields.size) {
+        0 -> return null
+        1 -> fields.single()
+        2 -> fields.joinToString(" and ")
+        else -> fields.dropLast(1).joinToString(", ") + ", and " + fields.last()
+    }
+    return S("verdict.missing", "fields" to list)
+}
+
 internal fun verdictAmount(verdict: CaseVerdict): String? {
     val values = verdict.amount?.amounts ?: return null
     return when (values.size) {
@@ -54,6 +65,14 @@ private fun ReadWords(read: JsonObject, label: String? = null) {
 
 @Composable
 internal fun VerdictSheet(core: Core, workspace: String, record: JsonObject, requestReview: () -> Unit) {
+    var why by remember { mutableStateOf(false) }
+    val missing = verdictMissingLine(record)
+    if (missing != null) {
+        CardBox { Text(missing, style = Type.body) }
+        QuietButton(S("verdict.why"), onClick = { why = !why })
+        if (why) VerdictRules()
+        return
+    }
     val verdict = caseVerdict(record)
     val id = record.caseField("id")
     val amount = verdict.amount
@@ -61,7 +80,6 @@ internal fun VerdictSheet(core: Core, workspace: String, record: JsonObject, req
     val deadline = verdict.deadline
     val minutes = verdict.minutes
     val pack = Shared.json("rules/ca-appr.json")
-    var why by remember { mutableStateOf(false) }
     var changing by remember { mutableStateOf(false) }
     val jobs by core.env.jobStore.observe().collectAsState(initial = emptyList())
     val job = jobs.filter { it.kind == SECOND_READER && it.target == "$workspace/$id" }.maxByOrNull { it.createdAt }
@@ -128,11 +146,14 @@ internal fun VerdictSheet(core: Core, workspace: String, record: JsonObject, req
     if (notice && cloud == null && core.secondReaderEnabled()) QuietButton(S("verdict.second"), enabled = !waiting, onClick = requestReview)
     if (waiting) ChipView(S("verdict.waiting"), ChipKind.Waiting)
     if (job?.status == JobStatus.FAILED && cloud == null && job.lastError != "declined") Text(S("verdict.second_failed"), style = Type.small)
-    if (why) {
-        for (value in pack.getValue("rules").jsonArray) {
-            val rule = value.jsonObject
-            Text(S("verdict.rule", "section" to rule.caseField("section")), style = Type.bodyBold)
-            Text(rule.caseField("quote"), style = Type.small)
-        }
+    if (why) VerdictRules()
+}
+
+@Composable
+private fun VerdictRules() {
+    for (value in Shared.json("rules/ca-appr.json").getValue("rules").jsonArray) {
+        val rule = value.jsonObject
+        Text(S("verdict.rule", "section" to rule.caseField("section")), style = Type.bodyBold)
+        Text(rule.caseField("quote"), style = Type.small)
     }
 }

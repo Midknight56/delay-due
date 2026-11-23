@@ -3,7 +3,7 @@ import prompt from '@shared/prompts/f1b_reason.txt?raw';
 import pack from '@shared/rules/ca-appr.json';
 import { checkRead } from '@shared/logic/quote';
 import { app, cloudOpen, guarded } from '../app/core';
-import { type CaseRead, type CaseRecord, type Reason, scrubNotice } from '../data/cases';
+import { type CaseRead, type CaseRecord, type Reason, missingVerdictFields, scrubNotice } from '../data/cases';
 
 const secondReader = 'second_reader';
 
@@ -27,6 +27,8 @@ export async function confirmNotice(id: string, raw: string) {
     device_read: null, cloud_read: null, chosen_class: null,
   })));
   if (!saved || app.repo !== repo) return false;
+  const latest = repo.snap().cases.find((item) => item.id === id);
+  if (!latest || latest.notice_text !== saved.notice_text || missingVerdictFields(latest).length) return true;
   const { input, text } = prepare(saved);
   if (!text) return true;
   const result = await app.hybrid.router.runChecked<Reason>('notice_reason', input, {
@@ -34,7 +36,8 @@ export async function confirmNotice(id: string, raw: string) {
   });
   if (result.ok && result.sourceReported && result.source === 'device' && result.value && repo === app.repo) {
     const read: CaseRead = { ...result.value, side: 'device', model: result.modelName ?? 'device', at: new Date().toISOString() };
-    await guarded(() => repo.updateCase(id, (current) => current.notice_text === saved.notice_text && !current.device_read
+    await guarded(() => repo.updateCase(id, (current) => current.notice_text === saved.notice_text &&
+      !current.device_read && !missingVerdictFields(current).length
       ? { ...current, device_read: read }
       : null));
   }
@@ -75,6 +78,7 @@ function currentJob(record: CaseRecord) {
 }
 
 export async function requestSecond(record: CaseRecord) {
+  if (missingVerdictFields(record).length) return;
   const { text, input } = prepare(record);
   const repo = app.repo;
   if (!text || !secondReaderEnabled() || await currentJob(record) || app.repo !== repo) return;
@@ -83,7 +87,7 @@ export async function requestSecond(record: CaseRecord) {
   const approved = online && await reviewSecond(record);
   if (online && !approved) return;
   const latest = repo.snap().cases.find((item) => item.id === record.id);
-  if (app.repo !== repo || latest?.notice_text !== record.notice_text) return;
+  if (app.repo !== repo || !latest || latest.notice_text !== record.notice_text || missingVerdictFields(latest).length) return;
   await app.hybrid.queue.enqueue('second_reader', secondReader, { id: record.id, text },
     { private: true, bytes: desc.bytes, approved, sourceVersion: record.id });
   void app.hybrid.queue.tick();
@@ -94,7 +98,7 @@ async function reviewSecond(record: CaseRecord, modelIndex?: number): Promise<bo
   const { text, input } = prepare(record);
   const current = () => {
     const latest = repo.snap().cases.find((item) => item.id === record.id);
-    return app.repo === repo && latest && prepare(latest).input.prompt === input.prompt;
+    return app.repo === repo && latest && !missingVerdictFields(latest).length && prepare(latest).input.prompt === input.prompt;
   };
   if (!text || !secondReaderEnabled() || !current()) return false;
   const desc = app.hybrid.router.describe(secondReader, input, modelIndex === undefined ? {} : { modelIndex });
@@ -106,7 +110,7 @@ async function reviewSecond(record: CaseRecord, modelIndex?: number): Promise<bo
   }
   if (current()) {
     const read: CaseRead = { ...result.value, side: 'cloud', model: result.modelName ?? 'cloud', at: new Date().toISOString() };
-    await repo.updateCase(record.id, (latest) => latest.notice_text === record.notice_text
+    await repo.updateCase(record.id, (latest) => latest.notice_text === record.notice_text && !missingVerdictFields(latest).length
       ? { ...latest, cloud_read: read,
         chosen_class: !latest.cloud_read && latest.device_read && latest.device_read.class !== read.class ? null : latest.chosen_class }
       : null);

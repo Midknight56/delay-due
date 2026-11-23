@@ -1,7 +1,7 @@
 import { useRef, useState } from 'preact/hooks';
 import { app, guarded, useApp } from '../app/core';
 import { go } from '../app/route';
-import { caseDate, caseFlight, daysLeft, type CaseRecord } from '../data/cases';
+import { daysLeft, type CaseRecord } from '../data/cases';
 import { Button, Empty, Seg, t } from '../ui/parts';
 import '../ui/cases.css';
 
@@ -12,8 +12,7 @@ export function filterCases(cases: CaseRecord[], done: boolean) {
 }
 
 function CaseRow({ record, selected }: { record: CaseRecord; selected: boolean }) {
-  const flight = caseFlight(record);
-  const date = caseDate(record);
+  const { flight_no: flight, incident_date: date } = record;
   const today = new Intl.DateTimeFormat('sv-SE', { dateStyle: 'short' }).format(new Date());
   const remaining = daysLeft(record, today);
   return <li>

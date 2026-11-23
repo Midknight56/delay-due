@@ -41,7 +41,10 @@ it('keeps drafts, verdicts and sent cases open and moves answered cases to Done'
   const drafts = await Promise.all(Array.from({ length: 4 }, () => repo.createCase(repo.snap().workspace!.id)));
   const states = ['draft', 'verdict', 'sent', 'answered'] as const;
   for (const [index, draft] of drafts.entries()) {
-    await repo.putDomainRecord(prefix + draft.id, { ...draft, state: states[index], revision: 2 });
+    await repo.putDomainRecord(prefix + draft.id, {
+      ...draft, state: states[index], revision: 2, flight_no: 'ZZ123', incident_date: '2026-11-23',
+      sched_arrival: '2026-11-23T11:00:00Z', actual_arrival: '2026-11-23T17:20:00Z',
+    });
   }
   expect(filterCases(repo.snap().cases, false).map(({ state }) => state).sort()).toEqual(['draft', 'sent', 'verdict']);
   expect(filterCases(repo.snap().cases, true).map(({ id }) => id)).toEqual([drafts[3]!.id]);
@@ -58,6 +61,22 @@ it('sends a case write without any device only field', async () => {
   const result = await replay(store, remote, { canSync: () => true });
   expect(result.denied).toBe(0);
   const sent = remote.docs.get(path);
-  expect(sent).toMatchObject({ id: draft.id, state: 'draft', amount: null });
+  expect(sent).toMatchObject({
+    id: draft.id, state: 'draft', amount: null,
+    flight_no: null, incident_date: null, sched_arrival: null, actual_arrival: null,
+  });
   for (const key of deviceOnly) expect(sent).not.toHaveProperty(key);
 });
+
+it.each([['delay', 'draft'], ['cancellation', 'verdict']] as const)(
+  'keeps a %s with no actual arrival in %s',
+  async (incident_type, state) => {
+    const { repo } = await workspace();
+    const draft = await repo.createCase(repo.snap().workspace!.id);
+    const saved = await repo.updateCase(draft.id, (current) => ({
+      ...current, incident_type, flight_no: 'ZZ123', incident_date: '2026-11-23',
+      sched_arrival: '2026-11-23T11:00:00Z', actual_arrival: null, chosen_class: 'control',
+    }));
+    expect(saved?.state).toBe(state);
+  },
+);

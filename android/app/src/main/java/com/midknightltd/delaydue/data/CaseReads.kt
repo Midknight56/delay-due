@@ -73,6 +73,8 @@ internal suspend fun Core.confirmNotice(workspace: String, id: String, raw: Stri
             "device_read" to JsonNull, "cloud_read" to JsonNull, "chosen_class" to JsonNull,
         ))
     } ?: return false
+    val latest = this.workspace.value.takeIf { it.record?.id == workspace }?.domainRecords?.get("cases/$id")
+    if (latest == null || latest["notice_text"] != saved["notice_text"] || latest.missingVerdictFields().isNotEmpty()) return true
     val (text, prompt) = readerInput(saved)
     if (text.isBlank()) return true
     val answer = router.checked(NOTICE_REASON, prompt,
@@ -82,7 +84,8 @@ internal suspend fun Core.confirmNotice(workspace: String, id: String, raw: Stri
     val reply = answer.reply ?: return true
     val read = reason(reply.value, text)?.takeIf { reply.side == Side.DEVICE } ?: return true
     updateCase(workspace, id) { latest ->
-        if (latest["notice_text"] != saved["notice_text"] || latest.caseRead("device_read") != null) null
+        if (latest["notice_text"] != saved["notice_text"] || latest.caseRead("device_read") != null ||
+            latest.missingVerdictFields().isNotEmpty()) null
         else JsonObject(latest + ("device_read" to stampedRead(read, reply)))
     }
     return true
@@ -109,6 +112,7 @@ internal suspend fun Core.readNoticePhoto(bitmap: Bitmap): String? {
 }
 
 internal suspend fun Core.requestSecond(workspace: String, record: JsonObject) {
+    if (record.missingVerdictFields().isNotEmpty()) return
     val id = record.caseField("id")
     val target = "$workspace/$id"
     if (!secondReaderEnabled() || env.jobStore.all().any { it.target == target && it.status in waitingReaderStates }) return
@@ -118,7 +122,7 @@ internal suspend fun Core.requestSecond(workspace: String, record: JsonObject) {
     val approved = connected && reviewSecond(workspace, id, text) is HandlerResult.Done
     if (connected && !approved) return
     val latest = this.workspace.value.takeIf { it.record?.id == workspace }?.domainRecords?.get("cases/$id")
-    if (latest?.get("notice_text") != record["notice_text"]) return
+    if (latest == null || latest["notice_text"] != record["notice_text"] || latest.missingVerdictFields().isNotEmpty()) return
     queue.enqueue(SECOND_READER, payload = text, target = target, approved = approved)
     queue.runDue(online)
 }
@@ -138,12 +142,15 @@ private suspend fun Core.runSecondReader(job: CloudJob, model: String): HandlerR
 private suspend fun Core.reviewSecond(workspaceId: String, id: String, expected: String?, model: String? = null): HandlerResult {
     fun current() = workspace.value.takeIf { it.record?.id == workspaceId }?.domainRecords?.get("cases/$id")
     val record = current() ?: return HandlerResult.Fail("stale_notice")
+    if (record.missingVerdictFields().isNotEmpty()) return HandlerResult.Fail("stale_notice")
     val (text, prompt) = readerInput(record)
     if (!secondReaderEnabled() || text.isBlank() || text != expected) return HandlerResult.Fail("stale_notice")
     if (model != null && !cloudOpen()) return HandlerResult.Retry(KitFailure(FailureKind.CLOUD_OFF))
     if (!askBeforeCloud(Payload(SECOND_READER, prompt.text))) return HandlerResult.Fail("declined")
     val latest = current() ?: return HandlerResult.Fail("stale_notice")
-    if (readerInput(latest).second.text != prompt.text) return HandlerResult.Fail("stale_notice")
+    if (latest.missingVerdictFields().isNotEmpty() || readerInput(latest).second.text != prompt.text) {
+        return HandlerResult.Fail("stale_notice")
+    }
     if (model == null) return if (cloudOpen()) HandlerResult.Done() else HandlerResult.Fail("declined")
     router.register(Feature(SECOND_READER, Mode.ONLY_IN_CLOUD, { listOf(model) }, stepDownOnQuota = false,
         answerSchema = Shared.text("schemas/$REASON_SCHEMA")))
@@ -154,7 +161,9 @@ private suspend fun Core.reviewSecond(workspaceId: String, id: String, expected:
                 ?: return HandlerResult.Fail("quote")
             val cloud = stampedRead(read, result.reply)
             val saved = updateCase(workspaceId, id) { existing ->
-                if (record["notice_text"] != existing["notice_text"]) return@updateCase null
+                if (record["notice_text"] != existing["notice_text"] || existing.missingVerdictFields().isNotEmpty()) {
+                    return@updateCase null
+                }
                 val differ = existing.caseRead("cloud_read") == null &&
                     existing.caseRead("device_read")?.caseText("class")?.let { it != cloud.caseField("class") } == true
                 JsonObject(existing + mapOf(

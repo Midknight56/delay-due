@@ -29,7 +29,7 @@ import androidx.compose.ui.semantics.semantics
 import com.midknightltd.delaydue.data.Core
 import com.midknightltd.delaydue.data.caseField
 import com.midknightltd.delaydue.data.caseVerdict
-import com.midknightltd.delaydue.data.flightField
+import com.midknightltd.delaydue.data.caseText
 import com.midknightltd.delaydue.data.requestSecond
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
@@ -57,7 +57,7 @@ fun CaseScreen(core: Core, workspace: String?, record: JsonObject?, screen: Scre
         } else {
             val verdict = caseVerdict(record)
             val hasNotice = record.caseField("notice_text").isNotEmpty()
-            val verdictStatus = verdictAmount(verdict) ?: when {
+            val verdictStatus = verdictMissingLine(record) ?: verdictAmount(verdict) ?: when {
                 verdict.comparison == "differ" -> S("verdict.differ")
                 verdict.reason == "not_stated" -> S("verdict.no_reason")
                 verdict.reason != null -> S("verdict.flight_needed")
@@ -66,7 +66,7 @@ fun CaseScreen(core: Core, workspace: String?, record: JsonObject?, screen: Scre
             }
             for (section in CaseSection.entries) {
                 val status = when (section) {
-                    CaseSection.Flight -> record.flightField("flight_no")
+                    CaseSection.Flight -> record.caseText("flight_no")
                     CaseSection.Words -> if (hasNotice) S("words.saved") else null
                     CaseSection.Verdict -> verdictStatus
                     else -> null

@@ -3,11 +3,17 @@ import pack from '@shared/rules/ca-appr.json';
 import { apprRule, compensationArticle } from '@shared/logic/appr';
 import { requestSecond, secondReaderEnabled } from '../ai/caseReads';
 import { app, guarded, useApp } from '../app/core';
-import { caseVerdict, classes, type CaseRead, type CaseRecord, type ReasonClass } from '../data/cases';
+import { caseVerdict, classes, missingVerdictFields, type CaseRead, type CaseRecord, type ReasonClass } from '../data/cases';
 import { Button, t } from '../ui/parts';
 
 const day = new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeZone: 'UTC' });
 const money = (amount: number) => '$' + amount.toLocaleString('en-CA');
+const fieldList = new Intl.ListFormat('en');
+
+export function verdictMissingLine(record: CaseRecord): string | null {
+  const fields = missingVerdictFields(record);
+  return fields.length ? t('verdict.missing', { fields: fieldList.format(fields.map((field) => t(`verdict.missing_${field}`))) }) : null;
+}
 
 export function verdictAmount(record: CaseRecord, verdict = caseVerdict(record)): string | null {
   const { amount } = verdict;
@@ -31,11 +37,24 @@ function Read({ read, label }: { read: CaseRead; label?: string }) {
 }
 
 export function VerdictSheet({ record }: { record: CaseRecord }) {
-  const verdict = caseVerdict(record);
   const [changing, setChanging] = useState(false);
   const [why, setWhy] = useState(false);
   const [busy, setBusy] = useState(false);
   const { jobs } = useApp();
+  const whyButton = <Button aria-expanded={why} onClick={() => setWhy(!why)}>{t('verdict.why')}</Button>;
+  const rules = why && <dl class="stack-s rules-rows">
+    {pack.rules.map((row) => <div key={row.id}>
+      <dt><a class="btn small-btn" href={row.source} target="_blank" rel="noreferrer">{t('verdict.rule', { section: row.section })}</a></dt>
+      <dd>{row.quote}</dd>
+    </div>)}
+  </dl>;
+  const missing = verdictMissingLine(record);
+  if (missing) return <div class="stack">
+    <div class="card"><p class="flush">{missing}</p></div>
+    <div class="row-btns">{whyButton}</div>
+    {rules}
+  </div>;
+  const verdict = caseVerdict(record);
   const review = jobs.filter((job) => job.feature === 'second_reader' && job.sourceVersion === record.id && job.status !== 'removed').at(-1);
   const waiting = review && ['waiting', 'waiting_quota', 'running', 'blocked'].includes(review.status);
   const { amount, comparison, deadline, minutes, reason, read } = verdict;
@@ -84,7 +103,7 @@ export function VerdictSheet({ record }: { record: CaseRecord }) {
       {picks.map((value) => <Button key={value} onClick={() => void choose(value)}>{t(`verdict.pick_${value}`)}</Button>)}
     </div>}
     <div class="row-btns">
-      <Button aria-expanded={why} onClick={() => setWhy(!why)}>{t('verdict.why')}</Button>
+      {whyButton}
       {!pick && <Button onClick={() => setChanging(true)}>{t('verdict.change')}</Button>}
       {record.notice_text && !record.cloud_read && secondReaderEnabled() && <Button disabled={busy || !!waiting}
         onClick={async () => { setBusy(true); try { await requestSecond(record); } finally { setBusy(false); } }}>
@@ -93,11 +112,6 @@ export function VerdictSheet({ record }: { record: CaseRecord }) {
     </div>
     {waiting && <p class="small flush" role="status">{t('verdict.waiting')}</p>}
     {review?.status === 'failed' && !record.cloud_read && <p class="small flush" role="status">{t('verdict.second_failed')}</p>}
-    {why && <dl class="stack-s rules-rows">
-      {pack.rules.map((row) => <div key={row.id}>
-        <dt><a class="btn small-btn" href={row.source} target="_blank" rel="noreferrer">{t('verdict.rule', { section: row.section })}</a></dt>
-        <dd>{row.quote}</dd>
-      </div>)}
-    </dl>}
+    {rules}
   </div>;
 }

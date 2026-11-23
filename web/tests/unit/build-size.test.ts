@@ -38,11 +38,19 @@ describe('T31 first load size', () => {
 });
 
 describe('release build has no model trace', () => {
+  const walk = (d: string): string[] => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(d, e.name)) : [join(d, e.name)]));
   // The device proof receipt (src/ai/trace.ts) is for dev and test builds only; a release build must not keep answers.
   it('no file of the production build names __modelTrace', () => {
-    const walk = (d: string): string[] => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(d, e.name)) : [join(d, e.name)]));
     const hits = walk(OUT).filter((f) => /\.(js|html)$/.test(f) && readFileSync(f, 'utf8').includes('__modelTrace'));
     expect(hits).toEqual([]);
+  });
+
+  it('keeps placeholder flight values out of the defaults and the built app', () => {
+    const table = readFileSync(join(WEB, '../shared/tables/case_defaults.json'), 'utf8');
+    const placeholder = /(["'])\?{2}\1|\b0{3}1-01-01\b/;
+    const sources = [table, ...walk(join(OUT, 'assets')).filter((f) => f.endsWith('.js'))
+      .map((f) => readFileSync(f, 'utf8'))];
+    expect(sources.some((source) => placeholder.test(source))).toBe(false);
   });
 });
 
