@@ -1,1 +1,20 @@
-{}
+{
+  "cases": {
+    "schema": "case.schema.json",
+    "derived": [
+      "amount",
+      "claim_by",
+      "answer_due",
+      "delay_minutes"
+    ]
+  },
+  "events": {
+    "schema": "event.schema.json",
+    "parent": [
+      "cases"
+    ]
+  },
+  "cards": {
+    "schema": "card.schema.json"
+  }
+}

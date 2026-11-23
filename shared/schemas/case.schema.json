@@ -1,0 +1,235 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "case.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "pack",
+    "incident_type",
+    "flight_no",
+    "incident_date",
+    "sched_arrival",
+    "actual_arrival",
+    "carrier_size",
+    "told_days_before",
+    "chose_refund",
+    "notice_text",
+    "device_read",
+    "cloud_read",
+    "chosen_class",
+    "sent_on",
+    "received_on",
+    "answered_on",
+    "state",
+    "created_at",
+    "updated_at",
+    "revision",
+    "amount",
+    "claim_by",
+    "answer_due",
+    "delay_minutes"
+  ],
+  "properties": {
+    "id": {
+      "$ref": "domain_enums.json#/$defs/record_id"
+    },
+    "pack": {
+      "$ref": "domain_enums.json#/$defs/pack"
+    },
+    "incident_type": {
+      "$ref": "domain_enums.json#/$defs/incident_type"
+    },
+    "flight_no": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 8
+    },
+    "incident_date": {
+      "$ref": "domain_enums.json#/$defs/day"
+    },
+    "sched_arrival": {
+      "$ref": "domain_enums.json#/$defs/time"
+    },
+    "actual_arrival": {
+      "$ref": "domain_enums.json#/$defs/time"
+    },
+    "carrier_size": {
+      "$ref": "domain_enums.json#/$defs/carrier_size"
+    },
+    "told_days_before": {
+      "$ref": "domain_enums.json#/$defs/told_days_before"
+    },
+    "chose_refund": {
+      "type": "boolean"
+    },
+    "notice_text": {
+      "type": "string",
+      "minLength": 0,
+      "maxLength": 4000
+    },
+    "device_read": {
+      "anyOf": [
+        {
+          "$ref": "domain_enums.json#/$defs/read"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "cloud_read": {
+      "anyOf": [
+        {
+          "$ref": "domain_enums.json#/$defs/read"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "chosen_class": {
+      "anyOf": [
+        {
+          "$ref": "domain_enums.json#/$defs/reason_class"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "sent_on": {
+      "anyOf": [
+        {
+          "$ref": "domain_enums.json#/$defs/day"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "received_on": {
+      "anyOf": [
+        {
+          "$ref": "domain_enums.json#/$defs/day"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "answered_on": {
+      "anyOf": [
+        {
+          "$ref": "domain_enums.json#/$defs/day"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "state": {
+      "$ref": "domain_enums.json#/$defs/state"
+    },
+    "created_at": {
+      "$ref": "domain_enums.json#/$defs/stamp"
+    },
+    "updated_at": {
+      "$ref": "domain_enums.json#/$defs/stamp"
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1000000
+    },
+    "amount": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Derived by code. The cloud copy is always null."
+    },
+    "claim_by": {
+      "anyOf": [
+        {
+          "$ref": "domain_enums.json#/$defs/day"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Derived by code. The cloud copy is always null."
+    },
+    "answer_due": {
+      "anyOf": [
+        {
+          "$ref": "domain_enums.json#/$defs/day"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Derived by code. The cloud copy is always null."
+    },
+    "delay_minutes": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Derived by code. The cloud copy is always null."
+    },
+    "booking_ref": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 12
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Device only. Exclude from sync and cloud bodies."
+    },
+    "passenger_names": {
+      "anyOf": [
+        {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "maxItems": 9
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Device only. Exclude from sync and cloud bodies."
+    },
+    "notice_photo": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Device only. Exclude from sync and cloud bodies."
+    }
+  }
+}

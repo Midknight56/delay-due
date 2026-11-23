@@ -40,6 +40,57 @@ service cloud.firestore {
       return d.id == old.id && d.schema_version == old.schema_version && d.created_at == old.created_at
         && d.kind == old.kind && d.device_id == old.device_id && d.payload_ref == old.payload_ref;
     }
+    function recordId(v) { return v is string && v.matches('^[A-Za-z0-9_-]{1,64}$'); }
+    function calendarDate() {
+      // February 29 is valid in years divisible by four, except centuries not divisible by 400.
+      return '([0-9]{4}-((01|03|05|07|08|10|12)-(0[1-9]|[12][0-9]|3[01])'
+        + '|(04|06|09|11)-(0[1-9]|[12][0-9]|30)|02-(0[1-9]|1[0-9]|2[0-8]))'
+        + '|([0-9]{2}(0[48]|[2468][048]|[13579][26])|(00|0[48]|[2468][048]|[13579][26])00)-02-29)';
+    }
+    function day(v) { return v is string && v.matches('^' + calendarDate() + '$'); }
+    function dayOrNull(v) { return v == null || day(v); }
+    function timeWithZone(v) {
+      return v is string && v.matches('^' + calendarDate()
+        + '[Tt]([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]([.][0-9]+)?([Zz]|[+-]([01][0-9]|2[0-3]):[0-5][0-9])$');
+    }
+    function reasonClass(v) { return v in ['control', 'safety', 'outside', 'not_stated']; }
+    function validRead(r) {
+      // A read quotes the airline's own words; "not stated" is the one class with no quote.
+      return r is map && keysExact(r, ['class','quote','side','model','at'])
+        && reasonClass(r['class']) && str(r.quote, 0, 4000)
+        && ((r['class'] == 'not_stated') == (r.quote.size() == 0))
+        && r.side in ['device', 'cloud'] && str(r.model, 1, 80) && ts(r.at);
+    }
+    function validCase(d, caseId) {
+      // amount, claim_by, answer_due and delay_minutes are code output. Each device works them out again,
+      // so the cloud copy keeps them null. booking_ref and passenger_names are device only and never listed.
+      return keysExact(d, ['id','pack','incident_type','flight_no','incident_date','sched_arrival','actual_arrival',
+                           'carrier_size','told_days_before','chose_refund','notice_text','device_read','cloud_read',
+                           'chosen_class','sent_on','received_on','answered_on','state','created_at','updated_at',
+                           'revision','amount','claim_by','answer_due','delay_minutes'])
+        && recordId(d.id) && d.id == caseId && d.pack == 'ca-appr'
+        && d.incident_type in ['delay', 'cancellation'] && str(d.flight_no, 2, 8) && day(d.incident_date)
+        && timeWithZone(d.sched_arrival) && timeWithZone(d.actual_arrival)
+        && d.carrier_size in ['large', 'small', 'unsure'] && d.told_days_before in ['over_14', '14_or_less', 'unsure']
+        && d.chose_refund is bool && str(d.notice_text, 0, 4000)
+        && (d.device_read == null || validRead(d.device_read)) && (d.cloud_read == null || validRead(d.cloud_read))
+        && (d.chosen_class == null || reasonClass(d.chosen_class))
+        && dayOrNull(d.sent_on) && dayOrNull(d.received_on) && dayOrNull(d.answered_on)
+        && d.state in ['draft', 'verdict', 'sent', 'answered']
+        && ts(d.created_at) && ts(d.updated_at) && intIn(d.revision, 1, 1000000)
+        && d.amount == null && d.claim_by == null && d.answer_due == null && d.delay_minutes == null;
+    }
+    function caseStepped(d, old) { return d.created_at == old.created_at && d.revision == old.revision + 1; }
+    function validEvent(d, eventId, caseId) {
+      return keysExact(d, ['id','case_id','at','kind','text'])
+        && recordId(d.id) && d.id == eventId && d.case_id == caseId
+        && ts(d.at) && d.kind in ['note', 'photo'] && str(d.text, 0, 2000);
+    }
+    function validCard(d, cardId) {
+      return keysExact(d, ['id','topic','quote','page','source_name'])
+        && recordId(d.id) && d.id == cardId && str(d.topic, 1, 60) && str(d.quote, 1, 2000)
+        && (d.page == null || intIn(d.page, 1, 10000)) && str(d.source_name, 1, 120);
+    }
     function workspacePath(uid, wsId) {
       return /databases/$(database)/documents/users/$(uid)/workspaces/$(wsId);
     }
@@ -60,6 +111,21 @@ service cloud.firestore {
       allow update: if writer(uid) && validWorkspace(request.resource.data)
         && stepped(request.resource.data, resource.data);
 
+      match /cases/{caseId} {
+        allow read, delete: if owner(uid);
+        allow create: if writer(uid) && validCase(request.resource.data, caseId);
+        allow update: if writer(uid) && validCase(request.resource.data, caseId)
+          && caseStepped(request.resource.data, resource.data);
+
+        match /events/{eventId} {
+          allow read, delete: if owner(uid);
+          allow create, update: if writer(uid) && validEvent(request.resource.data, eventId, caseId);
+        }
+      }
+      match /cards/{cardId} {
+        allow read, delete: if owner(uid);
+        allow create, update: if writer(uid) && validCard(request.resource.data, cardId);
+      }
       match /jobs/{jobId} {
         allow read, delete: if owner(uid);
         allow create: if writer(uid) && validJob(request.resource.data) && request.resource.data.id == jobId

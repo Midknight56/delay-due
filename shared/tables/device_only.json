@@ -1,1 +1,8 @@
-[]
+[
+  "booking_ref",
+  "passenger_names",
+  "photo_local_id",
+  "image",
+  "picture",
+  "notice_photo"
+]
