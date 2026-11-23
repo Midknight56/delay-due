@@ -47,6 +47,7 @@ struct MoreScreen: View {
         Text(S.t("tab.more")).font(T.title).foregroundStyle(T.p.text).accessibilityAddTraits(.isHeader).accessibilityIdentifier("more.title")
         GoogleLinkControls()
         link(S.t("more.model"), S.t(app.gateState == .ready ? "more.model_ready" : "more.model_not_ready"), icon: T.icon.model) { nav.sheet = .gate }
+        link(S.t("pack.title"), "", icon: T.icon.rulePack) { nav.cardId = nil; nav.sheet = .pack }
         CardBox {
           VStack(alignment: .leading, spacing: T.pad) {
             PalSwitch(title: S.t("more.cloud"), line: app.cloudReason ?? (app.consent.cloudHelpOn ? nil : S.t("more.cloud_line_off")),

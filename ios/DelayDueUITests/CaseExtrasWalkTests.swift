@@ -1,0 +1,65 @@
+import XCTest
+
+/// DD-SCREENS-3 walks: a note saved as evidence shows in the list and on the Case page, Reminders shows the claim date
+/// for the answered sample, and More opens the Rule pack with its version and rule rows.
+final class CaseExtrasWalkTests: XCTestCase {
+  func testEvidenceAndRemindersOnTheAnsweredCase() {
+    let app = launch("-offline", "-seed", "-seedCases")
+    XCTAssertTrue(app.staticTexts["Cases"].waitForExistence(timeout: 5))
+    app.buttons["Done"].tap()
+    app.buttons["cases.row.answered"].tap()
+    tapDown(app, app.buttons["case.evidence"])
+    XCTAssertTrue(app.staticTexts["No evidence yet"].waitForExistence(timeout: 5))
+    let note = app.textViews["Note"]
+    XCTAssertTrue(note.exists)
+    note.tap()
+    note.typeText("Gate agent said crew was late")
+    tapDown(app, app.buttons["evidence.add_note"])
+    XCTAssertTrue(app.staticTexts["Gate agent said crew was late"].waitForExistence(timeout: 5))
+    shot("S08-evidence")
+    app.buttons["Close"].tap()
+    XCTAssertTrue(app.buttons["case.evidence"].label.contains("1 evidence entry"), app.buttons["case.evidence"].label)
+    tapDown(app, app.buttons["case.reminders"])
+    XCTAssertTrue(app.staticTexts["Claim by"].waitForExistence(timeout: 5))
+    shot("S10-reminders-answered")
+    app.buttons["Close"].tap()
+    shot("S04-case-extras")
+  }
+
+  func testMoreOpensTheRulePack() {
+    let app = launch("-offline", "-seed")
+    XCTAssertTrue(app.buttons["tab.more"].waitForExistence(timeout: 5))
+    app.buttons["tab.more"].tap()
+    tapDown(app, app.buttons["Rule pack"])
+    XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Version ")).firstMatch
+      .waitForExistence(timeout: 5))
+    let section = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Section 19(1)(a)")).firstMatch
+    XCTAssertTrue(section.exists, "the section keeps its lower case letters")
+    shot("S11-pack")
+    app.buttons["Load your airline's tariff"].tap()
+    XCTAssertTrue(app.buttons["Tariff file"].waitForExistence(timeout: 5))
+    shot("S11-pack-load")
+    app.buttons["Back"].firstMatch.tap()
+    XCTAssertTrue(app.buttons["tab.more"].waitForExistence(timeout: 5))
+  }
+
+  private func tapDown(_ app: XCUIApplication, _ element: XCUIElement) {
+    for _ in 0..<6 where !element.isHittable { app.swipeUp() }
+    element.tap()
+  }
+
+  private func shot(_ name: String) {
+    let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+    attachment.name = name
+    attachment.lifetime = .keepAlways
+    add(attachment)
+  }
+
+  private func launch(_ flags: String...) -> XCUIApplication {
+    continueAfterFailure = false
+    let app = XCUIApplication()
+    app.launchArguments = ["-fresh", "-fakeModel"] + flags
+    app.launch()
+    return app
+  }
+}

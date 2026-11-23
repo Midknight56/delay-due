@@ -206,8 +206,8 @@ final class ScreenTests: XCTestCase {
       let block = app.buttons["case.\(part)"]
       if !block.isHittable { app.swipeUp() }
       XCTAssertTrue(block.exists, part)
-      let status = part == "verdict" ? "Add the flight number, incident date, scheduled arrival, and actual arrival first."
-        : "Not filled yet"
+      let status = ["verdict": "Add the flight number, incident date, scheduled arrival, and actual arrival first.",
+                    "evidence": "No evidence yet", "reminders": "No reminders due"][part] ?? "Not filled yet"
       XCTAssertTrue(block.label.contains(title) && block.label.contains(status), block.label)
       top = top == -.infinity ? block.frame.minY : top
       XCTAssertGreaterThanOrEqual(block.frame.minY, top, "\(part) follows the block before it")
