@@ -17,15 +17,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.midknightltd.delaydue.data.Core
-import com.midknightltd.delaydue.data.logged
-import com.midknightltd.delaydue.data.AppFeatures
-import com.midknightltd.delaydue.data.MODEL_TEST
 import com.midknightltd.delaydue.data.Format
+import com.midknightltd.delaydue.data.logged
 import com.midknightltd.hybridkit.queue.CloudJob
 import com.midknightltd.hybridkit.queue.JobStatus
 import kotlinx.coroutines.launch
-
-private val featureIds get() = listOf(MODEL_TEST) + AppFeatures.map { it.id }
 
 private fun stateKey(s: JobStatus) = when (s) {
     JobStatus.WAITING, JobStatus.WAITING_QUOTA -> "ledger.waiting"
@@ -46,7 +42,8 @@ fun ScreensLedger(
     val online by core.env.signal.online.collectAsState()
     val jobs by core.env.jobStore.observe().collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
-    val counts by produceState(emptyList<com.midknightltd.hybridkit.ledger.FeatureCounts>(), qc, jobs) {
+    val featureIds = core.router.featureIds().toList()
+    val counts by produceState(emptyList<com.midknightltd.hybridkit.ledger.FeatureCounts>(), qc, jobs, featureIds) {
         val waiting = jobs.filter { it.status == JobStatus.WAITING || it.status == JobStatus.WAITING_QUOTA || it.status == JobStatus.RUNNING }
             .groupingBy { it.kind }.eachCount()
         value = core.ledger.counts(featureIds, waiting)
@@ -79,13 +76,28 @@ fun ScreensLedger(
             if (sorted.isEmpty()) {
                 Text(text = S("ledger.none"), style = AppType.body, color = AppTheme.pal.secondText)
             }
-            sorted.forEach { j -> JobCard(core, j, online, onTryNow = { scope.launch { core.logged("job_action", mapOf("action" to "retry", "kind" to "task"), { _: Unit -> "success" }) { core.queue.runNow(j.id); core.queue.runDue(online) } } }, onCancel = { scope.launch { core.logged("job_action", mapOf("action" to "cancel", "kind" to "task"), { _: Unit -> "success" }) { core.queue.remove(j.id) } } }) }
+            sorted.forEach { job ->
+                val title = if (job.kind in featureIds) featureWords(job.kind) else S("ledger.task")
+                JobCard(core, job, title, online,
+                    onTryNow = { scope.launch {
+                        core.logged("job_action", mapOf("action" to "retry", "kind" to "task"), { _: Unit -> "success" }) {
+                            core.queue.runNow(job.id)
+                            core.queue.runDue(online)
+                        }
+                    } },
+                    onCancel = { scope.launch {
+                        core.logged("job_action", mapOf("action" to "cancel", "kind" to "task"), { _: Unit -> "success" }) {
+                            core.queue.remove(job.id)
+                        }
+                    } },
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun JobCard(core: Core, j: CloudJob, online: Boolean, onTryNow: () -> Unit, onCancel: () -> Unit) {
+private fun JobCard(core: Core, j: CloudJob, title: String, online: Boolean, onTryNow: () -> Unit, onCancel: () -> Unit) {
     val here = j.deviceId == null || j.deviceId == core.env.deviceId
     val now = core.env.clock.nowMs()
     val early = j.nextTryAt > now
@@ -93,7 +105,7 @@ private fun JobCard(core: Core, j: CloudJob, online: Boolean, onTryNow: () -> Un
     CardBox(modifier = Modifier.testTag("job-${j.status.name.lowercase()}")) {
         Column(verticalArrangement = Arrangement.spacedBy(Tokens.inner)) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Tokens.inner), verticalAlignment = Alignment.CenterVertically) {
-                Text(text = if (j.kind in featureIds) featureWords(j.kind) else S("ledger.task"), style = AppType.body, color = AppTheme.pal.text, modifier = Modifier.weight(1f))
+                Text(text = title, style = AppType.body, color = AppTheme.pal.text, modifier = Modifier.weight(1f))
                 ChipView(text = S(stateKey(j.status)), kind = ChipKind.Plain)
             }
             if (j.nextTryAt > 0 && j.status != JobStatus.DONE && early) {

@@ -151,9 +151,8 @@ internal fun VerdictSheet(core: Core, workspace: String, record: JsonObject, req
 
 @Composable
 private fun VerdictRules() {
-    for (value in Shared.json("rules/ca-appr.json").getValue("rules").jsonArray) {
-        val rule = value.jsonObject
+    for (rule in ApprRules.rows) {
         Text(S("verdict.rule", "section" to rule.caseField("section")), style = Type.bodyBold)
-        Text(rule.caseField("quote"), style = Type.small)
+        ApprRules.quotes(rule).forEach { Text(it, style = Type.small) }
     }
 }

@@ -10,6 +10,7 @@ import com.midknightltd.hybridkit.core.KitFailure
 import com.midknightltd.hybridkit.guard.SchemaGuard
 import com.midknightltd.hybridkit.preview.Decision
 import com.midknightltd.hybridkit.preview.Payload
+import com.midknightltd.hybridkit.preview.PersonalDataLeak
 import com.midknightltd.hybridkit.queue.HandlerResult
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -39,13 +40,15 @@ internal fun Workspace.tariffCards() =
 internal fun Core.canQueueTariff(): Boolean = cloudOpen() || (!online && consent.cloudHelpOn &&
     consent.adult == "yes" && consent.currentCountry in cloudCountries && config.cloudState(true) == CloudState.NOT_CHECKED)
 
-private suspend fun Core.askBeforeCloud(file: TariffFile): Decision =
-    whatGoesUp.presenter?.present(Payload(TARIFF_FEATURE, tariffPrompt(file.text, file.paged))) ?: Decision.NOT_NOW
+private suspend fun Core.askBeforeCloud(payload: Payload): Decision =
+    whatGoesUp.presenter?.present(payload) ?: Decision.NOT_NOW
 
 internal suspend fun Core.queueTariff(file: TariffFile): Boolean {
     val workspaceId = workspace.value.record?.id ?: return false
     if (file.text.isBlank() || file.text.length > maxTariffChars || file.sourceName.isBlank()) return false
-    val decision = askBeforeCloud(file)
+    val payload = Payload(TARIFF_FEATURE, tariffPrompt(file.text, file.paged))
+    whatGoesUp.deny.assertClean(payload)
+    val decision = askBeforeCloud(payload)
     if (decision != Decision.SEND || !canQueueTariff() || workspace.value.record?.id != workspaceId) return false
     val id = newId()
     val path = tariffPath(workspaceId, id)
@@ -82,6 +85,12 @@ internal fun Core.registerTariffJobs() {
         if (!online || !cloudOpen()) return@register HandlerResult.Retry(KitFailure(FailureKind.OFFLINE))
         val paged = body["paged"]?.jsonPrimitive?.booleanOrNull ?: return@register HandlerResult.Fail("bad_request")
         val prompt = tariffPrompt(text, paged)
+        val payload = Payload(TARIFF_FEATURE, prompt)
+        try {
+            whatGoesUp.deny.assertClean(payload)
+        } catch (_: PersonalDataLeak) {
+            return@register HandlerResult.Fail("personal")
+        }
         val result = router.text(TARIFF_FEATURE, KitPrompt(prompt))
         if (result is RunResult.Failed) return@register HandlerResult.Retry(result.failure)
         val answer = runCatching { Json.parseToJsonElement((result as RunResult.Ok).reply.value).jsonObject }
@@ -100,7 +109,7 @@ internal fun Core.registerTariffJobs() {
             if (current.record?.id != workspaceId) null
             else current.copy(domainRecords = rows.filterKeys { it in fresh } + current.domainRecords)
         }, *fresh.toTypedArray())) return@register HandlerResult.Fail("write_failed")
-        whatGoesUp.recordSent(Payload(TARIFF_FEATURE, prompt))
+        whatGoesUp.recordSent(payload)
         HandlerResult.Done("${cards.size}:$dropped")
     }
 }

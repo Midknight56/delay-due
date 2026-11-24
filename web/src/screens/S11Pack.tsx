@@ -27,7 +27,8 @@ export function RulePack() {
       if (!doc) setError(t('pack.bad_file'));
       else {
         const queued = await guarded(() => queueTariff(doc));
-        if (queued) { setFile(undefined); setOpened(false); }
+        if (queued === true) { setFile(undefined); setOpened(false); }
+        else if (queued === 'personal') setError(t('up.personal'));
         else if (queued === undefined) setError(t('pack.failed'));
       }
     } finally { setBusy(false); }

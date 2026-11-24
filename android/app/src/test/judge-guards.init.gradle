@@ -1,0 +1,30 @@
+def mode = System.getenv('JUDGE_GUARD_OFF')
+def base = 'com/midknightltd/delaydue/data/'
+def readers = base + 'CaseReads.kt'
+def edits = [
+    missing: [readers, ' || latest.missingVerdictFields().isNotEmpty()) return true', ') return true'],
+    photo: [readers, 'answer.caseText("text")?.trim()?.takeIf {\n        it.isNotEmpty() &&',
+        'answer.caseText("text")?.takeIf {'],
+    offline: [readers, 'val approved = connected && reviewSecond', 'val approved = reviewSecond'],
+    cloud: [base + 'CaseLetters.kt', 'fun canSend() = online && cloudOpen() &&', 'fun canSend() = online &&'],
+    send: [base + 'Tariffs.kt', '    whatGoesUp.deny.assertClean(payload)\n    val decision', '    val decision'],
+]
+if (!edits.containsKey(mode)) throw new GradleException('Set JUDGE_GUARD_OFF to missing, photo, offline, cloud, or send.')
+if (!gradle.startParameter.taskNames.contains(':app:testDebugUnitTest')) {
+    throw new GradleException('The guard check only runs Android debug unit tests.')
+}
+
+gradle.projectsEvaluated {
+    def app = gradle.rootProject.project(':app')
+    def (path, guard, replacement) = edits[mode]
+    def original = app.file('src/main/java/' + path).getText('UTF-8').replace('\r\n', '\n')
+    if (original.indexOf(guard) < 0 || original.indexOf(guard) != original.lastIndexOf(guard)) {
+        throw new GradleException('Expected exactly one guard to change.')
+    }
+    def sources = app.layout.buildDirectory.dir('judge-guard/' + mode).get().asFile
+    def testCopy = new File(sources, path)
+    testCopy.parentFile.mkdirs()
+    testCopy.setText(original.replace(guard, replacement), 'UTF-8')
+    // The test classpath uses this copy before the app class.
+    app.tasks.named('compileDebugUnitTestKotlin').configure { source(testCopy) }
+}

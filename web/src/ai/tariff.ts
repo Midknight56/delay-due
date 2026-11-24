@@ -21,6 +21,12 @@ export async function queueTariff(file: TariffFile) {
   const workspace = repo.snap().workspace?.id;
   if (!workspace || !file.text.trim()) return false;
   const desc = hybrid.router.describe(tariffFeature, tariffInput(file.text, file.paged), { mode: 'ONLY_IN_CLOUD' });
+  try {
+    await hybrid.preview.assertClean?.(desc.text);
+  } catch (error) {
+    if (error instanceof HybridError && error.kind === 'forbidden_mode') return 'personal' as const;
+    throw error;
+  }
   const approved = await askUp({ ...desc, canRemember: false }, undefined, true);
   if (approved !== 'send' || !canQueue() || store !== app.store || workspace !== repo.snap().workspace?.id) return false;
   await hybrid.queue.enqueue(tariffFeature, tariffFeature, { ...file, workspace },

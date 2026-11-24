@@ -30,12 +30,11 @@ import com.midknightltd.delaydue.data.queueTariff
 import com.midknightltd.delaydue.data.readTariffFile
 import com.midknightltd.delaydue.data.tariffCards
 import com.midknightltd.delaydue.logic.ApprRules
+import com.midknightltd.hybridkit.preview.PersonalDataLeak
 import com.midknightltd.hybridkit.queue.JobStatus
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.jsonPrimitive
 
 @Composable
 internal fun RulePackScreen(core: Core, nav: NavState) {
@@ -81,6 +80,8 @@ internal fun RulePackScreen(core: Core, nav: NavState) {
                 scope.launch {
                     try {
                         if (core.queueTariff(selected)) file = null
+                    } catch (_: PersonalDataLeak) {
+                        error = "up.personal"
                     } finally { busy = false }
                 }
             })
@@ -107,9 +108,7 @@ internal fun RulePackScreen(core: Core, nav: NavState) {
             Column(verticalArrangement = Arrangement.spacedBy(Tokens.inner)) {
                 Text(S("pack.section", "section" to row.caseField("section")), style = Type.heading,
                     modifier = Modifier.semantics { heading() })
-                val raw = row.getValue("quote")
-                val quotes = if (raw is JsonArray) raw.map { it.jsonPrimitive.content } else listOf(raw.jsonPrimitive.content)
-                quotes.forEach { Text(it, style = Type.body) }
+                ApprRules.quotes(row).forEach { Text(it, style = Type.body) }
                 val source = row.caseField("source")
                 Text(source, style = Type.small, color = Tokens.p.focus,
                     modifier = Modifier.heightIn(min = Tokens.touch).clickable(role = Role.Button) {
