@@ -29,11 +29,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.midknightltd.delaydue.data.Core
 import com.midknightltd.delaydue.data.Workspace
+import com.midknightltd.delaydue.data.WrittenLetter
 import com.midknightltd.delaydue.data.caseField
 import com.midknightltd.delaydue.data.caseText
 import com.midknightltd.delaydue.data.caseVerdict
 import com.midknightltd.delaydue.data.evidence
 import com.midknightltd.delaydue.data.requestSecond
+import com.midknightltd.delaydue.data.writeLetter
 import kotlinx.coroutines.launch
 
 enum class CaseSection(val word: String) {
@@ -54,6 +56,8 @@ fun CaseScreen(core: Core, workspace: Workspace, screen: Screen.Case, nav: NavSt
     val preview by core.sheetFlow.collectAsState()
     val scope = rememberCoroutineScope()
     var requesting by remember { mutableStateOf(false) }
+    var written by remember(workspaceId, workspace.ownerUid, screen.id) { mutableStateOf<WrittenLetter?>(null) }
+    var writing by remember(workspaceId, workspace.ownerUid, screen.id) { mutableStateOf(false) }
     val tag = Modifier.testTag("case-screen")
     ScreenFrame(title = S("case.title"), onBack = { nav.back() },
         modifier = if (sheet == null) tag else tag.clearAndSetSemantics {}) {
@@ -76,7 +80,7 @@ fun CaseScreen(core: Core, workspace: Workspace, screen: Screen.Case, nav: NavSt
                     CaseSection.Verdict -> verdictStatus
                     CaseSection.Evidence -> evidenceSummary(events.size)
                     CaseSection.Reminders -> reminderSummary(record, core.today())
-                    CaseSection.Letter -> null
+                    CaseSection.Letter -> record.caseText("sent_on")?.let { S("reminders.sent_on") + " " + displayDay(it) }
                 }
                 CaseCard(modifier = Modifier.testTag("case-block"), onClick = { nav.to(screen.copy(sheet = section)) }) {
                     Text(S(section.word), style = Type.heading, modifier = Modifier.semantics { heading() })
@@ -91,7 +95,7 @@ fun CaseScreen(core: Core, workspace: Workspace, screen: Screen.Case, nav: NavSt
             modifier = Modifier.testTag("case-sheet"),
             title = { Text(S(sheet.word), style = Type.title) },
             confirmButton = { QuietButton(S("common.close"), onClick = { nav.back() }) },
-            text = if (sheet != CaseSection.Letter) ({
+            text = {
                 Column(Modifier.fillMaxWidth().heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(Tokens.gap)) {
                     when (sheet) {
@@ -107,10 +111,19 @@ fun CaseScreen(core: Core, workspace: Workspace, screen: Screen.Case, nav: NavSt
                         }
                         CaseSection.Evidence -> EvidenceContents(core, workspaceId, screen.id, events)
                         CaseSection.Reminders -> ReminderContents(core, workspaceId, record)
-                        CaseSection.Letter -> Unit
+                        CaseSection.Letter -> LetterContents(core, workspaceId, record, written, writing,
+                            open = { nav.replaceCaseSheet(screen.copy(sheet = it)) }, write = {
+                                if (!writing) {
+                                    writing = true
+                                    written = null
+                                    scope.launch {
+                                        try { written = core.writeLetter(workspaceId, record) } finally { writing = false }
+                                    }
+                                }
+                            })
                     }
                 }
-            }) else null,
+            },
         )
     }
 }

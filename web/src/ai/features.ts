@@ -6,6 +6,11 @@ const tariff = {
   output: 'json', schemaId: 'ai/f5_cards.schema.json', cloudTimeoutMs: 120_000,
 } satisfies FeatureSpec;
 export const tariffFeature = tariff.id;
+const letter = {
+  id: 'f6_letter', mode: 'PREFER_IN_CLOUD', modelListKey: 'cloud_models_heavy',
+  output: 'json', schemaId: 'ai/f6_letter.schema.json', cloudTimeoutMs: 120_000,
+} satisfies FeatureSpec;
+export const letterFeature = letter.id;
 export const features: FeatureSpec[] = [
   { id: 'notice_reason', mode: 'PREFER_ON_DEVICE', modelListKey: 'cloud_models_light', output: 'json', schemaId: 'ai/f1b_reason.schema.json' },
   { id: 'second_reader', mode: 'ONLY_IN_CLOUD', modelListKey: 'cloud_models_light', output: 'json', schemaId: 'ai/f1b_reason.schema.json' },
@@ -14,6 +19,7 @@ export const features: FeatureSpec[] = [
   { id: 'booking_paste', mode: 'ONLY_ON_DEVICE', deviceOnly: true, modelListKey: 'cloud_models_light', output: 'json',
     schemaId: 'ai/f2_booking.schema.json' },
   tariff,
+  letter,
 ];
 
 export const modelTest: FeatureSpec = {

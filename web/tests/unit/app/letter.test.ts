@@ -1,0 +1,95 @@
+import { afterAll, beforeAll, expect, it } from 'vitest';
+import { draftCase, type CaseRecord } from '../../../src/data/cases';
+import { fillCaseLetter, letterFacts, writeLetter } from '../../../src/ai/letter';
+import { withWorkspaceFields } from '../../../../shared/fixtures/workspace-fields';
+import { replay } from '../../../src/data/journal';
+import { answerAsks, boot, openGate, stop } from './boot';
+
+const quote = 'Crew scheduling error';
+const draft = {
+  subject: 'Claim for {{BOOKING}}',
+  body: 'I request {{AMOUNT}} under section {{SECTION}}.\n{{NAME}}\n$900 and section 19(1)',
+};
+const flight: Partial<CaseRecord> = {
+  flight_no: 'ZZ123', incident_date: '2026-11-23', sched_arrival: '2026-11-23T11:00:00Z',
+  actual_arrival: '2026-11-23T17:20:00Z', carrier_size: 'large', told_days_before: '14_or_less',
+  booking_ref: 'QXBRTM', passenger_names: ['Ada Renter'],
+  notice_text: quote + '\nBoarding started later.',
+  device_read: { class: 'control', quote, side: 'device', model: 'example', at: '2026-11-23T18:00:00.000Z' },
+};
+const record = { ...draftCase('sample', '2026-11-23T18:00:00Z'), ...flight };
+const facts = {
+  flight_no: 'ZZ123', date: '2026-11-23', delay_minutes: 380, class: 'control', quote, amount: 700,
+  sections: ['19(1)'], pack_name: 'Canada Air Passenger Protection Regulations',
+};
+let core: Awaited<ReturnType<typeof boot>>;
+
+beforeAll(async () => {
+  core = await boot();
+  await core.saveConsent({ sync_on: false });
+  await openGate(core);
+});
+afterAll(async () => { if (core) await stop(core); });
+
+it('sends only the listed facts and fills the claim on this device', async () => {
+  const { app } = core;
+  expect(app.hybrid.router.feature('f6_letter')).toMatchObject({
+    mode: 'PREFER_IN_CLOUD', modelListKey: 'cloud_models_heavy',
+  });
+  const asks = answerAsks(core, 'send');
+  app.demo!.scripts.push({ match: 'Write a short, polite claim letter', steps: [{ text: JSON.stringify(draft) }] });
+  try {
+    const written = await writeLetter(record);
+    expect(written.short).toBe(false);
+    expect(asks.seen).toEqual(['f6_letter']);
+    const sent = app.hybrid.preview.log().find((entry) => entry.feature === 'f6_letter')!;
+    expect(sent.text).toContain(JSON.stringify(facts));
+    expect(sent.text).not.toMatch(/Ada Renter|QXBRTM|Boarding started later/);
+    expect(letterFacts(record)).toEqual(facts);
+    const letter = fillCaseLetter(record, written.draft);
+    expect(letter).toMatchObject({ canExport: true, subject: 'Claim for QXBRTM' });
+    expect(letter.body).toContain('I request $700 under section 19(1).\nAda Renter');
+    expect(letter.body.match(/19\(1\)/g)).toHaveLength(1);
+    expect(letter.body).not.toContain('$900');
+  } finally {
+    asks.stop();
+  }
+});
+
+it('blocks a missing booking code and uses the short letter after a refusal or bad answer', async () => {
+  expect(fillCaseLetter({ ...record, booking_ref: null }, null)).toMatchObject({
+    canExport: false, unfilledSlots: ['BOOKING'],
+  });
+  const refused = answerAsks(core, 'not_now');
+  try {
+    expect(await writeLetter(record)).toEqual({ draft: null, short: true });
+  } finally {
+    refused.stop();
+  }
+  const accepted = answerAsks(core, 'send');
+  core.app.demo!.scripts.push({ match: 'Write a short, polite claim letter', steps: [
+    { text: JSON.stringify({ ...draft, extra: 'Extra field' }) },
+    { text: JSON.stringify({ ...draft, body: '{{NAME}}' }) },
+  ] });
+  try {
+    expect(await writeLetter(record)).toEqual({ draft: null, short: true });
+    expect(await writeLetter(record)).toEqual({ draft: null, short: true });
+  } finally {
+    accepted.stop();
+  }
+});
+
+it('syncs the sent date without any of the filled letter', async () => {
+  const { repo, store, remote } = core.app;
+  const workspace = await repo.createWorkspace(withWorkspaceFields({ name: 'Example workspace' }));
+  const saved = await repo.createCase(workspace.id);
+  const path = `workspaces/${workspace.id}/cases/${saved.id}`;
+  await repo.putDomainRecord(path, { ...saved, ...flight, revision: 2 });
+  const letter = fillCaseLetter({ ...saved, ...flight }, draft);
+  expect(letter.canExport).toBe(true);
+  await repo.saveReminder(workspace.id, saved.id, 'sent', '2026-11-24');
+  await replay(store, remote, { canSync: () => true });
+  const synced = await remote.read(path);
+  expect(synced).toMatchObject({ sent_on: '2026-11-24', state: 'sent' });
+  expect(JSON.stringify(synced)).not.toMatch(/Ada Renter|QXBRTM|I request|Claim for/);
+});

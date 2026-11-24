@@ -32,7 +32,7 @@ internal fun Core.registerCaseReaders() {
     router.register(Feature(BOOKING_PASTE, Mode.ONLY_ON_DEVICE, models, deviceAnswerTokens = 256))
     router.register(Feature(NOTICE_PHOTO, Mode.ONLY_ON_DEVICE, models, deviceAnswerTokens = 1024))
     router.register(Feature(SECOND_READER, Mode.ONLY_IN_CLOUD, models, stepDownOnQuota = false))
-    whatGoesUp.canRememberFor = { it != SECOND_READER && it != TARIFF_FEATURE }
+    whatGoesUp.canRememberFor = { it != SECOND_READER && it != TARIFF_FEATURE && it != LETTER_FEATURE }
     whatGoesUp.account = { (env.account.state.value as? com.midknightltd.hybridkit.base.SignInState.SignedIn)?.uid }
     queue.register(SECOND_READER) { job, model -> runSecondReader(job, model) }
 }

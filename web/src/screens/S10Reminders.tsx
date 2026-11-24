@@ -24,7 +24,7 @@ function Deadline({ label, day, hint }: { label: string; day: string; hint?: str
   </div>;
 }
 
-function DateAction({ id, label, action, initial, busy, save }: {
+export function DateAction({ id, label, action, initial, busy, save }: {
   id: string; label: string; action: string; initial: string; busy: boolean; save: (day: string) => void;
 }) {
   const [day, setDay] = useState(initial);

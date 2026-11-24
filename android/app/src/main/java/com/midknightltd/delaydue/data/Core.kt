@@ -170,7 +170,10 @@ class Core(val env: Env) {
         deny = DenyList(
             listOf(
                 DenyRule("email", Regex("""[\w.+-]+@[\w-]+\.[\w.]+""")),
-                DenyRule("phone", Regex("""\+?\d[\d\p{Zs}()-]{7,}\d""")),
+                DenyRule(
+                    "phone", Regex("""\+?\d[\d\p{Zs}()-]{7,}\d"""),
+                    allow = listOf(Regex("""\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])""")),
+                ),
             ) + codeRules(),
         ).apply { setValues(DomainSync.config().storedPersonalValues(ws.value.domainRecords.values)) },
         log = PayloadLog(env.prefs),
@@ -207,6 +210,7 @@ class Core(val env: Env) {
         registerModelTest()
         registerCaseReaders()
         registerTariff()
+        registerLetter()
     }
 
     val prefs: Prefs get() = priv.value.prefs ?: Prefs(deviceId = env.deviceId)
