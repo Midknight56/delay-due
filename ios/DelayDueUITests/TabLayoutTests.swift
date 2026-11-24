@@ -11,9 +11,12 @@ final class TabLayoutTests: XCTestCase {
     let tabs = try assertTabs(app, inside: viewport.frame.intersection(window.frame), minimumLabelHeight: 30)
 
     assertNavigation(app, tabs: tabs)
+    assertWholeTitle(app, inside: viewport.frame.intersection(window.frame))
     shot("tabs-320-xxxl-more")
     assertModelList(app, inside: viewport.frame.intersection(window.frame))
     shot("tabs-320-xxxl-models")
+    app.scrollViews["more.scroll"].swipeUp()
+    shot("tabs-320-xxxl-switch")
 
     tabs.home.tap()
     let scroll = app.scrollViews["test.tabs.form"]
@@ -49,6 +52,17 @@ final class TabLayoutTests: XCTestCase {
     try XCTSkipUnless(window.frame.width > 320, "Run on a phone wider than 320 points")
     let tabs = try assertTabs(app, inside: window.frame)
     assertNavigation(app, tabs: tabs)
+  }
+
+  /// The workspace name in the top bar wraps instead of ending in an ellipsis: the app reports the height the whole
+  /// name needs at the bar's width and the height it got.
+  private func assertWholeTitle(_ app: XCUIApplication, inside bounds: CGRect) {
+    let title = app.descendants(matching: .any)["bar.title"].firstMatch
+    XCTAssertTrue(title.waitForExistence(timeout: 5))
+    XCTAssertTrue(bounds.insetBy(dx: -1, dy: -1).contains(title.frame), "the title stays inside the screen")
+    let parts = ((title.value as? String) ?? "").split(separator: " ").compactMap { Double($0) }
+    XCTAssertEqual(parts.count, 2, "needed and shown heights")
+    if parts.count == 2 { XCTAssertEqual(parts[1], parts[0], accuracy: 1, "the title is cut") }
   }
 
   private func shot(_ name: String) {
