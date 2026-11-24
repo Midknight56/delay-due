@@ -10,6 +10,7 @@
   ],
   "cloudRegions": "shared/rules/cloud-regions.json",
   "rcTemplate": "firebase/remoteconfig.template.json",
+  "publicTextQuoteSource": "tools/gates/contest/judging-criteria.md",
   "publicText": [
     "README.md",
     "NOTICE",
