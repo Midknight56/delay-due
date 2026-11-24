@@ -20,6 +20,10 @@ final class ReleaseWalkTests: XCTestCase {
     XCTAssertTrue(app.staticTexts["Cases"].waitForExistence(timeout: 5))
     XCTAssertTrue(app.buttons["tab.home"].exists)
 
+    // A reinstall keeps the keychain, not the app's files: the last install's sign in must not raise a sync clash over
+    // this new setup (there is no account version to take).
+    XCTAssertFalse(app.descendants(matching: .any)["conflict.sheet"].firstMatch.waitForExistence(timeout: 15), "a sync clash sheet after a fresh setup")
+
     more.tap()
     XCTAssertTrue(app.staticTexts["more.title"].waitForExistence(timeout: 5))
     XCTAssertTrue(app.buttons["Link Google"].exists)
