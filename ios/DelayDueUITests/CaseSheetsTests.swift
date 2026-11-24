@@ -33,6 +33,22 @@ final class CaseSheetsTests: XCTestCase {
     shot("S04-case-flight")
   }
 
+  /// With no on device model, Paste booking says why and opens no paste box: the paste holds the booking code and names,
+  /// so it is never sent to the cloud.
+  func testPasteBookingWithNoModelSaysWhy() {
+    let app = launch("-offline", "-seed", "-modelMissing")
+    XCTAssertTrue(app.buttons["cases.new"].waitForExistence(timeout: 5))
+    app.buttons["cases.new"].tap()
+    app.buttons["case.flight"].tap()
+    let paste = app.buttons["flight.paste"]
+    XCTAssertTrue(paste.waitForExistence(timeout: 5))
+    paste.tap()
+    XCTAssertTrue(app.staticTexts["flight.no_model"].waitForExistence(timeout: 5))
+    XCTAssertEqual(app.staticTexts["flight.no_model"].label, "Reading a paste needs an on device model. Type the fields below.")
+    XCTAssertFalse(app.textViews["flight.paste_text"].exists)
+    shot("S05-flight-no-model")
+  }
+
   /// The answered sample case: the notice is read on the device, the Verdict opens on its own with the ticket, Why shows
   /// the rule rows and Change answer offers every class.
   func testConfirmedWordsOpenTheVerdictTicket() {

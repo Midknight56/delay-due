@@ -12,6 +12,8 @@ struct FlightSheet: View {
   @State private var fromPaste: Set<String> = []
   @State private var busy = false
   @State private var error: String?
+  /// Paste booking was tapped with no on device model: the paste is read only here, so the screen says why.
+  @State private var noModel = false
 
   private var caseId: String? { nav.caseId }
 
@@ -20,10 +22,14 @@ struct FlightSheet: View {
       Button(S.t("flight.paste")) {
         Task {
           await app.refreshGate()
-          if app.gateState == .ready { paste = paste == nil ? "" : nil }
+          noModel = app.gateState != .ready
+          if !noModel { paste = paste == nil ? "" : nil }
         }
       }
       .buttonStyle(.sandbagSecond).disabled(busy).accessibilityIdentifier("flight.paste")
+      if noModel {
+        Text(S.t("flight.no_model")).font(T.small).accessibilityIdentifier("flight.no_model")
+      }
       if let text = paste {
         FieldBox(label: S.t("flight.paste_label")) {
           TextEditor(text: Binding(get: { text }, set: { paste = String($0.prefix(2000)) }))
