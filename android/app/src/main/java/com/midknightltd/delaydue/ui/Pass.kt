@@ -1,5 +1,11 @@
 package com.midknightltd.delaydue.ui
 
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.Canvas
@@ -166,5 +172,23 @@ internal fun ButtonGroup(count: Int, content: @Composable (Modifier) -> Unit) {
         if (sideBySide) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
             content(Modifier.weight(1f))
         } else Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Tokens.gap)) { content(Modifier) }
+    }
+}
+
+/** Where a case part hands its one next step, so the screen pins it in the bottom bar (the board's task screens). */
+internal class PinSlot { var content: (@Composable () -> Unit)? by mutableStateOf(null) }
+
+internal val LocalPin = staticCompositionLocalOf<PinSlot?> { null }
+
+/** The part's next step: pinned at the bottom of its screen when there is a slot, else drawn in place. */
+@Composable
+internal fun Pinned(content: @Composable () -> Unit) {
+    val slot = LocalPin.current
+    if (slot == null) { content(); return }
+    val latest by rememberUpdatedState(content)
+    DisposableEffect(slot) {
+        val pinned: @Composable () -> Unit = { latest() }
+        slot.content = pinned
+        onDispose { if (slot.content === pinned) slot.content = null }
     }
 }

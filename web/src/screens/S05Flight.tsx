@@ -4,7 +4,7 @@ import { parseDay } from '@shared/logic/calendarDay';
 import { readBooking } from '../ai/caseReads';
 import { app, guarded } from '../app/core';
 import type { CaseRecord } from '../data/cases';
-import { Button, Field, t } from '../ui/parts';
+import { BottomAction, Button, Field, t } from '../ui/parts';
 
 const numberPattern = /^[A-Z0-9]{2,8}$/;
 const times = ['sched_arrival', 'actual_arrival'] as const;
@@ -174,6 +174,6 @@ export function FlightSheet({ record, close }: { record: CaseRecord; close: () =
       <textarea class="input" id="passenger-names" value={names} onInput={(e) => edit('names', setNames, e.currentTarget.value)} />
     </Field>
     {error && <p class="err" role="alert">{t(error)}</p>}
-    <Button kind="main" type="submit" disabled={busy}>{t('flight.save')}</Button>
+    <BottomAction><Button kind="main" type="submit" disabled={busy}>{t('flight.save')}</Button></BottomAction>
   </form>;
 }

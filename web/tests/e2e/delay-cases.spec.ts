@@ -111,3 +111,20 @@ test('Paste booking with no on device model says why and leaves the fields to ty
   await expect(page.locator('#booking-paste')).toHaveCount(0);
   await expect(page.getByLabel('Flight number')).toBeEditable();
 });
+
+// Each case part is a task screen, as on the board: its one next step sits in the pinned bar at the sheet's bottom.
+test('a case part pins its next step at the bottom of its sheet', async ({ page }) => {
+  await createCase(page);
+  const detail = page.locator('[data-screen="S4"]');
+  const pinned: Record<string, string> = { Flight: 'Save flight', "Airline's words": 'Confirm and read' };
+  for (const title of blocks) {
+    await detail.getByRole('button', { name: title, exact: true }).click();
+    const sheet = page.getByRole('dialog', { name: title });
+    await expect(sheet).toBeVisible();
+    const bar = sheet.locator('[data-bottom-action]');
+    if (pinned[title]) await expect(bar.getByRole('button', { name: pinned[title], exact: true })).toBeVisible();
+    else await expect(bar).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(sheet).toHaveCount(0);
+  }
+});

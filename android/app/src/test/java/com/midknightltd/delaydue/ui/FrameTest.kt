@@ -141,6 +141,20 @@ class FrameTest {
         rule.runOnIdle { assertTrue(head.hasBottom) }
     }
 
+    // A task screen with no single next step (the board's Verdict) still drops the tab bar, and pins nothing.
+    @Test fun aTaskScreenWithNothingPinnedHidesTheTabBar() {
+        TestShared.install()
+        lateinit var head: HeadState
+        rule.setContent {
+            ProvideHead {
+                head = LocalHead.current
+                ScreenFrame(title = "Verdict", onClose = {}, task = true) { Text("body") }
+            }
+        }
+        rule.onNodeWithTag("bottom-action").assertDoesNotExist()
+        rule.runOnIdle { assertTrue(head.hasBottom) }
+    }
+
     @Test fun aButtonDrawsItsIconBeforeItsWords() {
         TestShared.install()
         rule.setContent { ActionButton(text = "New", onClick = {}, icon = "check") }
@@ -195,17 +209,29 @@ class FrameTest {
         assertTrue((b.top - a.bottom) / d >= 11.5f, "rows ${(b.top - a.bottom) / d} dp apart")
     }
 
-    // Back and the sync chip share header row 1: at least 12 dp between them, at 320 dp with the largest text.
+    // Back and the sync chip share header row 1: at least 12 dp between them, at 320 dp with a true 200% text size
+    // (every size doubled, as on the board and Android 13; the system curve of Android 14 grows text less and hid this).
     @Config(qualifiers = "w320dp-h640dp", fontScale = 2f)
     @Test fun backAndTheChipsKeep12DpBetween() {
         TestShared.install()
-        rule.setContent { TopBar(title = "Delay Due", syncWords = "Saved", onOpenLedger = {}, onBack = {}) }
+        LinearFont.on(2f)
+        try { backAndChips() } finally { LinearFont.off() }
+    }
+
+    // Every length of sync words: the gap is smallest when Back and the chips only just fit on one row.
+    private fun backAndChips() {
+        val full = "Saved on this phone a moment ago"
+        var words by androidx.compose.runtime.mutableStateOf(full.take(1))
+        rule.setContent { TopBar(title = "Delay Due", syncWords = words, onOpenLedger = {}, onBack = {}) }
         val d = rule.density.density
-        val back = rule.onNode(hasText(S("common.back")) and hasClickAction()).fetchSemanticsNode().boundsInRoot
-        for (tag in listOf("chip:signal", "chip:sync")) {
-            val chip = rule.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
-            val sameRow = chip.top < back.bottom && chip.bottom > back.top
-            if (sameRow) assertTrue((chip.left - back.right) / d >= 11.5f, "$tag ${(chip.left - back.right) / d} dp from Back")
+        for (n in 1..full.length) {
+            rule.runOnIdle { words = full.take(n) }
+            val back = rule.onNode(hasText(S("common.back")) and hasClickAction()).fetchSemanticsNode().boundsInRoot
+            for (tag in listOf("chip:signal", "chip:sync")) {
+                val chip = rule.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+                val sameRow = chip.top < back.bottom && chip.bottom > back.top
+                if (sameRow) assertTrue((chip.left - back.right) / d >= 11.5f, "\"${full.take(n)}\": $tag ${(chip.left - back.right) / d} dp from Back")
+            }
         }
     }
 

@@ -126,36 +126,38 @@ internal fun FlightSheet(core: Core, workspace: String, record: JsonObject, onSa
     HintField(S("flight.names"), "", names, { edit("names"); names = it })
     Text(S(if ("names" in fromPaste) "flight.paste_source" else "flight.names_hint"), style = Type.small)
     if (error.isNotEmpty()) ErrorLine(S(error))
-    ActionButton(S("flight.save"), primary = true, enabled = !busy, onClick = save@{
-        val number = flight.trim().uppercase(Locale.ROOT)
-        val scheduledTime = arrivalTime(scheduled)
-        val actualTime = arrivalTime(actual)
-        val people = names.lineSequence().map(String::trim).filter(String::isNotEmpty).toList()
-        val required = record.caseField("state") in listOf("sent", "answered")
-        val timeError = if (required) "flight.invalid_time" else "flight.invalid_draft_time"
-        error = when {
-            (required || number.isNotEmpty()) && !numberPattern.matches(number) -> "flight.invalid_number"
-            (required || date.isNotEmpty()) && parseDay(date) == null -> "flight.invalid_date"
-            (required || scheduledTime.isNotEmpty()) && !validTime(scheduledTime) -> timeError
-            (actualTime.isNotEmpty() || (required && type == "delay")) && !validTime(actualTime) -> timeError
-            people.size > 9 || people.any { it.length > 80 } -> "flight.invalid_names"
-            else -> ""
-        }
-        if (error.isNotEmpty()) return@save
-        val updated = core.updateCase(workspace, record.caseField("id")) { old -> JsonObject(old + buildJsonObject {
-            put("flight_no", number.takeIf(String::isNotEmpty))
-            put("incident_date", date.takeIf(String::isNotEmpty))
-            put("incident_type", type)
-            put("sched_arrival", scheduledTime.takeIf(String::isNotEmpty))
-            put("actual_arrival", actualTime.takeIf(String::isNotEmpty))
-            put("carrier_size", size)
-            put("told_days_before", told)
-            put("chose_refund", refund)
-            put("booking_ref", booking.trim().takeIf(String::isNotEmpty)?.let(::JsonPrimitive) ?: JsonNull)
-            put("passenger_names", if (people.isEmpty()) JsonNull else JsonArray(people.map(::JsonPrimitive)))
-        }) }
-        if (updated != null) onSaved() else error = "cases.save_failed"
-    })
+    Pinned {
+        ActionButton(S("flight.save"), primary = true, enabled = !busy, onClick = save@{
+            val number = flight.trim().uppercase(Locale.ROOT)
+            val scheduledTime = arrivalTime(scheduled)
+            val actualTime = arrivalTime(actual)
+            val people = names.lineSequence().map(String::trim).filter(String::isNotEmpty).toList()
+            val required = record.caseField("state") in listOf("sent", "answered")
+            val timeError = if (required) "flight.invalid_time" else "flight.invalid_draft_time"
+            error = when {
+                (required || number.isNotEmpty()) && !numberPattern.matches(number) -> "flight.invalid_number"
+                (required || date.isNotEmpty()) && parseDay(date) == null -> "flight.invalid_date"
+                (required || scheduledTime.isNotEmpty()) && !validTime(scheduledTime) -> timeError
+                (actualTime.isNotEmpty() || (required && type == "delay")) && !validTime(actualTime) -> timeError
+                people.size > 9 || people.any { it.length > 80 } -> "flight.invalid_names"
+                else -> ""
+            }
+            if (error.isNotEmpty()) return@save
+            val updated = core.updateCase(workspace, record.caseField("id")) { old -> JsonObject(old + buildJsonObject {
+                put("flight_no", number.takeIf(String::isNotEmpty))
+                put("incident_date", date.takeIf(String::isNotEmpty))
+                put("incident_type", type)
+                put("sched_arrival", scheduledTime.takeIf(String::isNotEmpty))
+                put("actual_arrival", actualTime.takeIf(String::isNotEmpty))
+                put("carrier_size", size)
+                put("told_days_before", told)
+                put("chose_refund", refund)
+                put("booking_ref", booking.trim().takeIf(String::isNotEmpty)?.let(::JsonPrimitive) ?: JsonNull)
+                put("passenger_names", if (people.isEmpty()) JsonNull else JsonArray(people.map(::JsonPrimitive)))
+            }) }
+            if (updated != null) onSaved() else error = "cases.save_failed"
+        })
+    }
 }
 
 @Composable

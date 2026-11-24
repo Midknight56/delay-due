@@ -152,14 +152,16 @@ internal fun LetterContents(
     error?.let { ErrorLine(S(it)) }
     // The one orange button of this sheet, last.
     if (letter != null && filled != null) {
-        ActionButton(S("letter.share"), enabled = ready, icon = "ios_share", onClick = {
-            export("letter.share_failed") {
-                val share = Intent(Intent.ACTION_SEND).setType("text/plain")
-                    .putExtra(Intent.EXTRA_SUBJECT, letter.subject)
-                    .putExtra(Intent.EXTRA_TEXT, letter.body)
-                context.startActivity(Intent.createChooser(share, S("letter.share")))
-            }
-        })
+        Pinned {
+            ActionButton(S("letter.share"), enabled = ready, icon = "ios_share", onClick = {
+                export("letter.share_failed") {
+                    val share = Intent(Intent.ACTION_SEND).setType("text/plain")
+                        .putExtra(Intent.EXTRA_SUBJECT, letter.subject)
+                        .putExtra(Intent.EXTRA_TEXT, letter.body)
+                    context.startActivity(Intent.createChooser(share, S("letter.share")))
+                }
+            })
+        }
     }
 }
 

@@ -1,5 +1,6 @@
 package com.midknightltd.delaydue.ui
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -102,7 +103,11 @@ fun CaseScreen(core: Core, workspace: Workspace, screen: Screen.Case, nav: NavSt
     // A case part opens as its own full screen, as on the board: its name as the title, Close in header row 1
     // beside the signal and sync chips, and the whole part in one scroll.
     if (open && record != null && sheet != null && workspaceId != null) {
-        ScreenFrame(title = S(sheet.word), modifier = Modifier.testTag("case-sheet"), onClose = { nav.back() }) {
+        // A task screen: no tab bar; the part's next step (Save flight, Confirm and read, Share) is pinned at the bottom.
+        val pin = remember(sheet) { PinSlot() }
+        ScreenFrame(title = S(sheet.word), modifier = Modifier.testTag("case-sheet"), onClose = { nav.back() }, task = true,
+            bottom = pin.content?.let { step -> { step() } }) {
+                CompositionLocalProvider(LocalPin provides pin) {
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Tokens.gap)) {
                     when (sheet) {
                         CaseSection.Flight -> FlightSheet(core, workspaceId, record) { nav.back() }
@@ -128,6 +133,7 @@ fun CaseScreen(core: Core, workspace: Workspace, screen: Screen.Case, nav: NavSt
                                 }
                             })
                     }
+                }
                 }
         }
     }

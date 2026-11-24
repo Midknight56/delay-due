@@ -95,16 +95,18 @@ internal fun WordsSheet(core: Core, workspace: String, record: JsonObject, showV
     Text(S("words.review"), style = Type.small)
     if (message.isNotEmpty()) Text(S(message), style = Type.small)
     if (busy) Text(S("common.reading"), style = Type.bodyBold)
-    ActionButton(S("words.confirm"), primary = true, enabled = !busy && (words.isNotBlank() || previous.isNotEmpty()), onClick = {
-        busy = true
-        message = ""
-        scope.launch {
-            try {
-                if (core.confirmNotice(workspace, record.caseField("id"), words)) showVerdict()
-                else message = "cases.save_failed"
-            } finally {
-                busy = false
+    Pinned {
+        ActionButton(S("words.confirm"), primary = true, enabled = !busy && (words.isNotBlank() || previous.isNotEmpty()), onClick = {
+            busy = true
+            message = ""
+            scope.launch {
+                try {
+                    if (core.confirmNotice(workspace, record.caseField("id"), words)) showVerdict()
+                    else message = "cases.save_failed"
+                } finally {
+                    busy = false
+                }
             }
-        }
-    })
+        })
+    }
 }

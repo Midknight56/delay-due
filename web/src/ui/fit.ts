@@ -56,3 +56,26 @@ export function useBarHeight<T extends HTMLElement>(name: string) {
     stop.current = () => { off(); clear(); };
   }, [name]);
 }
+
+/**
+ * A title never breaks inside a word: when its longest word is wider than its box (a long word at 320 px with the
+ * largest text), its text size goes down until that word fits. Two words may still wrap between them.
+ */
+export function useFitWord<T extends HTMLElement>() {
+  const stop = useRef<(() => void) | null>(null);
+  return useCallback((el: T | null) => {
+    stop.current?.();
+    stop.current = null;
+    if (!el) return;
+    const ctx = document.createElement('canvas').getContext('2d');
+    stop.current = watch(el, () => {
+      if (!ctx) return;
+      const cs = getComputedStyle(el);
+      const size = parseFloat(cs.fontSize);
+      ctx.font = `${cs.fontWeight} ${size}px ${cs.fontFamily}`;
+      const longest = Math.max(0, ...(el.textContent ?? '').split(/\s+/).map((w) => ctx.measureText(w).width));
+      const room = el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+      if (longest > room && room > 0) el.style.setProperty('font-size', `${Math.floor(size * room / longest * 0.98)}px`, 'important');
+    });
+  }, []);
+}
