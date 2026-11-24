@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -77,7 +78,9 @@ internal fun iconVector(key: String, color: Color): ImageVector? {
 fun AppIcon(name: String, tint: Color, modifier: Modifier = Modifier, fill: Boolean = false, size: TextUnit = 22.sp) {
     val key = if (fill && IconPaths.containsKey("$name-fill")) "$name-fill" else name
     val vector = iconVector(key, tint) ?: return
-    val side = with(LocalDensity.current) { size.toDp() }
+    // The board: half the size stays, half grows with the phone's text size (22 sp: 22 dp, then 33 dp at 200%).
+    val half = size.value / 2
+    val side = (half + half * LocalDensity.current.fontScale).dp
     Image(
         painter = rememberVectorPainter(vector),
         contentDescription = null,
@@ -193,9 +196,9 @@ fun BottomBar(
     onSelect: (MainTab) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    // A label grows with the phone's font size up to 1.2 times, so a long label still fits a 320 dp phone.
+    // A label grows with the phone's font size up to 1.1 times, so a long bold label still fits a 320 dp phone.
     val scale = LocalDensity.current.fontScale
-    val label = Type.smallBold.let { it.copy(fontSize = it.fontSize * (minOf(scale, 1.2f) / scale)) }
+    val label = Type.smallBold.let { it.copy(fontSize = it.fontSize * (minOf(scale, 1.1f) / scale)) }
     Column(modifier = modifier.fillMaxWidth().background(Tokens.p.surface)) {
         Spacer(Modifier.fillMaxWidth().height(Tokens.hairline).background(Tokens.p.hair))
         Row(
@@ -355,14 +358,18 @@ fun ListRow(
     onClick: (() -> Unit)? = null,
     chevron: Boolean = onClick != null,
     divider: Boolean = false,
+    enabled: Boolean = true,
 ) {
-    Column(modifier = modifier.fillMaxWidth()) {
-        if (divider) Spacer(Modifier.padding(start = Tokens.edge).fillMaxWidth().height(Tokens.hairline).background(Tokens.p.hair))
+    // 6 dp above and below each row: the tap areas of two rows sit 12 dp apart, with the hairline in the gap.
+    Column(modifier = modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+        if (divider) Spacer(Modifier.padding(start = Tokens.edge).offset(y = (-6).dp).fillMaxWidth().height(Tokens.hairline).background(Tokens.p.hair))
+        val off = onClick != null && !enabled
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 56.dp)
-                .then(if (onClick != null) Modifier.semantics(mergeDescendants = true) { role = Role.Button }.clickable(onClick = onClick) else Modifier)
+                .then(if (off) Modifier.background(Tokens.p.raised).dashedEdge(Tokens.p.line, Tokens.corner) else Modifier)
+                .then(if (onClick != null) Modifier.semantics(mergeDescendants = true) { role = Role.Button }.clickable(enabled = enabled, onClick = onClick) else Modifier)
                 .padding(horizontal = Tokens.edge, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Tokens.gap),

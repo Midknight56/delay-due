@@ -101,7 +101,7 @@ internal fun LetterContents(
             ActionButton(S(label), onClick = { open(target) })
         }
         // Edit, Copy and PDF side by side when each has room for its icon and word; under each other otherwise.
-        LetterActions { cell ->
+        ButtonGroup(3) { cell ->
         ActionButton(S(if (editing) "common.done" else "letter.edit"), onClick = { editing = !editing }, modifier = cell,
             kind = ActionKind.Second, enabled = filled.canExport, icon = if (editing) "check" else "edit")
         ActionButton(S("letter.copy"), kind = ActionKind.Second, modifier = cell, icon = "content_copy", enabled = ready, onClick = {
@@ -163,13 +163,3 @@ internal fun LetterContents(
     }
 }
 
-@Composable
-private fun LetterActions(content: @Composable (Modifier) -> Unit) {
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        // About 120 dp a button at normal text: 16 + icon 22 + 8 + the longest word + 16, grown with the font size.
-        val sideBySide = maxWidth / 3 >= 120.dp * LocalDensity.current.fontScale
-        if (sideBySide) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
-            content(Modifier.weight(1f))
-        } else Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Tokens.gap)) { content(Modifier) }
-    }
-}

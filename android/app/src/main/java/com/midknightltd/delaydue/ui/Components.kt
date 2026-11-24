@@ -1,5 +1,8 @@
 package com.midknightltd.delaydue.ui
 
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -554,8 +557,9 @@ fun <T> ChoiceRow(
                         .padding(horizontal = 14.dp, vertical = Tokens.inner),
                     contentAlignment = Alignment.Center
                 ) {
+                    // The chosen chip: a check icon before the words (the words stay the option's own).
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        if (chosen) CheckMark(Tokens.p.mainText)
+                        if (chosen) Box(Modifier.testTag("chip-check")) { AppIcon("check", tint = Tokens.p.mainText, size = 16.sp) }
                         Text(
                             text = title,
                             style = Type.smallBold,
@@ -565,20 +569,6 @@ fun <T> ChoiceRow(
                 }
             }
         }
-    }
-}
-
-// A drawn check mark for a chosen chip. The chip's own semantics say "selected", so the mark adds no words.
-@Composable
-private fun CheckMark(color: Color) {
-    Canvas(modifier = Modifier.size(14.dp).testTag("chip-check")) {
-        val path = Path().apply {
-            moveTo(size.width * 0.12f, size.height * 0.52f)
-            lineTo(size.width * 0.40f, size.height * 0.80f)
-            lineTo(size.width * 0.88f, size.height * 0.22f)
-        }
-        drawPath(path, color, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx(),
-            cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
     }
 }
 
@@ -641,9 +631,26 @@ fun PalSwitch(
 
 @Composable
 fun AppMark(size: Dp = 28.dp, modifier: Modifier = Modifier) {
-    androidx.compose.foundation.Image(
-        painter = androidx.compose.ui.res.painterResource(com.midknightltd.delaydue.R.drawable.ic_launcher_foreground),
-        contentDescription = null,
-        modifier = modifier.size(size),
-    )
+    // The app icon as a tile, as a home screen shows it: the icon's back layer fills a rounded square and the front
+    // layer is drawn at 1.5 times (108 / 72), so its safe zone fills the tile.
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val back = androidx.compose.runtime.remember(context) {
+        (androidx.core.content.ContextCompat.getDrawable(context, com.midknightltd.delaydue.R.mipmap.ic_launcher)
+            as? android.graphics.drawable.AdaptiveIconDrawable)?.background
+    }
+    Box(
+        modifier = modifier.size(size).clip(RoundedCornerShape(size * 0.22f)).drawBehind {
+            back?.let { d ->
+                d.setBounds(0, 0, this.size.width.toInt(), this.size.height.toInt())
+                drawIntoCanvas { c -> d.draw(c.nativeCanvas) }
+            }
+        },
+        contentAlignment = Alignment.Center,
+    ) {
+        androidx.compose.foundation.Image(
+            painter = androidx.compose.ui.res.painterResource(com.midknightltd.delaydue.R.drawable.ic_launcher_foreground),
+            contentDescription = null,
+            modifier = Modifier.requiredSize(size * 1.5f),
+        )
+    }
 }

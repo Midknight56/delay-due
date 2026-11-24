@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -166,9 +167,9 @@ class FrameTest {
         assertTrue((bar.bottom - chip.bottom) / d >= 11.5f, "${(bar.bottom - chip.bottom) / d} dp under the sync chip")
     }
 
-    // At the largest font size a tab label grows to 1.2 times, no more, so a long label still fits a 320 dp phone.
+    // At the largest font size a tab label grows to 1.1 times (1.2 left a bold "Policy" 6 dp inside its tab), no more, so a long label still fits a 320 dp phone.
     @Config(qualifiers = "w320dp-h640dp", fontScale = 2f)
-    @Test fun aTabLabelGrowsNoMoreThan1Point2Times() {
+    @Test fun aTabLabelGrowsNoMoreThan1Point1Times() {
         TestShared.install()
         rule.setContent { BottomBar(current = MainTab.Home, onSelect = {}) }
         val results = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
@@ -176,7 +177,36 @@ class FrameTest {
             .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult) { assertTrue(it(results)) }
         val style = results.single().layoutInput.style
         val scale = results.single().layoutInput.density.fontScale
-        assertTrue(style.fontSize.value * scale <= 14f * 1.2f + 0.01f, "label at ${style.fontSize.value * scale} sp")
+        assertTrue(style.fontSize.value * scale <= 14f * 1.1f + 0.01f, "label at ${style.fontSize.value * scale} sp")
+    }
+
+    // Two rows in one card: their tap areas 12 dp apart (the hairline in the gap); an off row cannot be pressed.
+    @Test fun rowsInACardAre12DpApartAndAnOffRowIsOff() {
+        TestShared.install()
+        rule.setContent {
+            ListCard {
+                ListRow(name = "Export", onClick = {})
+                ListRow(name = "Import", onClick = {}, divider = true, enabled = false)
+            }
+        }
+        val d = rule.density.density
+        val a = rule.onNode(hasText("Export") and hasClickAction()).fetchSemanticsNode().boundsInRoot
+        val b = rule.onNode(hasText("Import") and hasClickAction()).assertIsNotEnabled().fetchSemanticsNode().boundsInRoot
+        assertTrue((b.top - a.bottom) / d >= 11.5f, "rows ${(b.top - a.bottom) / d} dp apart")
+    }
+
+    // Back and the sync chip share header row 1: at least 12 dp between them, at 320 dp with the largest text.
+    @Config(qualifiers = "w320dp-h640dp", fontScale = 2f)
+    @Test fun backAndTheChipsKeep12DpBetween() {
+        TestShared.install()
+        rule.setContent { TopBar(title = "Delay Due", syncWords = "Saved", onOpenLedger = {}, onBack = {}) }
+        val d = rule.density.density
+        val back = rule.onNode(hasText(S("common.back")) and hasClickAction()).fetchSemanticsNode().boundsInRoot
+        for (tag in listOf("chip:signal", "chip:sync")) {
+            val chip = rule.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+            val sameRow = chip.top < back.bottom && chip.bottom > back.top
+            if (sameRow) assertTrue((chip.left - back.right) / d >= 11.5f, "$tag ${(chip.left - back.right) / d} dp from Back")
+        }
     }
 
     @Test fun aClosedScreenTakesItsBackAway() {

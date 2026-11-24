@@ -126,6 +126,10 @@ class JudgeWalkTest {
     @Test @Config(qualifiers = "w1280dp-h800dp")
     fun judgeWalkAtDesktopSize() = walk()
 
+    // 390 x 844 is the most common phone size. A case part shown as a small dialog never went idle here.
+    @Test @Config(qualifiers = "w390dp-h844dp")
+    fun judgeWalkAtCommonPhoneSize() = walk()
+
     private fun walk() {
         val rawNotice = "$practiceName\n$practiceCode\n$practiceReason"
         val booking = "ZZ123\n$practiceDay\n$practiceSchedule\n$practiceCode\n$practiceName"

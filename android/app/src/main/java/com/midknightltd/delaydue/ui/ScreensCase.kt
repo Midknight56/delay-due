@@ -58,9 +58,8 @@ fun CaseScreen(core: Core, workspace: Workspace, screen: Screen.Case, nav: NavSt
     var requesting by remember { mutableStateOf(false) }
     var written by remember(workspaceId, workspace.ownerUid, screen.id) { mutableStateOf<WrittenLetter?>(null) }
     var writing by remember(workspaceId, workspace.ownerUid, screen.id) { mutableStateOf(false) }
-    val tag = Modifier.testTag("case-screen")
-    ScreenFrame(title = S("case.title"), onBack = { nav.back() },
-        modifier = if (sheet == null) tag else tag.clearAndSetSemantics {}) {
+    val open = record != null && sheet != null && workspaceId != null && preview == null
+    if (!open) ScreenFrame(title = S("case.title"), onBack = { nav.back() }, modifier = Modifier.testTag("case-screen")) {
         if (record == null) {
             Text(S("case.missing"), style = Type.body)
         } else {
@@ -100,15 +99,11 @@ fun CaseScreen(core: Core, workspace: Workspace, screen: Screen.Case, nav: NavSt
             }
         }
     }
-    if (record != null && sheet != null && workspaceId != null && preview == null) {
-        ThemedDialog(
-            onDismissRequest = { nav.back() },
-            modifier = Modifier.testTag("case-sheet"),
-            title = { Text(S(sheet.word), style = Type.title) },
-            confirmButton = { QuietButton(S("common.close"), onClick = { nav.back() }) },
-            text = {
-                Column(Modifier.fillMaxWidth().heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+    // A case part opens as its own full screen, as on the board: its name as the title, Close in header row 1
+    // beside the signal and sync chips, and the whole part in one scroll.
+    if (open && record != null && sheet != null && workspaceId != null) {
+        ScreenFrame(title = S(sheet.word), modifier = Modifier.testTag("case-sheet"), onClose = { nav.back() }) {
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Tokens.gap)) {
                     when (sheet) {
                         CaseSection.Flight -> FlightSheet(core, workspaceId, record) { nav.back() }
                         CaseSection.Words -> WordsSheet(core, workspaceId, record) { nav.replaceCaseSheet(screen.copy(sheet = CaseSection.Verdict)) }
@@ -134,8 +129,7 @@ fun CaseScreen(core: Core, workspace: Workspace, screen: Screen.Case, nav: NavSt
                             })
                     }
                 }
-            },
-        )
+        }
     }
 }
 

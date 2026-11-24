@@ -150,9 +150,13 @@ internal fun VerdictSheet(core: Core, workspace: String, record: JsonObject, req
             changing = false
         })
     }
-    QuietButton(S("verdict.why"), onClick = { why = !why })
-    if (!pick) QuietButton(S("verdict.change"), onClick = { changing = true })
-    if (notice && cloud == null && core.secondReaderEnabled()) QuietButton(S("verdict.second"), enabled = !waiting, onClick = requestReview)
+    // Why and Change answer side by side as outlined buttons, then Second reader full width (the board's layout).
+    ButtonGroup(if (pick) 1 else 2) { cell ->
+        ActionButton(S("verdict.why"), onClick = { why = !why }, modifier = cell, kind = ActionKind.Second)
+        if (!pick) ActionButton(S("verdict.change"), onClick = { changing = true }, modifier = cell, kind = ActionKind.Second)
+    }
+    if (notice && cloud == null && core.secondReaderEnabled()) ActionButton(S("verdict.second"), onClick = requestReview,
+        kind = ActionKind.Second, enabled = !waiting, icon = if (waiting) "cloud_off" else null)
     if (waiting) ChipView(S("verdict.waiting"), ChipKind.Waiting)
     if (job?.status == JobStatus.FAILED && cloud == null && job.lastError != "declined") Text(S("verdict.second_failed"), style = Type.small)
     if (why) VerdictRules(amount?.amounts?.singleOrNull())

@@ -1,5 +1,7 @@
 package com.midknightltd.delaydue.ui
 
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -109,16 +111,19 @@ enum class StepMark { Done, Wait, Todo }
 internal fun StepRow(name: String, state: String, mark: StepMark, first: Boolean, last: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val p = Tokens.p
     val markX = Tokens.edge + 14.dp
-    Column(Modifier.fillMaxWidth()) {
-        if (!first) Box(Modifier.padding(start = Tokens.edge + 36.dp).fillMaxWidth().height(Tokens.hairline).background(p.hair))
+    // 6 dp above and below each step, as the kit's list rows: two tap areas sit 12 dp apart, the hairline in the gap.
+    // The joining line is drawn over the whole step, gap included, so it stays unbroken.
+    Column(
+        Modifier.fillMaxWidth().drawBehind {
+            val x = markX.toPx()
+            val top = if (first) size.height / 2 else 0f
+            val bottom = if (last) size.height / 2 else size.height
+            if (top < bottom) drawLine(p.line, Offset(x, top), Offset(x, bottom), strokeWidth = 2.dp.toPx())
+            if (!first) drawLine(p.hair, Offset((Tokens.edge + 36.dp).toPx(), 0f), Offset(size.width, 0f), strokeWidth = Tokens.hairline.toPx())
+        }.padding(vertical = 6.dp),
+    ) {
         Row(
             modifier.fillMaxWidth().heightIn(min = 56.dp)
-                .drawBehind {
-                    val x = markX.toPx()
-                    val top = if (first) size.height / 2 else 0f
-                    val bottom = if (last) size.height / 2 else size.height
-                    if (top < bottom) drawLine(p.line, Offset(x, top), Offset(x, bottom), strokeWidth = 2.dp.toPx())
-                }
                 .clickable(role = Role.Button, onClick = onClick)
                 .padding(horizontal = Tokens.edge, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -146,5 +151,20 @@ internal fun StepRow(name: String, state: String, mark: StepMark, first: Boolean
             }
             AppIcon("chevron_right", tint = p.secondText)
         }
+    }
+}
+
+/**
+ * A row of equal buttons that wraps, as the board's button groups (each about 110 x the text size wide): side by side
+ * while each gets about 120 dp at normal text (16 + icon 22 + 8 + the longest word + 16), grown with the font size;
+ * else one under another, full width.
+ */
+@Composable
+internal fun ButtonGroup(count: Int, content: @Composable (Modifier) -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val sideBySide = maxWidth / count >= 120.dp * LocalDensity.current.fontScale
+        if (sideBySide) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+            content(Modifier.weight(1f))
+        } else Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Tokens.gap)) { content(Modifier) }
     }
 }
