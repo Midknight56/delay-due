@@ -37,7 +37,7 @@ private struct ReminderForm: View {
       if dates.claim != nil || dates.answer != nil {
         Button(S.t("reminders.calendar"), action: exportCalendar).buttonStyle(.sandbagSecond)
       }
-      if let sent = row.sentOn { dateLine("reminders.sent_on", day: sent) }
+      if let sent = row.sentLine { ReminderSentLine(state: row.state, sent: sent) }
       if let answered = row.answeredOn { dateLine("reminders.answered_on", day: answered) }
       if let receipt = row.reminderDates.receipt, row.sentOn != nil {
         dateAction(.received, action: "reminders.save_received", day: receipt).id(receipt)
@@ -91,7 +91,17 @@ private struct ReminderForm: View {
   }
 }
 
-private struct ReminderDateAction: View {
+struct ReminderSentLine: View {
+  let state: String
+  let sent: String
+
+  var body: some View {
+    Text(S.t("cases.state_\(state)")).font(T.smallBold).accessibilityIdentifier("reminders.case_state")
+    Text(sent).font(T.small).accessibilityIdentifier("reminders.sent_on")
+  }
+}
+
+struct ReminderDateAction: View {
   let label: String
   let action: String
   @State var day: String
@@ -107,6 +117,7 @@ private struct ReminderDateAction: View {
 struct ReminderDayPicker: View {
   let label: String
   @Binding var day: String
+  @Environment(\.dynamicTypeSize) private var textSize
 
   private var calendar: Calendar {
     var calendar = Calendar(identifier: .gregorian)
@@ -123,10 +134,18 @@ struct ReminderDayPicker: View {
     } set: { date in
       day = Dates.today(date)
     }
-    DatePicker(label, selection: selection, displayedComponents: .date)
+    let picker = DatePicker(label, selection: selection, displayedComponents: .date)
       .environment(\.calendar, calendar)
       .environment(\.timeZone, calendar.timeZone)
       .font(T.body)
+    if textSize.isAccessibilitySize {
+      VStack(alignment: .leading, spacing: T.space.snug) {
+        Text(label).font(T.body).accessibilityHidden(true)
+        picker.labelsHidden()
+      }
+    } else {
+      picker
+    }
   }
 }
 

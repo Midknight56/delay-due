@@ -11,6 +11,7 @@ struct CaseReadsTests {
   static let quote = "Crew scheduling error"
   static let notice = "Sample Person\nQ4H7T2\nBooking code ABCDEF\n\(quote)"
   static let read = #"{"class":"control","quote":"Crew scheduling error"}"#
+  static let claim = #"{"subject":"Claim for {{BOOKING}}","body":"I request {{AMOUNT}} under section {{SECTION}}.\n{{NAME}}\n$900 and section 19(1)"}"#
 
   static func flight(_ type: String = "delay", actual: String = "17:20") -> FlightForm {
     var form = FlightForm()
@@ -32,6 +33,13 @@ struct CaseReadsTests {
     app.answerEligibility(adult: true, country: "CA")
     app.remoteFresh = true
     app.setCloudHelp(true)
+  }
+
+  static func letterFlight() -> FlightForm {
+    var form = flight()
+    form.booking = "QXBRTM"
+    form.names = "Ada Renter"
+    return form
   }
 
   func filledCase(_ rig: Rig) throws -> String {
@@ -137,7 +145,7 @@ struct CaseReadsTests {
     let request = try #require(rig.app.secondRequest(id))
     for secret in ["Q4H7T2", "Sample Person", "ABCDEF"] { #expect(!request.text.contains(secret), "\(secret)") }
     #expect(request.text.contains(Self.quote))
-    #expect(await rig.app.queueSecond(id, request), "offline, the read waits in the queue")
+    #expect(await rig.app.queueSecondReader(id, request), "offline, the read waits in the queue")
     let job = try #require(rig.app.jobs.first)
     #expect(job.kind == "second_reader" && job.isApproved)
     for secret in ["Q4H7T2", "Sample Person", "ABCDEF"] { #expect(!job.payload.contains(secret), "\(secret)") }
@@ -154,7 +162,7 @@ struct CaseReadsTests {
     #expect(await rig.app.confirmNotice(id, Self.quote))
     let request = try #require(rig.app.secondRequest(id))
     #expect(rig.app.recordSend(request), "Send on the sheet logs the exact text")
-    #expect(await rig.app.queueSecond(id, request))
+    #expect(await rig.app.queueSecondReader(id, request))
     rig.app.setOnline(true)
     await rig.app.runQueue()
     let stored = try #require(rig.app.store.records["cases/\(id)"])
@@ -175,7 +183,7 @@ struct CaseReadsTests {
     #expect(await rig.app.confirmNotice(id, Self.quote))
     let request = try #require(rig.app.secondRequest(id))
     #expect(rig.app.recordSend(request), "Send on the sheet logs the exact text")
-    #expect(await rig.app.queueSecond(id, request))
+    #expect(await rig.app.queueSecondReader(id, request))
     rig.app.setOnline(true)
     await rig.app.runQueue()
     #expect(rig.app.store.records["cases/\(id)"]?["cloud_read"]?["class"] == .string("safety"))
@@ -194,10 +202,79 @@ struct CaseReadsTests {
     await rig.app.registerCaseJobs()
     let id = try filledCase(rig)
     #expect(await rig.app.confirmNotice(id, Self.quote))
-    #expect(await rig.app.queueSecond(id, try #require(rig.app.secondRequest(id))))
+    #expect(await rig.app.queueSecondReader(id, try #require(rig.app.secondRequest(id))))
     rig.app.setOnline(true)
     await rig.app.runQueue()
     #expect(rig.backend.requests.count == 1, "only the device read ran")
     #expect(rig.app.store.records["cases/\(id)"]?["cloud_read"] == .null)
+  }
+
+  @Test func theLetterSendsOnlyItsReviewedFactsAndFillsOnThePhone() async throws {
+    let rig = Rig(steps: [.answer(Self.read, source: .onDevice)])
+    defer { rig.fixture.cleanUp() }
+    enableCloud(rig.app)
+    let id = try #require(rig.app.newCase())
+    #expect(rig.app.saveFlight(id, Self.letterFlight()) == nil)
+    #expect(await rig.app.confirmNotice(id, Self.quote + "\nBoarding started later."))
+    let row = try #require(rig.app.caseRow(id))
+    let request = try #require(rig.app.letterRequest(id))
+    let facts: JSONValue = .object([
+      "flight_no": .string("ZZ123"), "date": .string("2026-11-23"), "delay_minutes": .number(380),
+      "class": .string("control"), "quote": .string(Self.quote), "amount": .number(700),
+      "sections": .array([.string("19(1)")]), "pack_name": .string(CaseTables.pack.name),
+    ])
+    let template = try String(contentsOf: Rig.sharedURL.appending(path: "prompts/f6_letter.txt"), encoding: .utf8)
+    let exactFacts = facts.serialized()
+    #expect(request.text.contains(template.trimmingCharacters(in: .newlines).replacingOccurrences(of: "{facts}", with: exactFacts)))
+    #expect(request.feature == "f6_letter" && request.title == "Claim letter")
+    #expect(request.modelName == rig.app.config.modelList(ModelLists.heavyKey).first)
+    #expect((await rig.app.writeLetter(id, request)).short)
+    #expect(rig.backend.requests.count == 1)
+
+    rig.backend.push(.answer(Self.claim, source: .inCloud, model: request.modelName))
+    #expect(rig.app.recordSend(request))
+    let written = await rig.app.writeLetter(id, request)
+    let sent = try #require(rig.backend.requests.last)
+    #expect(sent.prompt == request.text && sent.files.isEmpty)
+    #expect(sent.route.cloudModel == request.modelName)
+    for personal in ["Ada Renter", "QXBRTM", "Boarding started later."] {
+      #expect(!sent.prompt.contains(personal))
+    }
+    #expect(rig.app.payloads.first?.displayText == sent.prompt)
+    #expect(!written.short)
+    let letter = fillCaseLetter(row, try #require(written.draft))
+    #expect(letter.canExport && letter.subject == "Claim for QXBRTM")
+    #expect(letter.body.contains("I request $700 under section 19(1).\nAda Renter"))
+    #expect(letter.body.components(separatedBy: "19(1)").count == 2)
+    #expect(!letter.body.contains("$900"))
+    let another = try #require(rig.app.letterRequest(id))
+    #expect((await rig.app.writeLetter(id, another)).short)
+    #expect(rig.backend.requests.count == 2, "another preview needs its own Send")
+  }
+
+  @Test func invalidLetterAnswersAndLossOfSignalUseTheShortLetter() async throws {
+    let rig = Rig()
+    defer { rig.fixture.cleanUp() }
+    enableCloud(rig.app)
+    let id = try filledCase(rig)
+    let invalid = [
+      #"{"subject":"Claim for {{BOOKING}}","body":"{{NAME}} {{AMOUNT}} {{SECTION}}","extra":true}"#,
+      #"{"subject":"Claim for {{BOOKING}}","body":"{{NAME}}"}"#,
+      #"{"subject":"Flight-delay claim {{BOOKING}}","body":"{{NAME}} {{AMOUNT}} {{SECTION}}"}"#,
+      "I cannot write this letter.",
+    ]
+    for answer in invalid {
+      let request = try #require(rig.app.letterRequest(id))
+      rig.backend.push(.answer(answer, source: .inCloud, model: request.modelName))
+      #expect(rig.app.recordSend(request))
+      #expect((await rig.app.writeLetter(id, request)).short)
+      #expect(rig.backend.requests.last?.prompt == request.text)
+    }
+    let request = try #require(rig.app.letterRequest(id))
+    #expect(rig.app.recordSend(request))
+    rig.app.setOnline(false)
+    #expect(rig.app.letterRequest(id) == nil)
+    #expect((await rig.app.writeLetter(id, request)).short)
+    #expect(rig.backend.requests.count == invalid.count)
   }
 }

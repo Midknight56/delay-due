@@ -42,7 +42,7 @@ nonisolated struct PersonalScan: @unchecked Sendable {
   func finding(_ text: String, values: [String] = []) -> String? {
     if values.contains(where: { PersonalMatch.contains($0, in: text) }) { return "value" }
     if PersonalMatch.finds(Self.email, in: text) { return "email" }
-    if PersonalMatch.finds(Self.phone, in: text) { return "phone" }
+    if Self.hasPhone(text) { return "phone" }
     return codes.first { PersonalMatch.finds($0.regex, allow: $0.allow, in: text) }?.name
   }
 
@@ -54,4 +54,24 @@ nonisolated struct PersonalScan: @unchecked Sendable {
   private static let email = try! NSRegularExpression(pattern: #"[A-Za-z0-9_.+-]+@[A-Za-z0-9_-]+\.[A-Za-z0-9_.]+"#)
   // The shared rule (shared/logic/personalScan.ts): 10 or more digits with only spaces, dots, brackets or hyphens.
   private static let phone = try! NSRegularExpression(pattern: #"\+?[0-9](?:[\s.()-]*[0-9]){9,}"#)
+  // A whole record id, as the kit's hasPhone (web/src/phoneScan.ts): a UUID or the kit's 26 character id.
+  private static let recordToken = try! NSRegularExpression(pattern: #"[\p{L}\p{Nd}-]+"#)
+  private static let recordId = try! NSRegularExpression(
+    pattern: #"^(?:[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|[0-9A-HJKMNP-TV-Z]{26})$"#)
+
+  /// The phone rule with each whole record id swapped for a separator the phone pattern cannot cross. Only the phone
+  /// check sees the swap; values, email and codes read the original text.
+  static func hasPhone(_ text: String) -> Bool {
+    let source = text as NSString
+    var cut = ""
+    var at = 0
+    for token in recordToken.matches(in: text, range: NSRange(location: 0, length: source.length)) {
+      let word = source.substring(with: token.range)
+      guard recordId.firstMatch(in: word, range: NSRange(location: 0, length: (word as NSString).length)) != nil else { continue }
+      cut += source.substring(with: NSRange(location: at, length: token.range.location - at)) + "\u{0}"
+      at = token.range.location + token.range.length
+    }
+    cut += source.substring(from: at)
+    return PersonalMatch.finds(phone, in: cut)
+  }
 }

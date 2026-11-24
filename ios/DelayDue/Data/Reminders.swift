@@ -3,6 +3,10 @@ import Foundation
 import HybridKit
 
 extension DelayCase {
+  var sentLine: String? {
+    sentOn.map { S.t("reminders.sent_on") + " " + Dates.medium($0) }
+  }
+
   var reminderDates: ReminderDates {
     ReminderDates(incident: incidentDate, sent: sentOn, received: receivedOn, answered: answeredOn)
   }

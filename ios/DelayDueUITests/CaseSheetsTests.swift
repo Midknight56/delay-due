@@ -71,6 +71,72 @@ final class CaseSheetsTests: XCTestCase {
     shot("S04-case-verdict")
   }
 
+  func testTheClaimLetterUsesTheVerdictAndSavesTheSentDate() {
+    let app = launch("-seed", "-uiTest", "letterCase")
+    let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "ZZ123")).firstMatch
+    XCTAssertTrue(row.waitForExistence(timeout: 5))
+    tapDown(app, row)
+    tapDown(app, app.buttons["case.words"])
+    let words = app.textViews["words.text"]
+    XCTAssertTrue(words.waitForExistence(timeout: 5))
+    words.tap()
+    words.typeText("Crew scheduling error")
+    tapDown(app, app.buttons["words.confirm"])
+    XCTAssertTrue(app.staticTexts["verdict.amount"].waitForExistence(timeout: 10))
+    XCTAssertEqual(app.staticTexts["verdict.amount"].label, "$700")
+    XCTAssertEqual(app.staticTexts["verdict.minutes"].label, "6 h 20 min late")
+    app.buttons["Close"].tap()
+
+    tapDown(app, app.buttons["case.letter"])
+    let write = app.buttons["letter.write"]
+    XCTAssertTrue(write.waitForExistence(timeout: 5))
+    write.tap()
+    XCTAssertTrue(app.staticTexts["Claim letter"].waitForExistence(timeout: 5))
+    let payload = app.staticTexts["up.payload"]
+    XCTAssertTrue(payload.exists)
+    XCTAssertTrue(payload.label.contains("Crew scheduling error"))
+    XCTAssertFalse(payload.label.contains("Ada Renter"))
+    XCTAssertFalse(payload.label.contains("QXBRTM"))
+    app.buttons["up.send"].tap()
+    let body = app.staticTexts["letter.body"]
+    XCTAssertTrue(body.waitForExistence(timeout: 5))
+    XCTAssertTrue(body.label.contains("$700 under section 19(1)."))
+    XCTAssertTrue(body.label.contains("Ada Renter"))
+    XCTAssertFalse(body.label.contains("$900"))
+    XCTAssertEqual(body.label.components(separatedBy: "19(1)").count, 2)
+    XCTAssertEqual(app.staticTexts["letter.subject"].label, "Claim for QXBRTM")
+    shot("S09-letter-claim")
+
+    tapDown(app, app.buttons["letter.edit"])
+    XCTAssertTrue(app.textViews["letter.body"].exists)
+    tapDown(app, app.buttons["letter.edit"])
+    tapDown(app, app.buttons["letter.copy"])
+    XCTAssertTrue(app.staticTexts["Letter copied."].waitForExistence(timeout: 5))
+    XCTAssertTrue(app.buttons["letter.share"].isEnabled)
+    XCTAssertTrue(app.buttons["letter.pdf"].isEnabled)
+    tapDown(app, app.buttons["reminders.mark_sent"])
+    let sent = app.staticTexts["reminders.sent_on"]
+    XCTAssertTrue(sent.waitForExistence(timeout: 5))
+    XCTAssertEqual(app.staticTexts["reminders.case_state"].label, "Sent")
+    let format = DateFormatter()
+    format.timeZone = .gmt
+    format.dateStyle = .medium
+    XCTAssertTrue(sent.label.contains(format.string(from: .now)), sent.label)
+    let saved = sent.label
+    app.buttons["Close"].tap()
+
+    tapDown(app, app.buttons["case.reminders"])
+    let reminderSent = app.staticTexts["reminders.sent_on"]
+    XCTAssertTrue(reminderSent.waitForExistence(timeout: 5))
+    XCTAssertEqual(reminderSent.label, saved)
+    XCTAssertEqual(app.staticTexts["reminders.case_state"].label, "Sent")
+    tapDown(app, app.buttons["Add to calendar"])
+    let save = app.buttons["Save"]
+    XCTAssertTrue(save.waitForExistence(timeout: 5))
+    save.tap()
+    XCTAssertTrue(save.waitForNonExistence(timeout: 10))
+  }
+
   private func tapDown(_ app: XCUIApplication, _ element: XCUIElement) {
     for _ in 0..<6 where !element.isHittable { app.swipeUp() }
     element.tap()

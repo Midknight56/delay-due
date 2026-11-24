@@ -71,7 +71,7 @@ struct CaseScreen: View {
     case .verdict: VerdictWords.status(record)
     case .evidence: app.evidenceSummary(record.id)
     case .reminders: app.reminderSummary(record)
-    case .letter: nil
+    case .letter: record.sentLine
     }
   }
 }

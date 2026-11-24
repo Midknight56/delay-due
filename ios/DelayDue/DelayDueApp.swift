@@ -65,6 +65,7 @@ struct RootView: View {
   @Environment(AppModel.self) private var app
   @Environment(Nav.self) private var nav
   @State private var launched = false
+  @State private var writtenLetter: WrittenLetter?
 
   var body: some View {
     @Bindable var nav = nav
@@ -89,11 +90,15 @@ struct RootView: View {
     .background(T.p.background.ignoresSafeArea())
     .frame(maxWidth: Launch.value("-width").flatMap(Double.init).map { CGFloat($0) } ?? .infinity)
     .fullScreenCover(item: $nav.sheet) { sheet in
-      SheetHost(sheet: sheet)
+      SheetHost(sheet: sheet, writtenLetter: $writtenLetter)
         .environment(app).environment(nav)
         .preferredColorScheme(T.p.hasDark ? nil : .light)
         .tint(T.p.accent)
     }
+    .onChange(of: nav.caseId) { writtenLetter = nil }
+    .onChange(of: app.workspace?.createdAt) { writtenLetter = nil }
+    .onChange(of: app.defaults.string(forKey: AppModel.ownerKey)) { writtenLetter = nil }
+    .onChange(of: app.accountSwitching) { if app.accountSwitching { writtenLetter = nil } }
     .onAppear {
       guard !launched else { return }
       launched = true

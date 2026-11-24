@@ -43,6 +43,39 @@ final class CaseExtrasWalkTests: XCTestCase {
     XCTAssertTrue(app.buttons["tab.more"].waitForExistence(timeout: 5))
   }
 
+  func testTheOfflineShortLetterWithNoQuoteBlocksExport() {
+    let app = launch("-offline", "-seed", "-uiTest", "letterCase", "-modelMissing")
+    let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "ZZ123")).firstMatch
+    XCTAssertTrue(row.waitForExistence(timeout: 5))
+    tapDown(app, row)
+    tapDown(app, app.buttons["case.words"])
+    let words = app.textViews["words.text"]
+    XCTAssertTrue(words.waitForExistence(timeout: 5))
+    XCTAssertFalse(app.buttons["Photo"].exists)
+    words.tap()
+    words.typeText("The flight arrived late.")
+    tapDown(app, app.buttons["words.confirm"])
+    XCTAssertTrue(app.staticTexts["Cannot tell. Pick the class yourself."].waitForExistence(timeout: 10))
+    app.buttons["Close"].tap()
+
+    tapDown(app, app.buttons["case.letter"])
+    let write = app.buttons["letter.write"]
+    XCTAssertTrue(write.waitForExistence(timeout: 5))
+    write.tap()
+    XCTAssertTrue(app.staticTexts["This is the short letter."].waitForExistence(timeout: 5))
+    shot("S09-letter-offline")
+    XCTAssertTrue(app.staticTexts["Check the amount on Verdict."].exists)
+    XCTAssertTrue(app.staticTexts["Check the section on Verdict."].exists)
+    for key in ["letter.copy", "letter.share", "letter.pdf"] {
+      let button = app.buttons[key]
+      XCTAssertTrue(button.exists)
+      XCTAssertFalse(button.isEnabled)
+    }
+    tapDown(app, app.buttons["letter.open_verdict"])
+    XCTAssertTrue(app.staticTexts["Cannot tell. Pick the class yourself."].waitForExistence(timeout: 5))
+    XCTAssertEqual(app.staticTexts["sheet.title"].label, "Verdict")
+  }
+
   private func tapDown(_ app: XCUIApplication, _ element: XCUIElement) {
     for _ in 0..<6 where !element.isHittable { app.swipeUp() }
     element.tap()
