@@ -12,8 +12,8 @@
         "line": "#0A2A66",
         "main": "#F26B21",
         "main_text": "#081D3D",
-        "device": "#1E8E5A",
-        "device_text": "#05120B",
+        "device": "#DDF3E8",
+        "device_text": "#14603D",
         "cloud": "#DCE9FC",
         "cloud_text": "#0A2A66",
         "wait": "#FFE6D6",
@@ -22,9 +22,48 @@
         "error_on_raised": "#942F27",
         "accent": "#EA6820",
         "focus": "#0A2A66",
-        "shade": "#030D21"
+        "shade": "#030D21",
+        "hair": "#C5D3EA",
+        "ok": "#17754A",
+        "accent_text": "#B24A0E"
       },
-      "series": { "light": ["#0A2A66", "#EA6820", "#1E8E5A"] }
+      "series": {
+        "light": [
+          "#0A2A66",
+          "#EA6820",
+          "#1E8E5A"
+        ],
+        "dark": [
+          "#F1F5FF",
+          "#FF8A47",
+          "#7BDCA9"
+        ]
+      },
+      "dark": {
+        "background": "#071A3F",
+        "surface": "#0E2655",
+        "raised": "#16326B",
+        "text": "#F1F5FF",
+        "second_text": "#B4C4E6",
+        "second_on_raised": "#B4C4E6",
+        "line": "#8FA6D6",
+        "main": "#FF8A47",
+        "main_text": "#071A3F",
+        "device": "#123F35",
+        "device_text": "#B8EFD4",
+        "cloud": "#1A3A75",
+        "cloud_text": "#D7E6FF",
+        "wait": "#4A2A14",
+        "wait_text": "#FFD9BD",
+        "error": "#FFA69B",
+        "error_on_raised": "#FFA69B",
+        "accent": "#FF8A47",
+        "focus": "#F1F5FF",
+        "shade": "#030D21",
+        "hair": "#2F4A85",
+        "ok": "#7BDCA9",
+        "accent_text": "#FF9C63"
+      }
     },
     "Departure board": {
       "light": {
@@ -49,7 +88,13 @@
         "focus": "#FFDB8B",
         "shade": "#000000"
       },
-      "series": { "light": ["#FFB000", "#88D5A7", "#92C9F2"] }
+      "series": {
+        "light": [
+          "#FFB000",
+          "#88D5A7",
+          "#92C9F2"
+        ]
+      }
     },
     "Sky": {
       "light": {
@@ -74,7 +119,13 @@
         "focus": "#E0F6FF",
         "shade": "#030E1C"
       },
-      "series": { "light": ["#8DD3F8", "#A7E6BF", "#FFCF8B"] }
+      "series": {
+        "light": [
+          "#8DD3F8",
+          "#A7E6BF",
+          "#FFCF8B"
+        ]
+      }
     }
   }
 }

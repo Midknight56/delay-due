@@ -25,12 +25,27 @@ const roles = {
   focus: ['focus', 'focus'],
   shade: ['shade', 'shade'],
 };
+// Optional roles from the 2026-11-24 redesign. A theme without one gets the role it falls back to.
+const optionalRoles = {
+  hair: ['hair', 'hair', 'line'],
+  ok: ['ok', 'ok', 'text'],
+  accent_text: ['accent-text', 'accentText', 'text'],
+};
+const allRoles = { ...roles, ...Object.fromEntries(Object.entries(optionalRoles).map(([role, [web, android]]) => [role, [web, android]])) };
+
+function withOptional(colors) {
+  const out = { ...colors };
+  for (const [role, [, , fallback]] of Object.entries(optionalRoles)) out[role] ??= colors[fallback];
+  return out;
+}
 
 const surfaces = ['background', 'surface', 'raised'];
 const textPairs = {
   text: surfaces,
   second_text: surfaces,
   second_on_raised: ['raised'],
+  ok: surfaces,
+  accent_text: surfaces,
   main_text: ['main'],
   device_text: ['device'],
   cloud_text: ['cloud'],
@@ -42,7 +57,7 @@ const textPairs = {
 };
 const uiPairs = {
   accent: ['background'],
-  line: [...surfaces, 'device', 'cloud', 'wait'],
+  line: surfaces,
   focus: [...surfaces, 'wait'],
 };
 
@@ -69,12 +84,18 @@ function contrast(a, b) {
   return (Math.max(...values) + 0.05) / (Math.min(...values) + 0.05);
 }
 
-function validatePalette(label, colors) {
+function validatePalette(label, given) {
   for (const role of Object.keys(roles)) {
-    if (typeof colors?.[role] !== 'string' || !hexColor.test(colors[role])) {
+    if (typeof given?.[role] !== 'string' || !hexColor.test(given[role])) {
       throw new Error(`${label}: ${role} needs a #RRGGBB colour`);
     }
   }
+  for (const role of Object.keys(optionalRoles)) {
+    if (given[role] !== undefined && (typeof given[role] !== 'string' || !hexColor.test(given[role]))) {
+      throw new Error(`${label}: ${role} needs a #RRGGBB colour`);
+    }
+  }
+  const colors = withOptional(given);
   const faults = [];
   for (const [minimum, pairs] of [[4.5, textPairs], [3, uiPairs]]) {
     for (const [foreground, backgrounds] of Object.entries(pairs)) {
@@ -157,12 +178,13 @@ export function loadTheme() {
     const series = paletteSeries(label, palette);
     if (label === name) selectedSeries = series;
   }
-  return { name, ...palettes[name], series: selectedSeries };
+  const chosen = palettes[name];
+  return { name, ...chosen, light: withOptional(chosen.light), ...(chosen.dark ? { dark: withOptional(chosen.dark) } : {}), series: selectedSeries };
 }
 
 export function themeCss({ light, dark, series }) {
-  const roleProperties = (mode, colors) => [`  color-scheme: ${mode};`, ...Object.entries(roles)
-    .map(([role, [name]]) => `  --${name}: ${colors[role]};`)];
+  const roleProperties = (mode, colors) => [`  color-scheme: ${mode};`, ...Object.entries(allRoles)
+    .map(([role, [name]]) => `  --${name}: ${withOptional(colors)[role]};`)];
   const seriesProperties = (colors, count = colors.length) => [
     `  --series-count: ${colors.length};`,
     ...Array.from({ length: count }, (_, i) => `  --series-${i + 1}: ${colors[i] ?? 'initial'};`),
@@ -203,8 +225,8 @@ function generateAndroid(kotlinDir, resDir, { name, light, dark, series }) {
     (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`);
   const color = (hex) => `Color(0xFF${hex.slice(1).toUpperCase()})`;
   const seriesList = (colors) => `listOf(${colors.map(color).join(', ')})`;
-  const palette = (colors, isDark, chartColors) => `Palette(\n        name = "${escapedName}",\n        dark = ${isDark},\n${Object.entries(roles)
-    .map(([role, [, field]]) => `        ${field} = ${color(colors[role])},`).join('\n')}\n        series = ${seriesList(chartColors)},\n    )`;
+  const palette = (colors, isDark, chartColors) => `Palette(\n        name = "${escapedName}",\n        dark = ${isDark},\n${Object.entries(allRoles)
+    .map(([role, [, field]]) => `        ${field} = ${color(withOptional(colors)[role])},`).join('\n')}\n        series = ${seriesList(chartColors)},\n    )`;
   const lightPalette = palette(light, false, series.light);
   let darkPalette = 'null';
   if (dark) darkPalette = palette(dark, true, series.dark);
@@ -220,6 +242,8 @@ function generateAndroid(kotlinDir, resDir, { name, light, dark, series }) {
   // Overwrite any prior night resources when the app removes its dark palette.
   write(join(resDir, 'values-night'), 'theme-colors.xml', resources(dark ?? light));
 }
+
+export const checkPalette = validatePalette;
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
