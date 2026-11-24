@@ -25,6 +25,12 @@ internal fun Core.registerTariff() {
     registerTariffJobs()
 }
 
+internal fun Core.registerLetter() {
+    router.register(Feature(LETTER_FEATURE, Mode.PREFER_IN_CLOUD, { config.models("cloud_models_heavy") },
+        cloudTimeoutMs = 120_000, stepDownOnQuota = false, deviceAfterQuota = false,
+        answerSchema = Shared.text("schemas/$LETTER_SCHEMA")))
+}
+
 fun featureCode(id: String): String = id
 
 fun Core.cloudOpen(): Boolean = config.cloudOn(cloudHelpPasses())

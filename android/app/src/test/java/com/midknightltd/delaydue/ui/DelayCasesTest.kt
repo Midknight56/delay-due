@@ -2,6 +2,7 @@ package com.midknightltd.delaydue.ui
 
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
@@ -18,6 +19,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.After
@@ -151,6 +153,46 @@ class DelayCasesTest {
         rule.onNode(hasText("Rule pack") and hasClickAction()).performScrollTo().performClick()
         assertEquals(12, rule.onAllNodesWithTag("rule-source").fetchSemanticsNodes().size)
         rule.onNodeWithText("Section 19(4)").assertExists()
+    }
+
+    @Test fun aLetterShowsTheVerdictAndMarksTheCaseSent() {
+        val world = openCase()
+        val (path, draft) = world.core.workspace.value.domainRecords.entries.single()
+        rule.runOnIdle {
+            assertTrue(world.core.recordDomainChange(path, JsonObject(draft + mapOf(
+                "flight_no" to JsonPrimitive("ZZ123"),
+                "incident_date" to JsonPrimitive("2026-11-23"),
+                "sched_arrival" to JsonPrimitive("2026-11-23T11:00:00Z"),
+                "actual_arrival" to JsonPrimitive("2026-11-23T17:20:00Z"),
+                "told_days_before" to JsonPrimitive("14_or_less"),
+                "carrier_size" to JsonPrimitive("large"),
+                "chosen_class" to JsonPrimitive("control"),
+                "booking_ref" to JsonPrimitive("QXBRTM"),
+                "passenger_names" to JsonArray(listOf(JsonPrimitive("Ada Renter"))),
+            ))))
+        }
+        rule.onNode(hasText("Letter") and hasClickAction()).performScrollTo().performClick()
+        rule.onNodeWithText("Write").performClick()
+        rule.onNodeWithText("$700 in compensation under section 19", substring = true).assertExists()
+        rule.onNodeWithTag("letter-sent-on").performScrollTo().performTextReplacement("2026-11-24")
+        rule.onNodeWithText("Mark as sent").performScrollTo().performClick()
+        val sent = world.core.workspace.value.domainRecords.getValue(path)
+        assertEquals(JsonPrimitive("2026-11-24"), sent["sent_on"])
+        assertEquals(JsonPrimitive("sent"), sent["state"])
+    }
+
+    @Test fun offlineLetterWithNoQuoteBlocksExport() {
+        val world = openCase()
+        rule.onNode(hasText("Letter") and hasClickAction()).performScrollTo().performClick()
+        rule.onNodeWithText("Write").performClick()
+        rule.onNodeWithText("This is the short letter.").assertExists()
+        for (action in listOf("Copy", "Share", "PDF")) {
+            rule.onNodeWithText(action).assertIsNotEnabled()
+        }
+        rule.onNodeWithText("Add the booking code on Flight.").assertExists()
+        rule.onNodeWithText("Open Flight").performScrollTo().performClick()
+        rule.onNodeWithText("Save flight").assertExists()
+        assertTrue(world.engine.calls.isEmpty())
     }
 
     private fun openCase(): DebugWorld {

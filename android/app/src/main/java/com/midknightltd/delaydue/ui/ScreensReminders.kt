@@ -67,7 +67,7 @@ internal fun caseInputColors() = OutlinedTextFieldDefaults.colors(
 )
 
 @Composable
-private fun DateAction(tag: String, label: String, button: String, initial: String, save: (String) -> Unit) {
+internal fun DateAction(tag: String, label: String, button: String, initial: String, save: (String) -> Unit) {
     var date by remember(initial) { mutableStateOf(initial) }
     DateEntry(label, tag, date) { date = it }
     ActionButton(S(button), enabled = parseDay(date) != null, onClick = { save(date) })

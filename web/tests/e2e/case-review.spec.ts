@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
 import type { app } from '../../src/app/core';
 
 type TestWindow = Window & { __shell: typeof app };
@@ -6,8 +7,8 @@ const quote = 'Crew scheduling error';
 const person = 'Sample Person';
 const booking = 'Q4H7T2';
 
-async function start(page: Page, device = 'available') {
-  await page.goto('/?fake=1&device=' + device + '#/home');
+async function start(page: Page, device = 'available', cloud = false) {
+  await page.goto('/?fake=1&device=' + device + (cloud ? '&consent=yes' : '') + '#/home');
   await page.getByRole('button', { name: 'New delay', exact: true }).click();
   await expect(page.locator('[data-screen=S4]')).toBeVisible();
   await expect.poll(() => page.evaluate(() => (window as TestWindow).__shell.state.account)).toBe('anonymous');
@@ -99,7 +100,8 @@ for (const [type, state, calls] of [['delay', 'draft', 0], ['cancellation', 'ver
 }
 
 test('flight and confirmed notice give a $700 verdict and a claim date', async ({ page }) => {
-  await start(page);
+  await page.clock.setFixedTime(new Date('2026-11-24T15:00:00Z'));
+  await start(page, 'available', true);
   const flight = await open(page, 'Flight');
   await flight.getByLabel('Flight number').fill('ZZ123');
   await flight.getByLabel('Incident date').fill('2026-11-23');
@@ -124,6 +126,91 @@ test('flight and confirmed notice give a $700 verdict and a claim date', async (
     return sent?.revision === record!.revision && !('booking_ref' in sent) && !('passenger_names' in sent) &&
       ['amount', 'delay_minutes', 'claim_by', 'answer_due'].every((key) => sent[key] == null);
   })).toBe(true);
+  await page.evaluate(() => {
+    (window as TestWindow).__shell.demo!.scripts.push({ match: 'Write a short, polite claim letter', steps: [{
+      text: JSON.stringify({ subject: 'Claim for {{BOOKING}}', body: 'I request {{AMOUNT}} under section {{SECTION}}.\n{{NAME}}\n$900 and section 19(1)' }),
+    }] });
+  });
+  await verdict.getByRole('button', { name: 'Close' }).click();
+  const letter = await open(page, 'Letter');
+  await letter.getByRole('button', { name: 'Write', exact: true }).click();
+  const preview = page.getByRole('dialog', { name: 'What goes up' });
+  await expect(preview).toContainText('Claim letter');
+  await expect(preview.locator('[data-payload]')).toContainText(quote);
+  await expect(preview.locator('[data-payload]')).not.toContainText(person);
+  await expect(preview.locator('[data-payload]')).not.toContainText(booking);
+  await preview.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(letter.getByLabel('Letter body')).toHaveValue(/\$700 under section 19\(1\)\./);
+  const body = await letter.getByLabel('Letter body').inputValue();
+  expect(body.match(/19\(1\)/g)).toHaveLength(1);
+  expect(body).not.toContain('$900');
+  await expect(letter.getByLabel('Sent on')).toHaveValue('2026-11-24');
+  await letter.getByRole('button', { name: 'Edit', exact: true }).click();
+  await letter.getByLabel('Letter body').fill('Edited claim for $700 under section 19.');
+  await letter.getByRole('button', { name: 'Done', exact: true }).click();
+  const exports: Array<string | ShareData> = [];
+  await page.exposeFunction('checkLetterExport', (data: string | ShareData) => { exports.push(data); });
+  await page.evaluate(() => {
+    const send = (window as Window & {
+      checkLetterExport: (value: string | ShareData) => Promise<void>;
+    }).checkLetterExport;
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: send }, configurable: true });
+    Object.defineProperty(navigator, 'share', { value: send, configurable: true });
+  });
+  await letter.getByRole('button', { name: 'Copy', exact: true }).click();
+  await expect(letter.getByRole('status')).toHaveText('Letter copied.');
+  await letter.getByRole('button', { name: 'Share', exact: true }).click();
+  await expect.poll(() => exports).toEqual([
+    `Claim for ${booking}\n\nEdited claim for $700 under section 19.`,
+    { title: `Claim for ${booking}`, text: 'Edited claim for $700 under section 19.' },
+  ]);
+  const popup = page.waitForEvent('popup');
+  await letter.getByRole('button', { name: 'PDF', exact: true }).click();
+  const print = await popup;
+  await expect(print.locator('body > *')).toHaveText([
+    `Claim for ${booking}`, 'Edited claim for $700 under section 19.',
+  ]);
+  expect((await print.pdf()).subarray(0, 5).toString()).toBe('%PDF-');
+  await print.close();
+  await letter.getByLabel('Sent on').fill('2026-11-23');
+  await letter.getByRole('button', { name: 'Mark as sent' }).click();
+  await expect(letter.locator('time')).toHaveAttribute('datetime', '2026-11-23');
+  await expect.poll(() => page.evaluate(async () => {
+    const { repo, remote } = (window as TestWindow).__shell;
+    const { workspace, cases: [record] } = repo.snap();
+    const sent = await remote.read('workspaces/' + workspace!.id + '/cases/' + record!.id);
+    return sent?.sent_on === '2026-11-23' && sent.state === 'sent' &&
+      !JSON.stringify(sent).includes('Edited claim');
+  })).toBe(true);
+  await letter.getByRole('button', { name: 'Close' }).click();
+  const reminders = await open(page, 'Reminders');
+  const download = page.waitForEvent('download');
+  await reminders.getByRole('button', { name: 'Add to calendar' }).click();
+  expect(await readFile((await (await download).path())!, 'utf8')).toContain('DTSTART;VALUE=DATE:20271122');
+});
+
+test('offline without a device reader or a quote uses the short letter and blocks export', async ({ page, context }) => {
+  await start(page, 'unavailable', true);
+  await seedFlight(page);
+  await context.setOffline(true);
+  const words = await open(page, "Airline's words");
+  await words.getByRole('button', { name: 'Photo', exact: true }).click();
+  await expect(words.getByRole('status')).toHaveText('Type or paste the words');
+  await words.getByLabel('Notice text').fill('The flight arrived late.');
+  await words.getByRole('button', { name: 'Confirm and read' }).click();
+  const verdict = page.getByRole('dialog', { name: 'Verdict', exact: true });
+  await expect(verdict.getByText('Cannot tell. Pick the class yourself.')).toBeVisible();
+  await verdict.getByRole('button', { name: 'Close' }).click();
+  const letter = await open(page, 'Letter');
+  await letter.getByRole('button', { name: 'Write', exact: true }).click();
+  await expect(letter.getByRole('status')).toHaveText('This is the short letter.');
+  for (const name of ['Copy', 'Share', 'PDF']) {
+    await expect(letter.getByRole('button', { name, exact: true })).toBeDisabled();
+  }
+  await expect(letter.getByText('Check the amount on Verdict.')).toBeVisible();
+  await letter.getByRole('button', { name: 'Open Verdict' }).click();
+  await expect(verdict).toBeVisible();
+  expect(await page.evaluate(() => (window as TestWindow).__shell.demo!.calls.length)).toBe(0);
 });
 
 test('the preview and sent body are scrubbed, and different answers require a pick', async ({ page }) => {

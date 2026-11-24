@@ -12,6 +12,7 @@ import com.midknightltd.hybridkit.fake.FakeAnswer
 import com.midknightltd.hybridkit.fake.FakeWorld
 import com.midknightltd.hybridkit.gate.DeviceStatus
 import com.midknightltd.hybridkit.preview.Decision
+import com.midknightltd.hybridkit.preview.Payload
 import com.midknightltd.hybridkit.preview.PreviewPresenter
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.*
@@ -27,6 +28,81 @@ class CaseReviewTest {
         val core = DebugWorld(backgroundScope).core
         assertEquals(Mode.PREFER_ON_DEVICE, core.router.feature("notice_reason").mode)
         assertEquals(Mode.ONLY_IN_CLOUD, core.router.feature("second_reader").mode)
+    }
+
+    @Test fun claimLetterUsesTheHeavyCloudModels() = runTest {
+        val draft = buildJsonObject {
+            put("subject", "Claim for {{BOOKING}}")
+            put("body", "I request {{AMOUNT}} under section {{SECTION}}.\n{{NAME}}\n\$900. Section 19(1).")
+        }
+        val world = DebugWorld(backgroundScope, signedIn = true, answers = listOf(
+            FakeAnswer("f6_letter", text = draft.toString(), times = 1),
+            FakeAnswer("f6_letter", text = JsonObject(draft + ("extra" to JsonPrimitive(true))).toString()),
+        ))
+        val core = world.core
+        assertEquals(Mode.PREFER_IN_CLOUD, core.router.feature("f6_letter").mode)
+        assertEquals("cloud_models_heavy", core.modelKeyOf("f6_letter"))
+        core.start()
+        core.answerEligibility(true, "CA")
+        core.setCloudHelp(true)
+        Seed.workspace(core)
+        val workspaceId = core.workspace.value.record!!.id
+        val id = core.createCase(workspaceId)!!
+        val path = "cases/$id"
+        val flight = flight()
+        val read = JsonObject(flight.getValue("device_read").jsonObject + buildJsonObject {
+            put("model", "example")
+            put("at", core.now())
+        })
+        val record = assertNotNull(core.updateCase(workspaceId, id) {
+            JsonObject(it + flight + buildJsonObject {
+                put("device_read", read)
+                put("notice_text", "Crew scheduling error\nBoarding started later.")
+                put("booking_ref", "QXBRTM")
+                put("passenger_names", JsonArray(listOf(JsonPrimitive("Ada Renter"))))
+            })
+        })
+        var shown = ""
+        assertTrue(core.whatGoesUp.deny.findings(Payload("f6_letter", "Call 555-010-2211")).contains("phone"))
+        core.whatGoesUp.presenter = PreviewPresenter { shown = it.text; Decision.SEND }
+        val written = core.writeLetter(workspaceId, record)
+        assertFalse(written.short, "Cloud preview shown: ${shown.isNotEmpty()}. Model calls: ${world.engine.calls.size}.")
+        val facts = Json.parseToJsonElement(shown.substringAfter("Use only these facts: ").substringBefore(". Keep the slots")).jsonObject
+        assertEquals(buildJsonObject {
+            put("flight_no", "ZZ123")
+            put("date", "2026-11-23")
+            put("delay_minutes", 380)
+            put("class", "control")
+            put("quote", "Crew scheduling error")
+            put("amount", 700)
+            put("sections", JsonArray(listOf(JsonPrimitive("19(1)"))))
+            put("pack_name", "Canada Air Passenger Protection Regulations")
+        }, facts)
+        assertTrue(listOf("Ada Renter", "QXBRTM", "Boarding started later").none { it in shown })
+        assertEquals(shown, world.engine.calls.single().prompt)
+        assertEquals(shown, core.whatGoesUp.log.last("f6_letter")?.text)
+        val letter = fillCaseLetter(record, written.draft)
+        assertTrue(letter.canExport)
+        assertEquals("Claim for QXBRTM", letter.subject)
+        assertContains(letter.body, "\$700 under section 19(1).\nAda Renter")
+        assertEquals(1, Regex("19\\(1\\)").findAll(letter.body).count())
+        assertFalse("\$900" in letter.body)
+        val missing = fillCaseLetter(JsonObject(record - "booking_ref"), written.draft)
+        assertEquals(listOf("BOOKING"), missing.unfilledSlots)
+        assertFalse(missing.canExport)
+
+        assertTrue(core.saveReminder(workspaceId, id, ReminderEdit.Sent, "2026-11-24"))
+        val write = assertIs<Core.CloudRecord.Ok>(core.cloudRecord("uid-test", path))
+        assertEquals(JsonPrimitive("2026-11-24"), write.data["sent_on"])
+        assertEquals(JsonPrimitive("sent"), write.data["state"])
+        assertTrue(listOf("Ada Renter", "QXBRTM", "I request", "Claim for").none { it in write.data.toString() })
+
+        assertEquals(WrittenLetter(null, true), core.writeLetter(workspaceId, record))
+        core.whatGoesUp.presenter = PreviewPresenter { Decision.NOT_NOW }
+        assertEquals(WrittenLetter(null, true), core.writeLetter(workspaceId, record))
+        world.setOnline(false)
+        assertEquals(WrittenLetter(null, true), core.writeLetter(workspaceId, record))
+        assertEquals(2, world.engine.calls.size)
     }
 
     @Test fun blankDraftHasNoArrivalMathOrDeadline() {

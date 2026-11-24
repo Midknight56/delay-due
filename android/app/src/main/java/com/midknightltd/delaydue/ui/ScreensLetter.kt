@@ -1,0 +1,152 @@
+package com.midknightltd.delaydue.ui
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Intent
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.FileProvider
+import com.midknightltd.delaydue.data.Core
+import com.midknightltd.delaydue.data.ReminderEdit
+import com.midknightltd.delaydue.data.WrittenLetter
+import com.midknightltd.delaydue.data.canExportLetter
+import com.midknightltd.delaydue.data.caseField
+import com.midknightltd.delaydue.data.caseText
+import com.midknightltd.delaydue.data.fillCaseLetter
+import com.midknightltd.delaydue.data.hasLetterSlots
+import com.midknightltd.delaydue.data.saveReminder
+import com.midknightltd.delaydue.logic.LetterDraft
+import com.midknightltd.delaydue.logic.writeLetterPdf
+import java.io.File
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonObject
+
+private val missingSlots = mapOf(
+    "NAME" to ("letter.missing_name" to CaseSection.Flight),
+    "BOOKING" to ("letter.missing_booking" to CaseSection.Flight),
+    "AMOUNT" to ("letter.missing_amount" to CaseSection.Verdict),
+    "SECTION" to ("letter.missing_section" to CaseSection.Verdict),
+)
+
+@Composable
+private fun LetterField(label: String, value: String, editing: Boolean, change: (String) -> Unit) {
+    OutlinedTextField(
+        value = value, onValueChange = change, readOnly = !editing, label = { Text(S(label)) },
+        textStyle = Type.body, colors = caseInputColors(), modifier = Modifier.fillMaxWidth(),
+    )
+}
+
+@Composable
+internal fun LetterContents(
+    core: Core,
+    workspaceId: String,
+    record: JsonObject,
+    written: WrittenLetter?,
+    writing: Boolean,
+    open: (CaseSection) -> Unit,
+    write: () -> Unit,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var edited by remember(written) { mutableStateOf<LetterDraft?>(null) }
+    var editing by remember(written) { mutableStateOf(false) }
+    var copied by remember(written) { mutableStateOf(false) }
+    var exporting by remember { mutableStateOf(false) }
+    var error by remember(written) { mutableStateOf<String?>(null) }
+    val filled = written?.let { fillCaseLetter(record, it.draft) }
+    val letter = edited ?: filled?.let { LetterDraft(it.subject, it.body) }
+    val ready = filled?.canExport == true && letter?.canExportLetter() == true && !writing && !exporting
+    val sent = record.caseText("sent_on")
+
+    fun export(failure: String, action: () -> Unit) {
+        copied = false
+        error = if (runCatching(action).isSuccess) null else failure
+    }
+
+    ActionButton(S("letter.write"), primary = true, enabled = !writing && !exporting, onClick = {
+        edited = null
+        editing = false
+        copied = false
+        error = null
+        write()
+    })
+    if (writing) WaitCard(S("letter.writing"))
+    if (written?.short == true) Text(S("letter.short"), style = Type.small)
+    if (letter != null && filled != null) {
+        LetterField("letter.subject", letter.subject, editing) { edited = letter.copy(subject = it) }
+        LetterField("letter.body", letter.body, editing) { edited = letter.copy(body = it) }
+        val fixes = filled.unfilledSlots.map { missingSlots[it] }.distinct()
+        for (fix in fixes) Text(S(fix?.first ?: "letter.missing_other"), style = Type.small)
+        if (filled.canExport && letter.hasLetterSlots()) Text(S("letter.missing_other"), style = Type.small)
+        for (target in fixes.mapNotNull { it?.second }.distinct()) {
+            val label = if (target == CaseSection.Flight) "letter.open_flight" else "letter.open_verdict"
+            ActionButton(S(label), onClick = { open(target) })
+        }
+        ActionButton(S(if (editing) "common.done" else "letter.edit"), enabled = filled.canExport,
+            onClick = { editing = !editing })
+        ActionButton(S("letter.copy"), enabled = ready, onClick = {
+            export("letter.copy_failed") {
+                val clipboard = checkNotNull(context.getSystemService(ClipboardManager::class.java))
+                clipboard.setPrimaryClip(ClipData.newPlainText(S("case.letter"), letter.subject + "\n\n" + letter.body))
+                copied = true
+            }
+        })
+        ActionButton(S("letter.share"), enabled = ready, onClick = {
+            export("letter.share_failed") {
+                val share = Intent(Intent.ACTION_SEND).setType("text/plain")
+                    .putExtra(Intent.EXTRA_SUBJECT, letter.subject)
+                    .putExtra(Intent.EXTRA_TEXT, letter.body)
+                context.startActivity(Intent.createChooser(share, S("letter.share")))
+            }
+        })
+        ActionButton(S("letter.pdf"), enabled = ready, onClick = {
+            exporting = true
+            error = null
+            copied = false
+            scope.launch {
+                try {
+                    val file = withContext(Dispatchers.IO) {
+                        File(context.cacheDir, "export/claim-${core.newId()}.pdf").apply {
+                            parentFile?.mkdirs()
+                            outputStream().use { writeLetterPdf(letter, it) }
+                        }
+                    }
+                    val uri = FileProvider.getUriForFile(context, "${context.packageName}.copies", file)
+                    val share = Intent(Intent.ACTION_SEND).setType("application/pdf")
+                        .putExtra(Intent.EXTRA_STREAM, uri)
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    share.clipData = ClipData.newUri(context.contentResolver, S("letter.pdf"), uri)
+                    context.startActivity(Intent.createChooser(share, S("letter.pdf")))
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    error = "letter.pdf_failed"
+                } finally {
+                    exporting = false
+                }
+            }
+        })
+    }
+    if (sent != null) {
+        Text(S("reminders.sent_on") + " " + displayDay(sent), style = Type.small)
+    } else if (record.caseField("state") != "answered" && verdictMissingLine(record) == null) {
+        DateAction("letter-sent-on", "reminders.sent_on", "reminders.mark_sent", core.today()) {
+            val saved = core.saveReminder(workspaceId, record.caseField("id"), ReminderEdit.Sent, it)
+            error = if (saved) null else "reminders.save_failed"
+        }
+    }
+    if (copied) Text(S("letter.copied"), style = Type.small)
+    error?.let { ErrorLine(S(it)) }
+}
