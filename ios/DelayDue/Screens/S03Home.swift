@@ -56,20 +56,25 @@ struct HomeScreen: View {
 struct CaseRow: View {
   let record: DelayCase
   var open: () -> Void
+  @Environment(\.dynamicTypeSize) private var textSize
 
   var body: some View {
     Button(action: open) {
       CardBox {
         HStack(spacing: T.gap) {
-          VStack(alignment: .leading, spacing: T.space.tight) {
-            CaseFlightLine(record: record)
-          }
-          Spacer(minLength: 0)
-          ChipView(text: S.t("cases.state_\(record.state)"), kind: record.done ? .device : .plain)
-          if let left = CaseTables.pack.daysLeft(incidentDate: record.day, today: Dates.today()), !record.done {
-            ChipView(text: left < 0 ? S.t("cases.claim_passed") : S.t("cases.days_left", ["count": left]),
-                     kind: left < 0 ? .error : .plain)
-              .accessibilityIdentifier("cases.days_left")
+          if textSize.isAccessibilitySize {
+            // At accessibility text sizes the chips move under the flight and wrap, so no word is cut or split.
+            VStack(alignment: .leading, spacing: T.space.tight) {
+              CaseFlightLine(record: record)
+              FlowLayout(spacing: T.gap) { chips }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+          } else {
+            VStack(alignment: .leading, spacing: T.space.tight) {
+              CaseFlightLine(record: record)
+            }
+            Spacer(minLength: 0)
+            chips
           }
           Image(systemName: T.icon.chevronRight).foregroundStyle(T.p.secondText).accessibilityHidden(true)
         }
@@ -83,6 +88,17 @@ struct CaseRow: View {
 }
 
 /// The flight number and day in the mono face, or the pending words while either is blank.
+extension CaseRow {
+  @ViewBuilder private var chips: some View {
+    ChipView(text: S.t("cases.state_\(record.state)"), kind: record.done ? .device : .plain)
+    if let left = CaseTables.pack.daysLeft(incidentDate: record.day, today: Dates.today()), !record.done {
+      ChipView(text: left < 0 ? S.t("cases.claim_passed") : S.t("cases.days_left", ["count": left]),
+               kind: left < 0 ? .error : .plain)
+        .accessibilityIdentifier("cases.days_left")
+    }
+  }
+}
+
 struct CaseFlightLine: View {
   let record: DelayCase
 

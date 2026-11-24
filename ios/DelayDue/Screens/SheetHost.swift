@@ -45,13 +45,29 @@ struct CaseSheetFrame<Content: View>: View {
   @ViewBuilder var content: () -> Content
   @Environment(Nav.self) private var nav
 
+  private var title: some View {
+    Text(section.title).font(T.title).foregroundStyle(T.p.text)
+      .accessibilityAddTraits(.isHeader).accessibilityIdentifier("sheet.title")
+  }
+
+  private var close: some View {
+    Button(S.t("common.close")) { nav.close() }.buttonStyle(QuietButtonStyle())
+  }
+
   var body: some View {
     VStack(spacing: T.space.none) {
-      HStack(spacing: T.gap) {
-        Text(section.title).font(T.title).foregroundStyle(T.p.text)
-          .accessibilityAddTraits(.isHeader).accessibilityIdentifier("sheet.title")
-        Spacer(minLength: 0)
-        Button(S.t("common.close")) { nav.close() }.buttonStyle(QuietButtonStyle())
+      // The title keeps whole words: when it does not fit beside Close, Close moves to its own row under it.
+      ViewThatFits(in: .horizontal) {
+        HStack(spacing: T.gap) {
+          title.fixedSize()
+          Spacer(minLength: 0)
+          close
+        }
+        VStack(alignment: .leading, spacing: T.space.none) {
+          title
+          close
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
       }
       .padding(.horizontal, T.edge)
       .padding(.top, T.pad)
