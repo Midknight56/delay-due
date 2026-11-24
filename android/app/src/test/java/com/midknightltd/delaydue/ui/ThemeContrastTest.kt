@@ -42,9 +42,13 @@ class ThemeContrastTest {
         pair("focus on surface", p.focus, p.surface, large = true),
         pair("focus on raised", p.focus, p.raised, large = true),
         pair("focus on waiting", p.focus, p.waiting, large = true),
-        pair("device chip edge on device", p.line, p.deviceChip, large = true),
-        pair("cloud chip edge on cloud", p.line, p.cloudChip, large = true),
-        pair("waiting chip edge on waiting", p.line, p.waiting, large = true),
+        // Filled chips draw no edge (boards of 24 Nov 2026); an edged chip sits on the surface, so line on surface covers it.
+        pair("ok on background", p.ok, p.background),
+        pair("ok on surface", p.ok, p.surface),
+        pair("ok on raised", p.ok, p.raised),
+        pair("accentText on background", p.accentText, p.background),
+        pair("accentText on surface", p.accentText, p.surface),
+        pair("accentText on raised", p.accentText, p.raised),
     )
 
     @Test fun everyTextAndUiPairMeetsItsContrastFloor() {
@@ -84,6 +88,9 @@ class ThemeContrastTest {
                 waiting = color("wait"), waitingText = color("wait_text"),
                 error = color("error"), errorOnRaised = color("error_on_raised"),
                 accent = color("accent"), focus = color("focus"), shade = color("shade"),
+                // The optional roles fall back to text, as the app's palette loader does.
+                ok = if (roles.containsKey("ok")) color("ok") else color("text"),
+                accentText = if (roles.containsKey("accent_text")) color("accent_text") else color("text"),
             )
             assertEquals(emptyList(), Contrast.faults(pairs(palette)), name)
             val series = entry.jsonObject.getValue("series").jsonObject.getValue("light").jsonArray

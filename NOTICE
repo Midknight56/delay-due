@@ -4,13 +4,7 @@ Licensed under the Apache License, Version 2.0 (see LICENSE).
 
 This product includes the following third party work.
 
-Atkinson Hyperlegible Next, SIL Open Font License 1.1
-Copyright 2020 to 2024 The Atkinson Hyperlegible Next Project Authors
-
-JetBrains Mono, SIL Open Font License 1.1
-Copyright 2020 The JetBrains Mono Project Authors
-
-Overpass and Overpass Mono, SIL Open Font License 1.1
+Overpass and Overpass Mono, SIL Open Font License 1.1 (served by the web app itself and bundled in the Android app)
 Copyright 2021 The Overpass Project Authors (https://github.com/RedHatOfficial/Overpass)
 
 The full text of the SIL Open Font License 1.1 is in LICENSES/OFL-1.1.txt.

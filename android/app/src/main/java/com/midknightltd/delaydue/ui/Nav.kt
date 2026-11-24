@@ -7,9 +7,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 
-enum class MainTab(val key: String) {
-    Home("cases.title"),
-    More("tab.more");
+enum class MainTab(val key: String, val icon: String) {
+    Home("cases.title", "airplane_ticket"),
+    More("tab.more", "more_horiz");
 
     val title: String get() = S(key)
 }

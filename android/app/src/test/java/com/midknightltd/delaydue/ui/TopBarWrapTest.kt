@@ -46,6 +46,14 @@ class TopBarWrapTest {
         assertEquals(1, layout(title).lineCount, "The title should give space to the status chips")
     }
 
+    // A long name (or a wide app font) ends in an ellipsis on one line; it never pushes the header to two lines.
+    @Test fun aLongNameStaysOnOneLine() {
+        TestShared.install()
+        val title = "Counterrevolutionaries International Exhibition Relay"
+        rule.setContent { Box(Modifier.width(360.dp)) { TopBar(title = title, syncWords = "Saved here", onOpenLedger = {}) } }
+        assertEquals(1, layout(title).lineCount)
+    }
+
     private fun layout(text: String): TextLayoutResult {
         val results = mutableListOf<TextLayoutResult>()
         rule.onNodeWithText(text, useUnmergedTree = true)

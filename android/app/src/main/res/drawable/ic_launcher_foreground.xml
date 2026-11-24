@@ -1,11 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- The app icon of the redesign (boarding pass with a clock), drawn inside the adaptive icon safe zone. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#1F3A5F"
-        android:pathData="M34,36h40v36h-40z" />
-    <path android:fillColor="#F6F4EF"
-        android:pathData="M41,43h26v22h-26z" />
-    <path android:fillColor="#E07A3F"
-        android:pathData="M45,55h18v4h-18z" />
+    <group android:scaleX="0.085" android:scaleY="0.085" android:translateX="10.48" android:translateY="10.48">
+        <path android:fillColor="#F4F7FB" android:pathData="M236,280h552a60,60 0 0,1 60,60v344a60,60 0 0,1 -60,60h-552a60,60 0 0,1 -60,-60v-344a60,60 0 0,1 60,-60z" />
+        <path android:fillColor="#0A2A66" android:pathData="M606,280a46,46 0 1,0 92,0a46,46 0 1,0 -92,0z" />
+        <path android:fillColor="#0A2A66" android:pathData="M606,744a46,46 0 1,0 92,0a46,46 0 1,0 -92,0z" />
+        <path android:fillColor="#0A2A66" android:pathData="M652,350h0a6,6 0 0,1 6,6v30a6,6 0 0,1 -6,6h0a6,6 0 0,1 -6,-6v-30a6,6 0 0,1 6,-6z" />
+        <path android:fillColor="#0A2A66" android:pathData="M652,406h0a6,6 0 0,1 6,6v30a6,6 0 0,1 -6,6h0a6,6 0 0,1 -6,-6v-30a6,6 0 0,1 6,-6z" />
+        <path android:fillColor="#0A2A66" android:pathData="M652,462h0a6,6 0 0,1 6,6v30a6,6 0 0,1 -6,6h0a6,6 0 0,1 -6,-6v-30a6,6 0 0,1 6,-6z" />
+        <path android:fillColor="#0A2A66" android:pathData="M652,518h0a6,6 0 0,1 6,6v30a6,6 0 0,1 -6,6h0a6,6 0 0,1 -6,-6v-30a6,6 0 0,1 6,-6z" />
+        <path android:fillColor="#0A2A66" android:pathData="M652,574h0a6,6 0 0,1 6,6v30a6,6 0 0,1 -6,6h0a6,6 0 0,1 -6,-6v-30a6,6 0 0,1 6,-6z" />
+        <path android:fillColor="#0A2A66" android:pathData="M652,630h0a6,6 0 0,1 6,6v30a6,6 0 0,1 -6,6h0a6,6 0 0,1 -6,-6v-30a6,6 0 0,1 6,-6z" />
+        <path android:fillColor="#F26B21" android:pathData="M742,442h20a22,22 0 0,1 22,22v96a22,22 0 0,1 -22,22h-20a22,22 0 0,1 -22,-22v-96a22,22 0 0,1 22,-22z" />
+        <path android:strokeColor="#F26B21" android:strokeWidth="38" android:pathData="M290,512a128,128 0 1,0 256,0a128,128 0 1,0 -256,0z" />
+        <path android:strokeColor="#0A2A66" android:strokeWidth="30" android:strokeLineCap="round" android:pathData="M418,512V434M418,512L478,548" />
+    </group>
 </vector>
