@@ -23,12 +23,16 @@ export function createPreview(o: {
   /** The signed in account, part of each receipt: another account is asked again. */
   account?: () => string | null;
   personalCodes?: readonly PersonalCode[];
-  personalValues?: () => readonly string[];
+  personalValues?: () => readonly string[] | Promise<readonly string[]>;
 }): Preview {
   const canRemember = (feature: string) => o.canRemember?.(feature) ?? true;
   const assertClean = (text: string) => {
+    const scan = (values: readonly string[]) => {
+      if (values.length || o.personalCodes?.length) assertNoPersonal(text, values, o.personalCodes);
+    };
     const values = o.personalValues?.() ?? [];
-    if (values.length || o.personalCodes?.length) assertNoPersonal(text, values, o.personalCodes);
+    if ('then' in values) return values.then(scan);
+    scan(values);
   };
   const receipts = new Set<string>();
   const receiptOf = (d: PayloadDescription) =>
@@ -76,7 +80,7 @@ export function createPreview(o: {
       return { feature, kind, text: input.prompt, attachments, bytes, modelName, ...(canRemember(feature) ? {} : { canRemember: false }) };
     },
     async confirm(d) {
-      assertClean(d.text);
+      await assertClean(d.text);
       const remember = canRemember(d.feature);
       if (remember && d.kind === 'text' && dontAskSet.has(d.feature)) return 'send';
       const r = remember ? null : await receiptOf(d);

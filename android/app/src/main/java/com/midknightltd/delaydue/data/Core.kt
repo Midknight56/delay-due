@@ -102,7 +102,7 @@ class Core(val env: Env) {
 
     /** "Try again" on the load error: read the saved files again. */
     fun reload() = synchronized(wsLock) {
-        ws.value = env.store.loadWorkspace()
+        publishWorkspace(env.store.loadWorkspace())
         priv.value = env.store.loadPrivate()
         loadProblem.value = env.store.loadProblem
     }
@@ -172,7 +172,7 @@ class Core(val env: Env) {
                 DenyRule("email", Regex("""[\w.+-]+@[\w-]+\.[\w.]+""")),
                 DenyRule("phone", Regex("""\+?\d[\d\p{Zs}()-]{7,}\d""")),
             ) + codeRules(),
-        ),
+        ).apply { setValues(DomainSync.config().storedPersonalValues(ws.value.domainRecords.values)) },
         log = PayloadLog(env.prefs),
         clock = env.clock,
         presenter = PreviewPresenter { payload -> sheetTurn.withLock {
@@ -338,7 +338,7 @@ class Core(val env: Env) {
         savingWorkspace = true
         return try {
             env.store.saveWorkspace(next)
-            ws.value = next
+            publishWorkspace(next)
             writeError.value = null
             true
         } catch (e: Exception) {
@@ -347,6 +347,13 @@ class Core(val env: Env) {
         } finally {
             savingWorkspace = false
         }
+    }
+
+    private fun publishWorkspace(next: Workspace) {
+        if (next.domainRecords != ws.value.domainRecords) {
+            whatGoesUp.deny.setValues(DomainSync.config().storedPersonalValues(next.domainRecords.values))
+        }
+        ws.value = next
     }
 
     fun savePrivate(change: (PrivateData) -> PrivateData): Boolean = synchronized(wsLock) {
@@ -362,7 +369,7 @@ class Core(val env: Env) {
 
     internal fun clearWorkspace() = synchronized(wsLock) {
         env.store.clear()
-        ws.value = Workspace()
+        publishWorkspace(Workspace())
         priv.value = PrivateData()
         loadProblem.value = null
         writeError.value = null

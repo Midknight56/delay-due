@@ -16,6 +16,32 @@ internal class DomainSync private constructor() {
     private val pattern = Regex(Shared.json("schemas/local/change.schema.json")
         .getValue("properties").jsonObject.getValue("path").jsonObject.getValue("pattern").jsonPrimitive.content)
     private val privateFields = names(Shared.element("tables/device_only.json"))
+
+    fun storedPersonalValues(records: Iterable<JsonObject>): List<String> {
+        if (privateFields.isEmpty()) return emptyList()
+        val values = mutableSetOf<String>()
+        fun addString(item: JsonElement) {
+            if (item is JsonPrimitive && item.isString) {
+                val text = item.content.trim()
+                if (text.length >= 2) values.add(text)
+            }
+        }
+        fun collect(value: JsonElement) {
+            when (value) {
+                is JsonObject -> for ((name, field) in value) {
+                    if (name in privateFields) {
+                        if (field is JsonArray) field.forEach(::addString) else addString(field)
+                    }
+                    collect(field)
+                }
+                is JsonArray -> value.forEach(::collect)
+                else -> Unit
+            }
+        }
+        records.forEach(::collect)
+        return values.toList()
+    }
+
     private val guard = SchemaGuard { Shared.text("schemas/$it") }
     private val table = Shared.json("tables/collections.domain.json").mapValues { (kind, raw) ->
         require(kind.matches(Regex("[a-z][a-z_]{0,31}")) && kind != "workspace" && kind != "jobs") {

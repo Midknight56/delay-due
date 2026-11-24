@@ -5,6 +5,7 @@ import { createSignalWatcher, createManualSignal, createTelemetry, createIdbStor
 import { guardCounts, eventLog, eventTable } from './telemetry';
 import { createIdbOwnerStore, createMemoryOwnerStore, deleteOwnerDb, TABLES, type OwnerStore } from '../data/ownerStore';
 import { createRepo, emptySnapshot, workspacePath, type Repo, type Snapshot } from '../data/repo';
+import { storedPersonalValues } from '../data/schemas';
 import { replay, waitingCount, changes, type Change } from '../data/journal';
 import { createMemoryRemote, type TreeRemote } from '../data/syncRemote';
 import { createHybrid, type Hybrid } from '../ai/hybrid';
@@ -438,6 +439,7 @@ export async function start(): Promise<void> {
     trace: import.meta.env.MODE !== 'production' ? { backend: traceBackend, router: traceRouter } : undefined,
     backend: signedInFirst(backend!), source, kv: kvOf(app), owner: () => app.store, signal: app.signal, deviceId: app.state.prefs.device_id,
     ask: (d) => askUp(d), isCloudOn: () => !switching && !deleting && cloudOpen() && app.state.online,
+    personalValues: () => storedPersonalValues(app.store),
     hasStandingYes: (feature) => app.state.consent.text_features.includes(feature),
     handlers: jobHandlers(), onFinished: mirrorJob, onRecord: logReject,
     refreshAuth: app.fb ? () => app.fb!.kit.refreshAuth() : undefined, ...(languageModel !== undefined || fake ? { languageModel } : {}),

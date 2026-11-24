@@ -111,7 +111,7 @@ export function createHybrid(o: {
   signal: SignalWatcher;
   deviceId: string;
   ask: (d: PayloadDescription) => Promise<PreviewDecision>;
-  personalValues?: () => readonly string[];
+  personalValues?: () => readonly string[] | Promise<readonly string[]>;
   isCloudOn: () => boolean;
   /** A yes saved for this feature that lets a queued job send with no Send of its own (spec 16.A2). */
   hasStandingYes: (feature: string) => boolean;

@@ -123,7 +123,7 @@ export interface Preview {
   describe(feature: string, kind: PayloadKind, input: CallInput, modelName: string | null): PayloadDescription;
   confirm(d: PayloadDescription): Promise<PreviewDecision>;
   /** Checks the current payload and personal values just before a call can send. */
-  assertClean?(text: string): void;
+  assertClean?(text: string): void | Promise<void>;
   setDontAsk(feature: string, on: boolean): Promise<void>;
   dontAsk(feature: string): boolean;
   /** False when the app declared that this feature's yes is given for each payload (no "do not ask again"). */
