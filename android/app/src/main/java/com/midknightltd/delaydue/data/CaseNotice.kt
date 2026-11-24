@@ -26,7 +26,9 @@ private val codeRules by lazy {
 private val capsCode = Regex("""(?<![A-Za-z0-9_])[A-Z]{6}(?![A-Za-z0-9_])""")
 private val capsWords by lazy { Shared.element("tables/caps_words.json").jsonArray.map { it.jsonPrimitive.content }.toSet() }
 private val lineBreak =Regex("""\r\n|[\n\r\u0085\u2028\u2029]""")
-private val whitespace = Regex("""(?U)\s+""")
+// Every Unicode white space character, written as a class: Android's regex engine rejects the inline U flag
+// that desktop Java uses for this, and crashed on the first notice screen.
+internal val whitespace = Regex("""[\s\u000B\u0085\p{Z}]+""")
 private fun normalized(text: String) = Normalizer.normalize(text, Normalizer.Form.NFKC).replace(whitespace, " ").trim()
 
 internal fun scrubNotice(text: String, record: JsonObject): String {
