@@ -5,6 +5,7 @@ import { requestSecond, secondReaderEnabled } from '../ai/caseReads';
 import { app, guarded, useApp } from '../app/core';
 import { caseVerdict, classes, missingVerdictFields, type CaseRead, type CaseRecord, type ReasonClass } from '../data/cases';
 import { Button, t } from '../ui/parts';
+import { Icon } from '../ui/frame';
 
 const day = new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeZone: 'UTC' });
 const money = (amount: number) => '$' + amount.toLocaleString('en-CA');
@@ -42,11 +43,17 @@ export function VerdictSheet({ record }: { record: CaseRecord }) {
   const [busy, setBusy] = useState(false);
   const { jobs } = useApp();
   const whyButton = <Button aria-expanded={why} onClick={() => setWhy(!why)}>{t('verdict.why')}</Button>;
+  // The section that pays this case's amount is boxed and ticked; the others stay quiet.
+  const paid = (() => { const a = verdictMissingLine(record) ? null : caseVerdict(record).amount; return a?.amounts.length === 1 ? a.amounts[0] : null; })();
   const rules = why && <dl class="stack-s rules-rows">
-    {pack.rules.map((row) => <div key={row.id}>
-      <dt><a class="btn small-btn" href={row.source} target="_blank" rel="noreferrer">{t('verdict.rule', { section: row.section })}</a></dt>
-      <dd>{row.quote}</dd>
-    </div>)}
+    {pack.rules.map((row) => {
+      const applies = paid !== null && (row.value as { amount?: number } | null)?.amount === paid;
+      return <div key={row.id} class={applies ? 'rule-applies' : undefined} data-applies={applies ? 'true' : undefined}>
+        <dt><a class="btn small-btn rule-chip" href={row.source} target="_blank" rel="noreferrer">
+          {applies && <Icon name="check_circle" />}{t('verdict.rule', { section: row.section })}</a></dt>
+        <dd>{row.quote}</dd>
+      </div>;
+    })}
   </dl>;
   const missing = verdictMissingLine(record);
   if (missing) return <div class="stack">
@@ -71,22 +78,26 @@ export function VerdictSheet({ record }: { record: CaseRecord }) {
     setChanging(false);
   }
 
+  // "Claim by {date}": the words before the date become the pass's field label, the date its value (same words).
+  const [claimLabel = '', claimAfter = ''] = t('verdict.claim', { date: '\u0001' }).split('\u0001');
   return <div class="stack">
-    <div class="card verdict-ticket">
-      <div class="ticket-stub">
-        <span class="small">{t('verdict.compensation')}</span>
-        <strong class="ticket-money mono">{verdictAmount(record, verdict) ?? t('verdict.pending')}</strong>
-      </div>
+    <div class="pass verdict-ticket">
       <div class="stack-s ticket-details">
-        {minutes !== null && <strong class="mono">{minutes >= 0
+        {minutes !== null && <strong class="mono pass-late">{minutes >= 0
           ? t('verdict.late', { hours: Math.floor(minutes / 60), minutes: minutes % 60 })
           : t('verdict.early', { minutes: -minutes })}</strong>}
         {amount?.amounts.length === 1 && <p class="flush">{t('verdict.pays', { section: compensationArticle, amount: money(amount.amounts[0]!) })}</p>}
         {amount?.amounts.length && record.told_days_before === 'unsure'
           ? <p class="flush">{amount.reason.split('\n').at(-1)}</p> : null}
-        {deadline && <p class="flush">{t('verdict.claim', { date: day.format(new Date(deadline.date)) })}</p>}
+        {deadline && <p class="flush pass-field"><span class="pass-label">{claimLabel.trim()}</span>{' '}
+          <span class="mono pass-value">{day.format(new Date(deadline.date))}{claimAfter}</span></p>}
         {deadline?.leapDayAdjusted && <p class="small flush">{t('verdict.leap')}</p>}
         {!!sections.length && <p class="small flush">{t('verdict.sections', { sections: sections.join(', ') })}</p>}
+      </div>
+      <span class="pass-tear" aria-hidden="true" />
+      <div class="ticket-stub">
+        <span class="pass-label">{t('verdict.compensation')}</span>
+        <strong class="ticket-money mono">{verdictAmount(record, verdict) ?? t('verdict.pending')}</strong>
       </div>
     </div>
     {comparison === 'agree' && <span class="chip device">{t('verdict.agree')}</span>}
@@ -107,7 +118,7 @@ export function VerdictSheet({ record }: { record: CaseRecord }) {
       {!pick && <Button onClick={() => setChanging(true)}>{t('verdict.change')}</Button>}
       {record.notice_text && !record.cloud_read && secondReaderEnabled() && <Button disabled={busy || !!waiting}
         onClick={async () => { setBusy(true); try { await requestSecond(record); } finally { setBusy(false); } }}>
-        {t('verdict.second')}
+        {(busy || !!waiting) && <Icon name="cloud_off" />}{t('verdict.second')}
       </Button>}
     </div>
     {waiting && <p class="small flush" role="status">{t('verdict.waiting')}</p>}

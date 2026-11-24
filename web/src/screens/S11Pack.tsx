@@ -7,6 +7,7 @@ import { rulePack } from '../data/cases';
 import { readTariffFile } from '../data/tariffFile';
 import { Button, Field, t } from '../ui/parts';
 import { displayDay } from './S08Evidence';
+import { ScreenHead } from '../ui/frame';
 
 export function RulePack() {
   const { jobs, snap } = useApp();
@@ -35,10 +36,7 @@ export function RulePack() {
   }
 
   return <section class="stack" data-screen="S11">
-    <div class="case-header">
-      <h1 class="title">{t('pack.title')}</h1>
-      <Button onClick={() => go('more')}>{t('common.back')}</Button>
-    </div>
+    <ScreenHead title={t('pack.title')} back={() => go('more')} />
     <div class="card stack-s">
       <h2>{pack.name}</h2>
       <p class="flush">{t('pack.version', { version: pack.version })}</p>

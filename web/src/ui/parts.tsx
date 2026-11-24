@@ -3,6 +3,8 @@ import type { ComponentChildren, JSX, ButtonHTMLAttributes } from 'preact';
 import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 import { createPortal } from 'preact/compat';
 import { t } from '../app/strings';
+import { BackButton, StatusChips } from './frame';
+import { useBarHeight } from './fit';
 export { t };
 
 export function WholeWords({ text }: { text: string }) {
@@ -20,9 +22,13 @@ export function StatusPill({ tone, children }: { tone: 'ok' | 'wait' | 'error' |
   return <span class={`status-pill ${tone}`} data-status={tone}><span class="dot" aria-hidden="true" />{children}</span>;
 }
 
-/** The one next step of a form: full width, last on the screen, clear of the safe area. */
+/**
+ * The next step of a task screen (form, review, sign), pinned in a bar at the bottom; the tab bar hides while it shows.
+ * Its measured height (--act-h) is kept free under the page, so it covers nothing.
+ */
 export function BottomAction({ children }: { children: ComponentChildren }) {
-  return <div class="bottom-action" data-bottom-action>{children}</div>;
+  const bar = useBarHeight<HTMLDivElement>('--act-h');
+  return <div class="bottom-action" data-bottom-action ref={bar}>{children}</div>;
 }
 
 export type ChipSource = 'device' | 'cloud' | 'unknown' | null | undefined;
@@ -98,9 +104,13 @@ export function Sheet({ title, onClose, children, label, screen }: { title: stri
   return createPortal(
     <div class="scrim" onClick={(e) => { if (e.target === e.currentTarget && onClose) onClose(); }}>
       <div class="sheet" role="dialog" aria-modal="true" aria-label={label ?? title} data-screen={screen} tabIndex={-1} ref={ref}>
+        {/* Two rows, as a screen's header: Close with the status chips, then the title. */}
         <div class="sheet-head">
-          <h2 class="title">{title}</h2>
-          {onClose && <Button small onClick={onClose}>{t('common.close')}</Button>}
+          <div class="sheet-row">
+            {onClose ? <BackButton word="close" onClick={onClose} /> : <span />}
+            <StatusChips />
+          </div>
+          <h2 class="title head-title">{title}</h2>
         </div>
         {/* Only the body scrolls, so the sheet's own padding stays clear at the bottom edge. */}
         <div class="sheet-body">{children}</div>

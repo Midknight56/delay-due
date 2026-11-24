@@ -28,7 +28,7 @@ export function DateAction({ id, label, action, initial, busy, save }: {
   id: string; label: string; action: string; initial: string; busy: boolean; save: (day: string) => void;
 }) {
   const [day, setDay] = useState(initial);
-  return <form class="stack" onSubmit={(e) => { e.preventDefault(); save(day); }}>
+  return <form class="stack date-action" onSubmit={(e) => { e.preventDefault(); save(day); }}>
     <Field id={id} label={label}>
       <input class="input" id={id} type="date" value={day} onInput={(e) => setDay(e.currentTarget.value)} />
     </Field>

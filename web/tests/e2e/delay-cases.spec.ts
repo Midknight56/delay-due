@@ -58,7 +58,7 @@ test('New delay opens six blocks in order, each with a sheet', async ({ page }) 
   }
   await page.reload();
   await expect(detail).toBeVisible();
-  await detail.getByRole('button', { name: 'Back', exact: true }).click();
+  await page.locator('header.topbar').getByRole('button', { name: 'Back', exact: true }).click();
   const row = cases(page).getByRole('link', { name: /Flight number pending.*Date pending.*Draft/ });
   await row.click();
   await expect(detail).toBeVisible();
@@ -75,7 +75,7 @@ test('an answered case appears in Done with the flight and date', async ({ page 
       sched_arrival: '2026-11-02T11:00:00Z', actual_arrival: '2026-11-02T17:20:00Z',
     });
   });
-  await page.locator('[data-screen="S4"]').getByRole('button', { name: 'Back', exact: true }).click();
+  await page.locator('header.topbar').getByRole('button', { name: 'Back', exact: true }).click();
   await expect(cases(page).getByText('No open cases yet.')).toBeVisible();
   await cases(page).getByRole('button', { name: 'Done', exact: true }).click();
   const row = cases(page).getByRole('link', { name: /ZZ123.*Answered/ });

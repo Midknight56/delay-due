@@ -88,7 +88,7 @@ test('receipt moves the deadline across a month end and answering moves the case
   await sheet.getByLabel('Answered on').fill('2026-03-02');
   await sheet.getByRole('button', { name: 'Mark answered' }).click();
   await page.keyboard.press('Escape');
-  await page.locator('[data-screen=S4]').getByRole('button', { name: 'Back' }).click();
+  await page.locator('header.topbar').getByRole('button', { name: 'Back' }).click();
   await page.getByRole('button', { name: 'Done', exact: true }).click();
   await expect(page.getByRole('link', { name: /Answered/ })).toBeVisible();
 });
@@ -154,6 +154,6 @@ test('the rule pack lists 12 sourced rows, queues offline and drops unmatched qu
   const card = page.locator('[data-screen=S12]');
   await expect(card.getByText('Keep the receipt.', { exact: true })).toBeVisible();
   await expect(card.getByText('Page 2', { exact: true })).toBeVisible();
-  await card.getByRole('button', { name: 'Back' }).click();
+  await page.locator('header.topbar').getByRole('button', { name: 'Back' }).click();
   await expect(pack).toBeVisible();
 });

@@ -4,7 +4,8 @@ import { fillCaseLetter, letterExportable, noLetterSlots, writeLetter, type Writ
 import { app, guarded, useApp } from '../app/core';
 import { todayIso } from '../app/format';
 import type { CaseRecord } from '../data/cases';
-import { Button, Field, Reading, t } from '../ui/parts';
+import { BottomAction, Button, Field, Reading, t } from '../ui/parts';
+import { Icon } from '../ui/frame';
 import { verdictMissingLine } from './S07Verdict';
 import { displayDay } from './S08Evidence';
 import { DateAction } from './S10Reminders';
@@ -116,9 +117,11 @@ export function LetterSheet({ record, open, written, onWritten }: {
   }
 
   return <div class="stack">
-    <Button kind="main" disabled={writing} onClick={() => void write()}>{t('letter.write')}</Button>
+    <div class="letter-write">
+      <Button disabled={writing} onClick={() => void write()}><Icon name="edit_note" />{t('letter.write')}</Button>
+      {written?.short && !writing && <p role="status" class="small flush">{t('letter.short')}</p>}
+    </div>
     {writing && <Reading word="letter.writing" />}
-    {written?.short && !writing && <p role="status" class="small flush">{t('letter.short')}</p>}
     {letter && <>
       <Field id="letter-subject" label={t('letter.subject')}>
         <input id="letter-subject" class="input" value={letter.subject} readOnly={!editing || writing}
@@ -130,14 +133,13 @@ export function LetterSheet({ record, open, written, onWritten }: {
       </Field>
       {[...new Set(missing)].map((key) => <p class="small flush" key={key}>{t(key)}</p>)}
       {filled?.canExport && !noLetterSlots(letter) && <p class="small flush">{t('letter.missing_other')}</p>}
-      <div class="row-btns">
+      <div class="row-btns letter-actions">
         {[...fixes].map((sheet) => <Button key={sheet} onClick={() => open(sheet)}>{t(`letter.open_${sheet}`)}</Button>)}
         <Button disabled={!filled?.canExport || writing} onClick={() => setEditing(!editing)}>
-          {t(editing ? 'common.done' : 'letter.edit')}
+          <Icon name={editing ? 'check' : 'edit'} />{t(editing ? 'common.done' : 'letter.edit')}
         </Button>
-        <Button disabled={!ready} onClick={() => void exportLetter('copy')}>{t('letter.copy')}</Button>
-        <Button disabled={!ready} onClick={() => void exportLetter('share')}>{t('letter.share')}</Button>
-        <Button disabled={!ready} onClick={() => void exportLetter('print')}>{t('letter.pdf')}</Button>
+        <Button disabled={!ready} onClick={() => void exportLetter('copy')}><Icon name="content_copy" />{t('letter.copy')}</Button>
+        <Button disabled={!ready} onClick={() => void exportLetter('print')}><Icon name="picture_as_pdf" />{t('letter.pdf')}</Button>
       </div>
     </>}
     {record.sent_on
@@ -146,5 +148,9 @@ export function LetterSheet({ record, open, written, onWritten }: {
           action={t('reminders.mark_sent')} initial={todayIso()} busy={saving} save={(day) => void markSent(day)} />}
     {status && <p role="status" class="small flush">{t(status)}</p>}
     {error && <p role="alert">{t(error)}</p>}
+    {/* The one orange button of this sheet, pinned at the bottom. */}
+    {letter && <BottomAction>
+      <Button kind="main" wide disabled={!ready} onClick={() => void exportLetter('share')}><Icon name="ios_share" />{t('letter.share')}</Button>
+    </BottomAction>}
   </div>;
 }

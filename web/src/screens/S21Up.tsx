@@ -4,6 +4,7 @@ import { useEffect, useState } from 'preact/hooks';
 import type { LedgerEntry } from '@kit';
 import { bytesText } from '@shared/logic/bytes';
 import { t, Button, Sheet, Seg } from '../ui/parts';
+import { ScreenHead } from '../ui/frame';
 import { app, useApp, saveConsent, closedReason, type AskRequest } from '../app/core';
 import { go, parse } from '../app/route';
 import { time } from '../app/format';
@@ -96,8 +97,7 @@ export function UpLog() {
   useEffect(() => { app.hybrid.ledger.list(50).then((r) => setRows(r.filter((x) => x.source === 'cloud'))); app.hybrid.ledger.bytesUp().then(setSent); }, [s.waiting]);
   return (
     <section data-screen="S21" class="stack">
-      <Button small class="backbtn" onClick={() => go('more')}>{t('common.back')}</Button>
-      <h1 class="title">{t('up.title')}</h1>
+      <ScreenHead title={t('up.title')} back={() => go('more')} />
       {q.get('ask') === '1' && <div class="card"><Questions onDone={() => go('more')} /></div>}
       <div class="seg" role="group" aria-label={t('up.title')}>
         <Button aria-pressed={tab === 'model' ? 'true' : 'false'} onClick={() => setTab('model')}>{t('up.tab_model')}</Button>

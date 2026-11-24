@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { app, useApp } from '../app/core';
 import type { WrittenLetter } from '../ai/letter';
 import { go, type Route } from '../app/route';
-import { Button, Sheet, t } from '../ui/parts';
+import { Sheet, t } from '../ui/parts';
+import { Icon, ScreenHead } from '../ui/frame';
 import { Home } from './S03Home';
 import { caseVerdict } from '../data/cases';
 import { FlightSheet } from './S05Flight';
@@ -46,21 +47,34 @@ function Case({ id, sheet }: { id: string | undefined; sheet: Section | undefine
     go(`${path}?sheet=${next}`, true);
   }
 
+  // Each step's mark: done (a tick), waiting (the verdict needs a fact first) or not started (an empty ring).
+  // The step's own words under its name say the same, so colour is never the only sign.
+  const marks = record && verdict ? {
+    flight: record.flight_no ? 'done' : 'todo',
+    words: record.notice_text ? 'done' : 'todo',
+    verdict: verdictMissingLine(record) ? 'wait' : verdictAmount(record, verdict) ? 'done' : 'todo',
+    evidence: snap.evidence.some((event) => event.case_id === id) ? 'done' : 'todo',
+    letter: record.sent_on ? 'done' : 'todo',
+    reminders: reminderSummary(record) ? 'done' : 'todo',
+  } as Record<Section, 'done' | 'wait' | 'todo'> : null;
   return <section data-screen="S4" class="stack case-detail">
-    <header class="case-header">
-      <h1 class="title">{t('case.title')}</h1>
-      <Button onClick={() => go('home')}>{t('common.back')}</Button>
-    </header>
-    {record ? sections.map((part) => {
-      const status = `case-status-${part}`;
-      return <div class="case-block card" key={part}>
-        <h2><button type="button" data-case-section={part} aria-describedby={status} onClick={() => {
-          opened.current = part;
-          go(`${path}?sheet=${part}`);
-        }}>{t(`case.${part}`)}<span class="case-arrow" aria-hidden="true" /></button></h2>
-        <p id={status} class="small flush">{statuses?.[part] ?? t('case.empty')}</p>
-      </div>;
-    }) : <p class="flush">{t('case.missing')}</p>}
+    <ScreenHead title={t('case.title')} back={() => go('home')} />
+    {record ? <ol class="case-steps list-card">
+      {sections.map((part) => {
+        const status = `case-status-${part}`;
+        const mark = marks?.[part] ?? 'todo';
+        return <li class="case-block list-item" key={part} data-mark={mark}>
+          <span class="step-mark" aria-hidden="true">
+            {mark === 'done' ? <Icon name="check" /> : mark === 'wait' ? <Icon name="priority_high" /> : null}
+          </span>
+          <h2><button type="button" data-case-section={part} aria-describedby={status} onClick={() => {
+            opened.current = part;
+            go(`${path}?sheet=${part}`);
+          }}>{t(`case.${part}`)}<Icon name="chevron_right" class="row-chevron" /></button></h2>
+          <p id={status} class="small flush">{statuses?.[part] ?? t('case.empty')}</p>
+        </li>;
+      })}
+    </ol> : <p class="flush">{t('case.missing')}</p>}
     {record && sheet && <Sheet key={sheet} title={t(`case.${sheet}`)} screen={`S${5 + sections.indexOf(sheet)}`} onClose={close}>
       {sheet === 'flight' && <FlightSheet record={record} close={close} />}
       {sheet === 'words' && <WordsSheet record={record} showVerdict={() => replaceSheet('verdict')} />}

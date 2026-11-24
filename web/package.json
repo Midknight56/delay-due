@@ -18,8 +18,8 @@
     "reach320": "node tests/e2e/reach-320.mjs"
   },
   "dependencies": {
-    "@fontsource/atkinson-hyperlegible-next": "^5.3.0",
-    "@fontsource/jetbrains-mono": "^5.3.0",
+    "@fontsource/overpass": "5.3.0",
+    "@fontsource/overpass-mono": "5.3.0",
     "firebase": "13.4.0",
     "pdfjs-dist": "6.5.438",
     "preact": "11.2.0"

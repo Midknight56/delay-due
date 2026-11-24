@@ -196,7 +196,7 @@ test('judge opens a case offline, checks it online and closes it after an answer
     await button(reminders, 'Mark answered').click();
     await expect(reminders.locator('time[datetime="2026-11-25"]')).toBeVisible();
     await close(reminders);
-    await button(detail(page), 'Back').click();
+    await button(page.locator('header.topbar'), 'Back').click();
     await expect(words(page, 'No open cases yet.')).toBeVisible();
     await button(page, 'Done').click();
     const row = page.getByRole('link', { name: /ZZ123.*Answered/ });

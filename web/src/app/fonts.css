@@ -1,0 +1,17 @@
+/* Delay Due's fonts: Overpass and Overpass Mono (SIL Open Font License 1.1), self-hosted through the npm font
+   packages so the app works with no signal; listed in NOTICE. main.tsx loads this after ui/tokens.css. */
+@import '@fontsource/overpass/400.css';
+@import '@fontsource/overpass/700.css';
+@import '@fontsource/overpass/800.css';
+@import '@fontsource/overpass-mono/500.css';
+@import '@fontsource/overpass-mono/700.css';
+
+:root {
+  --font: 'Overpass', system-ui, sans-serif;
+  --mono: 'Overpass Mono', ui-monospace, monospace;
+  --fs-small: 14px;
+  --fs-body: 17px;
+  --fs-flight: 26px;
+  --fs-big: 60px;
+  --radius: 10px;
+}
