@@ -71,6 +71,7 @@ final class ReleaseCrawlTests: XCTestCase {
     for (i, step) in path.enumerated() {
       let element = i == 0 ? tabButton(step) : button(step)
       guard element.waitForExistence(timeout: 8) else { return [] }
+      if i == 0 { clearBlockers() }
       if !element.isHittable { app.swipeUp() }
       guard element.isHittable else { return [] }
       element.tap()
@@ -89,6 +90,19 @@ final class ReleaseCrawlTests: XCTestCase {
     }.reduce(into: [String]()) { (names: inout [String], name: String) in if !names.contains(name) { names.append(name) } }
   }
 
+  /// A sheet over the tabs (a sync clash after a reinstall): take its first way on, so the tabs can be reached.
+  private func clearBlockers() {
+    for _ in 0..<3 {
+      let tabs = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'tab.'")).allElementsBoundByIndex
+      guard !tabs.isEmpty, !tabs.contains(where: { $0.isHittable }) else { return }
+      let buttons = app.buttons.allElementsBoundByIndex.filter { $0.exists && $0.isHittable }
+      guard let next = buttons.first(where: { $0.label.contains(Self.onward) }) else { return }
+      print("release crawl: cleared \(next.label)")
+      next.tap()
+      sleep(1)
+    }
+  }
+
   private func button(_ name: String) -> XCUIElement {
     let byId = app.buttons.matching(identifier: name).firstMatch
     return byId.exists ? byId : app.buttons[name].firstMatch
@@ -101,7 +115,9 @@ final class ReleaseCrawlTests: XCTestCase {
       guard value.isEmpty || value == field.placeholderValue else { continue }
       field.tap()
       // A field that did not take focus (covered, or a picker) gets no text.
-      guard app.keyboards.firstMatch.waitForExistence(timeout: 2) else { continue }
+      // The keyboard may still be up for another field: type only when this one has the cursor.
+      guard app.keyboards.firstMatch.waitForExistence(timeout: 2),
+            (field.value(forKey: "hasKeyboardFocus") as? Bool) == true else { continue }
       field.typeText("Harbour 12")
     }
     if app.keyboards.firstMatch.exists {
