@@ -173,6 +173,7 @@ fun ActionButton(
     val ink = look.ink
     val edge = look.edge
     val shape = RoundedCornerShape(Tokens.corner)
+    val raised = LocalLook.current.raisedButtons
 
     Box(
         modifier = modifier
@@ -180,9 +181,11 @@ fun ActionButton(
             .heightIn(min = Tokens.buttonHeight)
             .padding(bottom = 2.dp)
             .semantics { role = Role.Button }
-            .clip(RoundedCornerShape(Tokens.corner))
-            .background(if (look.dashed) Color.Transparent else if (kind == ActionKind.Main) Tokens.p.shade.copy(alpha = 0.35f) else edge)
-            .padding(bottom = 2.dp) // creates the raised / set down 2pt edge effect
+            .then(if (raised) Modifier
+                .clip(RoundedCornerShape(Tokens.corner))
+                .background(if (look.dashed) Color.Transparent else if (kind == ActionKind.Main) Tokens.p.shade.copy(alpha = 0.35f) else edge)
+                .padding(bottom = 2.dp) // creates the raised / set down 2pt edge effect
+                else Modifier)
             .clip(shape)
             .background(fill)
             .then(if (look.dashed) Modifier.dashedEdge(edge, Tokens.corner) else Modifier.border(1.dp, edge, shape))
@@ -194,10 +197,11 @@ fun ActionButton(
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (icon != null) AppIcon(icon, tint = ink)
             Text(
-                text = text,
+                text = shown(text),
                 style = Type.button,
                 color = ink,
-                textAlign = TextAlign.Center
+                textAlign = TextAlign.Center,
+                modifier = Modifier.asWritten(text),
             )
         }
     }

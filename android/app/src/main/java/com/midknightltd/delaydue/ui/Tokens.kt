@@ -91,6 +91,10 @@ object Tokens {
     val hairline = 1.dp
     /** True when the app's boards draw its status chips with no fill of their own and a line edge. */
     val plainChipEdged = false
+    /** True when the app's boards set titles, buttons and Back in capitals (only the drawn letters change). */
+    val capitals = false
+    /** False when the app's boards draw buttons flat, with no raised bottom edge. */
+    val raisedButtons = true
 }
 
 object AppTheme {
