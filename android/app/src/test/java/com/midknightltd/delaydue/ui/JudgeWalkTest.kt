@@ -228,6 +228,10 @@ class JudgeWalkTest {
         waitFor("Save photo")
         tap("Save photo")
         rule.waitUntil(10_000) { core.workspace.value.evidence(id).size == 2 }
+        // The photo is decoded in the background, so wait for it to be drawn.
+        rule.waitUntil(10_000) {
+            rule.onAllNodesWithContentDescription("Evidence photo", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+        }
         rule.onNodeWithContentDescription("Evidence photo", useUnmergedTree = true).assertExists()
         closeCasePart()
 
