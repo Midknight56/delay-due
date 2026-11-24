@@ -1,4 +1,5 @@
 import { expect, type BrowserContext, type Locator, type Page, type TestInfo } from '@playwright/test';
+import { copyFileSync, mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 export const day = '2026-11-23';
@@ -28,13 +29,18 @@ export const dialog = (page: Page, name: string) => page.getByRole('dialog', { n
 export const preview = (page: Page) => dialog(page, 'What goes up');
 export const detail = (page: Page) => page.locator('[data-screen="S4"]');
 
+// Each step picture goes to the git-ignored test-results/judge. It is copied to docs/screens/judge only with
+// UPDATE_JUDGE_SHOTS=1, so a normal test run leaves the tree clean.
 export async function picture(page: Page, info: TestInfo, step: number, target: Locator) {
   if (info.project.name !== 'phone' || process.env.JUDGE_GUARD_OFF) return;
   await target.scrollIntoViewIfNeeded();
-  await page.screenshot({
-    path: fileURLToPath(new URL(`../../../docs/screens/judge/${String(step).padStart(2, '0')}.png`, import.meta.url)),
-    scale: 'css',
-  });
+  const name = `${String(step).padStart(2, '0')}.png`;
+  const shot = fileURLToPath(new URL(`../../test-results/judge/${name}`, import.meta.url));
+  mkdirSync(fileURLToPath(new URL('../../test-results/judge/', import.meta.url)), { recursive: true });
+  await page.screenshot({ path: shot, scale: 'device' });
+  if (process.env.UPDATE_JUDGE_SHOTS === '1') {
+    copyFileSync(shot, fileURLToPath(new URL(`../../../docs/screens/judge/${name}`, import.meta.url)));
+  }
 }
 
 export async function script(page: Page, match: string, ...answers: unknown[]) {
