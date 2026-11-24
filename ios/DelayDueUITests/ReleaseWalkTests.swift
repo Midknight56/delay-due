@@ -23,5 +23,14 @@ final class ReleaseWalkTests: XCTestCase {
     more.tap()
     XCTAssertTrue(app.staticTexts["more.title"].waitForExistence(timeout: 5))
     XCTAssertTrue(app.buttons["Link Google"].exists)
+
+    // Link Google opens Google's sign in. A build with no return address for it stops the app right here.
+    app.buttons["Link Google"].tap()
+    let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+    let cancel = springboard.buttons["Cancel"]
+    if cancel.waitForExistence(timeout: 5) { cancel.tap() }
+    sleep(1)
+    XCTAssertNotEqual(app.state, .notRunning, "the app stopped at Link Google")
+    XCTAssertTrue(app.buttons["tab.more"].waitForExistence(timeout: 5))
   }
 }
