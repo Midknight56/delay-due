@@ -10,7 +10,8 @@ import { PHONE, measure, covered, noBuiltInModel } from './phone-layout.mjs';
 const gates = kitGateFolder(resolve(import.meta.dirname, '..', '..', '..'));
 const { holdIfGameUp } = await import(pathToFileURL(join(gates, '_common.mjs')).href);
 holdIfGameUp('judge-walk');
-const base = process.env.BASE ?? 'http://127.0.0.1:4191';
+// BASE is the preview server's address (npm run preview:e2e prints it; vite's own default port is 4173).
+const base = process.env.BASE ?? 'http://127.0.0.1:4173';
 const out = process.env.OUT ?? mkdtempSync(join(tmpdir(), 'judge-walk-'));
 const mobile = process.env.PHONE === '1';
 const browser = await chromium.launch({ headless: true, args: ['--mute-audio'] });
