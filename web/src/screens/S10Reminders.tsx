@@ -16,6 +16,11 @@ export function reminderSummary(record: CaseRecord) {
   return date ? `${t(label)} ${displayDay(date)}` : t('reminders.none');
 }
 
+/** The Reminders step's mark: ticked once the case has a reminder or an answer, an empty ring while there is none. */
+export function reminderMark(record: CaseRecord): 'done' | 'todo' {
+  return reminderSummary(record) === t('reminders.none') ? 'todo' : 'done';
+}
+
 function Deadline({ label, day, hint }: { label: string; day: string; hint?: string }) {
   return <div class="case-block card">
     <h3>{label}</h3>

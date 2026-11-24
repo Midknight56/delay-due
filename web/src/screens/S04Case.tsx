@@ -11,7 +11,7 @@ import { WordsSheet } from './S06Words';
 import { VerdictSheet, verdictAmount, verdictMissingLine } from './S07Verdict';
 import { displayDay, Evidence, evidenceSummary } from './S08Evidence';
 import { LetterSheet } from './S09Letter';
-import { Reminders, reminderSummary } from './S10Reminders';
+import { Reminders, reminderMark, reminderSummary } from './S10Reminders';
 
 const sections = ['flight', 'words', 'verdict', 'evidence', 'letter', 'reminders'] as const;
 type Section = typeof sections[number];
@@ -55,7 +55,7 @@ function Case({ id, sheet }: { id: string | undefined; sheet: Section | undefine
     verdict: verdictMissingLine(record) ? 'wait' : verdictAmount(record, verdict) ? 'done' : 'todo',
     evidence: snap.evidence.some((event) => event.case_id === id) ? 'done' : 'todo',
     letter: record.sent_on ? 'done' : 'todo',
-    reminders: reminderSummary(record) ? 'done' : 'todo',
+    reminders: reminderMark(record),
   } as Record<Section, 'done' | 'wait' | 'todo'> : null;
   return <section data-screen="S4" class="stack case-detail">
     <ScreenHead title={t('case.title')} back={() => go('home')} />
