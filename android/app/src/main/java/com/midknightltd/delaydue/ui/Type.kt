@@ -2,15 +2,25 @@ package com.midknightltd.delaydue.ui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import com.midknightltd.delaydue.R
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
+/** Overpass for words and Overpass Mono for flights, dates and money, bundled in res/font (OFL 1.1, see NOTICE). */
 object Faces {
-    var words: FontFamily = FontFamily.SansSerif
-        private set
-    var mono: FontFamily = FontFamily.Monospace
-        private set
+    val words: FontFamily = FontFamily(
+        Font(R.font.overpass_400, FontWeight.Normal),
+        Font(R.font.overpass_700, FontWeight.SemiBold),
+        Font(R.font.overpass_700, FontWeight.Bold),
+        Font(R.font.overpass_800, FontWeight.ExtraBold),
+    )
+    val mono: FontFamily = FontFamily(
+        Font(R.font.overpass_mono_500, FontWeight.Normal),
+        Font(R.font.overpass_mono_500, FontWeight.Medium),
+        Font(R.font.overpass_mono_700, FontWeight.Bold),
+    )
 }
 
 object Type {
@@ -23,5 +33,11 @@ object Type {
     val smallBold @Composable get() = TextStyle(fontFamily = Faces.words, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 20.sp, color = Tokens.p.secondText)
     val button get() = TextStyle(fontFamily = Faces.words, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, lineHeight = 22.sp)
     val money @Composable get() = TextStyle(fontFamily = Faces.mono, fontWeight = FontWeight.Medium, fontSize = 17.sp, lineHeight = 22.sp, color = Tokens.p.text)
+    /** A flight number or date on a pass (board: mono 700, 26). */
+    val flight @Composable get() = TextStyle(fontFamily = Faces.mono, fontWeight = FontWeight.Bold, fontSize = 26.sp, lineHeight = 30.sp, color = Tokens.p.text)
+    /** The amount on the verdict ticket (board: mono 700, 60, accent text). */
+    val big @Composable get() = TextStyle(fontFamily = Faces.mono, fontWeight = FontWeight.Bold, fontSize = 60.sp, lineHeight = 64.sp, color = Tokens.p.accentText)
+    /** A small upper case label on a pass. */
+    val passLabel @Composable get() = TextStyle(fontFamily = Faces.words, fontWeight = FontWeight.Bold, fontSize = 13.sp, lineHeight = 18.sp, letterSpacing = 0.6.sp, color = Tokens.p.secondText)
     val moneyLarge @Composable get() = TextStyle(fontFamily = Faces.mono, fontWeight = FontWeight.Bold, fontSize = 24.sp, lineHeight = 30.sp, color = Tokens.p.text)
 }

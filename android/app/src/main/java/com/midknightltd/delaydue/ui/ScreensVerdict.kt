@@ -1,5 +1,14 @@
 package com.midknightltd.delaydue.ui
 
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.platform.testTag
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.border
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -86,32 +95,32 @@ internal fun VerdictSheet(core: Core, workspace: String, record: JsonObject, req
     val waiting = job?.status in waitingReaderStates
     val classSection = reason?.let { pack.getValue("classes").jsonObject[it] as? JsonObject }?.caseText("section")
     val sections = listOfNotNull(classSection, amount?.section, deadline?.let { ApprRules.rule("claim_limit").section }).distinct()
-    CardBox {
-        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(Tokens.inner)) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Tokens.inner)) {
-                Text(S("verdict.compensation"), style = Type.small)
-                Text(verdictAmount(verdict) ?: S("verdict.pending"), style = Type.money)
-            }
-            val line = Tokens.p.line
-            Canvas(Modifier.width(1.dp).fillMaxHeight()) {
-                drawLine(line, Offset.Zero, Offset(0f, size.height), strokeWidth = 1.dp.toPx(),
-                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx())))
-            }
-            Column(Modifier.weight(2f), verticalArrangement = Arrangement.spacedBy(Tokens.inner)) {
-                if (minutes != null) Text(if (minutes >= 0) S("verdict.late", "hours" to minutes / 60, "minutes" to minutes % 60)
-                    else S("verdict.early", "minutes" to -minutes), style = Type.money)
-                amount?.amounts?.singleOrNull()?.let {
-                    Text(S("verdict.pays", "section" to ApprRules.compensationArticle, "amount" to money(it)), style = Type.body)
-                }
-                if (amount != null && amount.amounts.isNotEmpty() && record.caseField("told_days_before") == "unsure") {
-                    Text(amount.reason.substringAfterLast('\n'), style = Type.body)
-                }
-                if (deadline != null) Text(S("verdict.claim", "date" to LocalDate.parse(deadline.date).format(day)), style = Type.body)
-                if (deadline?.leapDayAdjusted == true) Text(S("verdict.leap"), style = Type.small)
-                if (sections.isNotEmpty()) Text(S("verdict.sections", "sections" to sections.joinToString()), style = Type.small)
-            }
+    // The verdict as a ticket: the facts on top, a torn line, then the amount in large figures on the stub.
+    // "Claim by {date}": the words before the date become the ticket's label, the date its value (same words).
+    val claimWords = S("verdict.claim", "date" to "\u0001").split("\u0001")
+    PassCard(modifier = Modifier.testTag("verdict-ticket"), top = {
+        if (minutes != null) Text(if (minutes >= 0) S("verdict.late", "hours" to minutes / 60, "minutes" to minutes % 60)
+            else S("verdict.early", "minutes" to -minutes), style = Type.flight)
+        amount?.amounts?.singleOrNull()?.let {
+            Text(S("verdict.pays", "section" to ApprRules.compensationArticle, "amount" to money(it)), style = Type.body)
         }
-    }
+        if (amount != null && amount.amounts.isNotEmpty() && record.caseField("told_days_before") == "unsure") {
+            Text(amount.reason.substringAfterLast('\n'), style = Type.body)
+        }
+        // Screen readers hear the whole sentence, as before; the eye sees a label over the date.
+        if (deadline != null) Column(Modifier.clearAndSetSemantics {
+            text = AnnotatedString(S("verdict.claim", "date" to LocalDate.parse(deadline.date).format(day)))
+        }) {
+            Text(claimWords.first().trim().uppercase(Locale.ENGLISH), style = Type.passLabel)
+            Text(LocalDate.parse(deadline.date).format(day) + claimWords.getOrElse(1) { "" }, style = Type.money.copy(fontWeight = FontWeight.Bold))
+        }
+        if (deadline?.leapDayAdjusted == true) Text(S("verdict.leap"), style = Type.small)
+        if (sections.isNotEmpty()) Text(S("verdict.sections", "sections" to sections.joinToString()), style = Type.small)
+    }, stub = {
+        Text(S("verdict.compensation").uppercase(Locale.ENGLISH), style = Type.passLabel,
+            modifier = Modifier.clearAndSetSemantics { text = AnnotatedString(S("verdict.compensation")) })
+        Text(verdictAmount(verdict) ?: S("verdict.pending"), style = if (verdictAmount(verdict)?.startsWith("$") == true) Type.big else Type.heading)
+    })
     val chosen = record.caseText("chosen_class")
     val device = record.caseRead("device_read")
     val cloud = record.caseRead("cloud_read")
@@ -141,18 +150,31 @@ internal fun VerdictSheet(core: Core, workspace: String, record: JsonObject, req
             changing = false
         })
     }
-    QuietButton(S("verdict.why"), onClick = { why = !why })
-    if (!pick) QuietButton(S("verdict.change"), onClick = { changing = true })
-    if (notice && cloud == null && core.secondReaderEnabled()) QuietButton(S("verdict.second"), enabled = !waiting, onClick = requestReview)
+    // Why and Change answer side by side as outlined buttons, then Second reader full width (the board's layout).
+    ButtonGroup(if (pick) 1 else 2) { cell ->
+        ActionButton(S("verdict.why"), onClick = { why = !why }, modifier = cell, kind = ActionKind.Second)
+        if (!pick) ActionButton(S("verdict.change"), onClick = { changing = true }, modifier = cell, kind = ActionKind.Second)
+    }
+    if (notice && cloud == null && core.secondReaderEnabled()) ActionButton(S("verdict.second"), onClick = requestReview,
+        kind = ActionKind.Second, enabled = !waiting, icon = if (waiting) "cloud_off" else null)
     if (waiting) ChipView(S("verdict.waiting"), ChipKind.Waiting)
     if (job?.status == JobStatus.FAILED && cloud == null && job.lastError != "declined") Text(S("verdict.second_failed"), style = Type.small)
-    if (why) VerdictRules()
+    if (why) VerdictRules(amount?.amounts?.singleOrNull())
 }
 
+/** The rule rows. The row whose amount this case is paid is boxed in green and ticked; the others stay quiet. */
 @Composable
-private fun VerdictRules() {
+private fun VerdictRules(paid: Int? = null) {
     for (rule in ApprRules.rows) {
-        Text(S("verdict.rule", "section" to rule.caseField("section")), style = Type.bodyBold)
-        ApprRules.quotes(rule).forEach { Text(it, style = Type.small) }
+        val applies = paid != null && (rule["value"] as? JsonObject)?.caseText("amount")?.toIntOrNull() == paid
+        val shape = RoundedCornerShape(Tokens.corner)
+        Column(
+            Modifier.fillMaxWidth().then(if (applies) Modifier.border(2.dp, Tokens.p.ok, shape).padding(Tokens.inner) else Modifier)
+                .testTag(if (applies) "rule-applies" else "rule"),
+            verticalArrangement = Arrangement.spacedBy(Tokens.inner),
+        ) {
+            ChipView(S("verdict.rule", "section" to rule.caseField("section")), ChipKind.Edge, icon = if (applies) "check_circle" else null)
+            ApprRules.quotes(rule).forEach { Text(it, style = Type.small) }
+        }
     }
 }

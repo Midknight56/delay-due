@@ -1,5 +1,8 @@
 package com.midknightltd.delaydue.ui
 
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -37,6 +40,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -141,6 +146,7 @@ fun ActionButton(
     primary: Boolean,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    icon: String? = null,
     onClick: () -> Unit,
 ) {
     ActionButton(
@@ -149,6 +155,7 @@ fun ActionButton(
         modifier = modifier,
         kind = if (primary) ActionKind.Main else ActionKind.Second,
         enabled = enabled,
+        icon = icon,
     )
 }
 
@@ -159,22 +166,13 @@ fun ActionButton(
     modifier: Modifier = Modifier,
     kind: ActionKind = ActionKind.Main,
     enabled: Boolean = true,
+    icon: String? = null,
 ) {
-    val fill = when (kind) {
-        ActionKind.Main -> Tokens.p.main
-        ActionKind.Second -> Tokens.p.surface
-        ActionKind.Danger -> Tokens.p.surface
-    }
-    val ink = when (kind) {
-        ActionKind.Main -> Tokens.p.mainText
-        ActionKind.Second -> Tokens.p.text
-        ActionKind.Danger -> Tokens.p.error
-    }
-    val edge = when (kind) {
-        ActionKind.Main -> Tokens.p.line
-        ActionKind.Second -> Tokens.p.line
-        ActionKind.Danger -> Tokens.p.error
-    }
+    val look = buttonLook(kind, enabled, Tokens.p)
+    val fill = look.fill
+    val ink = look.ink
+    val edge = look.edge
+    val shape = RoundedCornerShape(Tokens.corner)
 
     Box(
         modifier = modifier
@@ -183,22 +181,48 @@ fun ActionButton(
             .padding(bottom = 2.dp)
             .semantics { role = Role.Button }
             .clip(RoundedCornerShape(Tokens.corner))
-            .background(if (kind == ActionKind.Main) Tokens.p.shade.copy(alpha = 0.35f) else edge)
+            .background(if (look.dashed) Color.Transparent else if (kind == ActionKind.Main) Tokens.p.shade.copy(alpha = 0.35f) else edge)
             .padding(bottom = 2.dp) // creates the raised / set down 2pt edge effect
-            .clip(RoundedCornerShape(Tokens.corner))
+            .clip(shape)
             .background(fill)
-            .border(1.dp, edge, RoundedCornerShape(Tokens.corner))
+            .then(if (look.dashed) Modifier.dashedEdge(edge, Tokens.corner) else Modifier.border(1.dp, edge, shape))
             .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = Tokens.inner * 2, vertical = Tokens.inner),
         contentAlignment = Alignment.Center
     ) {
-        Text(
-            text = text,
-            style = Type.button,
-            color = if (enabled) ink else ink.copy(alpha = 0.45f),
-            textAlign = TextAlign.Center
-        )
+        // An icon sits before the words, in the words' colour; the words name the button.
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (icon != null) AppIcon(icon, tint = ink)
+            Text(
+                text = text,
+                style = Type.button,
+                color = ink,
+                textAlign = TextAlign.Center
+            )
+        }
     }
+}
+
+/** How an action button looks. An off button is dashed on the raised fill, not faded (redesign of 24 Nov 2026). */
+data class ButtonLook(val fill: Color, val ink: Color, val edge: Color, val dashed: Boolean)
+
+fun buttonLook(kind: ActionKind, enabled: Boolean, p: Palette): ButtonLook = when {
+    !enabled -> ButtonLook(fill = p.raised, ink = p.secondOnRaised, edge = p.line, dashed = true)
+    kind == ActionKind.Main -> ButtonLook(fill = p.main, ink = p.mainText, edge = p.line, dashed = false)
+    kind == ActionKind.Danger -> ButtonLook(fill = p.surface, ink = p.error, edge = p.error, dashed = false)
+    else -> ButtonLook(fill = p.surface, ink = p.text, edge = p.line, dashed = false)
+}
+
+/** A 2 pt dashed edge inside the shape. */
+fun Modifier.dashedEdge(color: Color, corner: Dp): Modifier = drawBehind {
+    val w = 2.dp.toPx()
+    drawRoundRect(
+        color = color,
+        topLeft = Offset(w / 2, w / 2),
+        size = Size(size.width - w, size.height - w),
+        cornerRadius = androidx.compose.ui.geometry.CornerRadius(corner.toPx()),
+        style = Stroke(width = w, pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()))),
+    )
 }
 
 @Composable
@@ -230,7 +254,19 @@ fun QuietButton(
 // Chips
 // ==========================================
 
-enum class ChipKind { Device, Cloud, Waiting, Error, Plain }
+enum class ChipKind { Device, Cloud, Waiting, Error, Plain, Edge }
+
+/** A chip's colours. A chip with a fill has no edge; an edged chip sits on the surface with a line edge (boards of 24 Nov 2026). */
+data class ChipLook(val fill: Color, val text: Color, val edge: Color?)
+
+fun chipLook(kind: ChipKind, p: Palette, plainEdged: Boolean = Tokens.plainChipEdged): ChipLook = when (kind) {
+    ChipKind.Device -> ChipLook(p.deviceChip, p.deviceChipText, null)
+    ChipKind.Cloud -> ChipLook(p.cloudChip, p.cloudChipText, null)
+    ChipKind.Waiting -> ChipLook(p.waiting, p.waitingText, null)
+    ChipKind.Error -> ChipLook(p.error, p.background, null)
+    ChipKind.Plain -> if (plainEdged) ChipLook(p.surface, p.text, p.line) else ChipLook(p.raised, p.text, null)
+    ChipKind.Edge -> ChipLook(p.surface, p.text, p.line)
+}
 
 @Composable
 fun ChipView(
@@ -238,14 +274,11 @@ fun ChipView(
     kind: ChipKind = ChipKind.Plain,
     modifier: Modifier = Modifier,
     singleLine: Boolean = false,
+    icon: String? = null,
 ) {
-    val (bg, fg) = when (kind) {
-        ChipKind.Device -> Tokens.p.deviceChip to Tokens.p.deviceChipText
-        ChipKind.Cloud -> Tokens.p.cloudChip to Tokens.p.cloudChipText
-        ChipKind.Waiting -> Tokens.p.waiting to Tokens.p.waitingText
-        ChipKind.Error -> Tokens.p.error to Tokens.p.background
-        ChipKind.Plain -> Tokens.p.raised to Tokens.p.text
-    }
+    val look = chipLook(kind, Tokens.p)
+    val bg = look.fill
+    val fg = look.text
 
     val shape = RoundedCornerShape(Tokens.chipHeight / 2)
     Box(
@@ -253,19 +286,22 @@ fun ChipView(
             .heightIn(min = Tokens.chipHeight)
             .clip(shape)
             .background(bg)
-            .border(Tokens.hairline, if (kind == ChipKind.Error) bg else Tokens.p.line, shape)
-            .padding(horizontal = 12.dp, vertical = 4.dp),
+            .then(if (look.edge != null) Modifier.border(Tokens.outline, look.edge, shape) else Modifier)
+            .padding(start = if (icon != null) 8.dp else 12.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
         contentAlignment = Alignment.Center
     ) {
-        Text(
-            text = text,
-            style = Type.smallBold,
-            color = fg,
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-            softWrap = !singleLine,
-            maxLines = if (singleLine) 1 else Int.MAX_VALUE,
-            overflow = if (singleLine) TextOverflow.Ellipsis else TextOverflow.Clip,
-        )
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            if (icon != null) AppIcon(icon, tint = fg, size = 16.sp)
+            Text(
+                text = text,
+                style = Type.smallBold,
+                color = fg,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                softWrap = !singleLine,
+                maxLines = if (singleLine) 1 else Int.MAX_VALUE,
+                overflow = if (singleLine) TextOverflow.Ellipsis else TextOverflow.Clip,
+            )
+        }
     }
 }
 
@@ -291,6 +327,7 @@ fun SignalChip(
         kind = if (online) ChipKind.Plain else ChipKind.Waiting,
         modifier = modifier,
         singleLine = true,
+        icon = if (online) "wifi" else "wifi_off",
     )
 }
 
@@ -298,7 +335,8 @@ fun SignalChip(
 fun SyncChip(
     text: String,
     onClick: (() -> Unit)? = null,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    icon: String? = null,
 ) {
     val m = if (onClick != null) {
         modifier
@@ -309,7 +347,7 @@ fun SyncChip(
     } else modifier
 
     Box(m, contentAlignment = Alignment.Center) {
-        ChipView(text = text, kind = ChipKind.Plain, singleLine = true)
+        ChipView(text = text, kind = ChipKind.Plain, singleLine = true, icon = icon)
     }
 }
 
@@ -519,8 +557,9 @@ fun <T> ChoiceRow(
                         .padding(horizontal = 14.dp, vertical = Tokens.inner),
                     contentAlignment = Alignment.Center
                 ) {
+                    // The chosen chip: a check icon before the words (the words stay the option's own).
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        if (chosen) CheckMark(Tokens.p.mainText)
+                        if (chosen) Box(Modifier.testTag("chip-check")) { AppIcon("check", tint = Tokens.p.mainText, size = 16.sp) }
                         Text(
                             text = title,
                             style = Type.smallBold,
@@ -530,20 +569,6 @@ fun <T> ChoiceRow(
                 }
             }
         }
-    }
-}
-
-// A drawn check mark for a chosen chip. The chip's own semantics say "selected", so the mark adds no words.
-@Composable
-private fun CheckMark(color: Color) {
-    Canvas(modifier = Modifier.size(14.dp).testTag("chip-check")) {
-        val path = Path().apply {
-            moveTo(size.width * 0.12f, size.height * 0.52f)
-            lineTo(size.width * 0.40f, size.height * 0.80f)
-            lineTo(size.width * 0.88f, size.height * 0.22f)
-        }
-        drawPath(path, color, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx(),
-            cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
     }
 }
 
@@ -606,9 +631,26 @@ fun PalSwitch(
 
 @Composable
 fun AppMark(size: Dp = 28.dp, modifier: Modifier = Modifier) {
-    androidx.compose.foundation.Image(
-        painter = androidx.compose.ui.res.painterResource(com.midknightltd.delaydue.R.drawable.ic_launcher_foreground),
-        contentDescription = null,
-        modifier = modifier.size(size),
-    )
+    // The app icon as a tile, as a home screen shows it: the icon's back layer fills a rounded square and the front
+    // layer is drawn at 1.5 times (108 / 72), so its safe zone fills the tile.
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val back = androidx.compose.runtime.remember(context) {
+        (androidx.core.content.ContextCompat.getDrawable(context, com.midknightltd.delaydue.R.mipmap.ic_launcher)
+            as? android.graphics.drawable.AdaptiveIconDrawable)?.background
+    }
+    Box(
+        modifier = modifier.size(size).clip(RoundedCornerShape(size * 0.22f)).drawBehind {
+            back?.let { d ->
+                d.setBounds(0, 0, this.size.width.toInt(), this.size.height.toInt())
+                drawIntoCanvas { c -> d.draw(c.nativeCanvas) }
+            }
+        },
+        contentAlignment = Alignment.Center,
+    ) {
+        androidx.compose.foundation.Image(
+            painter = androidx.compose.ui.res.painterResource(com.midknightltd.delaydue.R.drawable.ic_launcher_foreground),
+            contentDescription = null,
+            modifier = Modifier.requiredSize(size * 1.5f),
+        )
+    }
 }

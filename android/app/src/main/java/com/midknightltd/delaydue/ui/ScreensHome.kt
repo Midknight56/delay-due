@@ -1,5 +1,7 @@
 package com.midknightltd.delaydue.ui
 
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -46,7 +48,7 @@ fun HomeScreen(core: Core, nav: NavState) {
             ErrorLine(S("err.load"))
             ActionButton(text = S("common.retry"), primary = true, onClick = { core.reload() })
         } else {
-            ActionButton(text = S("cases.new"), enabled = workspaceId != null, onClick = {
+            ActionButton(text = S("cases.new"), enabled = workspaceId != null, icon = "add", onClick = {
                 val id = workspaceId?.let(core::createCase)
                 failed = id == null
                 if (id != null) {
@@ -55,7 +57,7 @@ fun HomeScreen(core: Core, nav: NavState) {
                 }
             })
             if (failed) ErrorLine(S("cases.save_failed"))
-            ChoiceRow(
+            Segmented(
                 label = S("cases.filter"),
                 options = listOf(false to S("cases.open"), true to S("cases.done")),
                 selected = done,
@@ -79,24 +81,30 @@ fun HomeScreen(core: Core, nav: NavState) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CaseRow(record: JsonObject, today: String, open: () -> Unit) {
     val flight = record.caseText("flight_no")
     val date = record.caseText("incident_date")?.let { LocalDate.parse(it).format(caseDay) }
     val state = record.caseField("state")
-    CaseCard(onClick = open) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Tokens.gap),
-            verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(flight ?: S("cases.no_flight"), style = if (flight == null) Type.bodyBold else Type.money)
-                Text(date ?: S("cases.no_date"), style = if (date == null) Type.small else Type.small.copy(fontFamily = Faces.mono))
+    val answered = state == "answered"
+    PassCard(modifier = Modifier.testTag("case-row"), onClick = open, top = {
+        // The state chip sits beside the flight, or under it when large text leaves no room; a word never breaks.
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+            verticalArrangement = Arrangement.spacedBy(Tokens.inner)) {
+            Column {
+                Text(flight ?: S("cases.no_flight"), style = if (flight == null) Type.bodyBold else Type.flight)
+                Text(date ?: S("cases.no_date"), style = if (date == null) Type.small else Type.money)
             }
-            Text(S("cases.state_$state"), style = Type.smallBold)
+            ChipView(S("cases.state_$state"), if (answered) ChipKind.Device else ChipKind.Plain, icon = if (answered) "check" else null)
         }
-        daysLeft(record, today)?.let { count ->
-            Text(if (count < 0) S("cases.claim_passed") else S("cases.days_left", "count" to count), style = Type.small)
+    }, stub = {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Tokens.gap), verticalAlignment = Alignment.CenterVertically) {
+            Text(daysLeft(record, today)?.let { count -> if (count < 0) S("cases.claim_passed") else S("cases.days_left", "count" to count) } ?: "",
+                style = Type.smallBold.copy(color = Tokens.p.text), modifier = Modifier.weight(1f))
+            AppIcon("chevron_right", tint = Tokens.p.secondText)
         }
-    }
+    })
 }
 
 @Composable

@@ -22,7 +22,7 @@ import com.midknightltd.hybridkit.base.SignInState
 fun DelayDueApp(
     core: Core,
     initialScreen: Screen? = null,
-) = ProvideAppPalette { ShellContent(core, initialScreen) }
+) = ProvideAppPalette { ProvideHead { ShellContent(core, initialScreen) } }
 
 @Composable
 private fun ShellContent(
@@ -72,6 +72,9 @@ private fun ShellContent(
                 syncWords = syncChipWords(
                     privateData.consent?.syncOn == true, account is SignInState.SignedIn, ws.unsynced.size,
                 ),
+                syncIcon = syncChipIcon(
+                    privateData.consent?.syncOn == true, account is SignInState.SignedIn, ws.unsynced.size,
+                ),
                 onOpenLedger = { nav.to(Screen.LedgerScreen) },
             )
             val gateNow by core.gate.state.collectAsState()
@@ -112,7 +115,8 @@ private fun ShellContent(
         }
 
         val barTab = currentScreen.tab()
-        if (barTab != null) {
+        // A task screen pins its next step at the bottom; the tab bar hides while it shows.
+        if (barTab != null && !LocalHead.current.hasBottom) {
             BottomBar(
                 current = barTab,
                 onSelect = { tab -> nav.replace(Screen.Main(tab)) },

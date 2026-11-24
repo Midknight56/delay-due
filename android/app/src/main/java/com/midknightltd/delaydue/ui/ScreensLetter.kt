@@ -1,5 +1,11 @@
 package com.midknightltd.delaydue.ui
 
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.platform.LocalDensity
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
@@ -75,7 +81,7 @@ internal fun LetterContents(
         error = if (runCatching(action).isSuccess) null else failure
     }
 
-    ActionButton(S("letter.write"), primary = true, enabled = !writing && !exporting, onClick = {
+    ActionButton(S("letter.write"), primary = false, enabled = !writing && !exporting, icon = "edit_note", onClick = {
         edited = null
         editing = false
         copied = false
@@ -94,24 +100,18 @@ internal fun LetterContents(
             val label = if (target == CaseSection.Flight) "letter.open_flight" else "letter.open_verdict"
             ActionButton(S(label), onClick = { open(target) })
         }
-        ActionButton(S(if (editing) "common.done" else "letter.edit"), enabled = filled.canExport,
-            onClick = { editing = !editing })
-        ActionButton(S("letter.copy"), enabled = ready, onClick = {
+        // Edit, Copy and PDF side by side when each has room for its icon and word; under each other otherwise.
+        ButtonGroup(3) { cell ->
+        ActionButton(S(if (editing) "common.done" else "letter.edit"), onClick = { editing = !editing }, modifier = cell,
+            kind = ActionKind.Second, enabled = filled.canExport, icon = if (editing) "check" else "edit")
+        ActionButton(S("letter.copy"), kind = ActionKind.Second, modifier = cell, icon = "content_copy", enabled = ready, onClick = {
             export("letter.copy_failed") {
                 val clipboard = checkNotNull(context.getSystemService(ClipboardManager::class.java))
                 clipboard.setPrimaryClip(ClipData.newPlainText(S("case.letter"), letter.subject + "\n\n" + letter.body))
                 copied = true
             }
         })
-        ActionButton(S("letter.share"), enabled = ready, onClick = {
-            export("letter.share_failed") {
-                val share = Intent(Intent.ACTION_SEND).setType("text/plain")
-                    .putExtra(Intent.EXTRA_SUBJECT, letter.subject)
-                    .putExtra(Intent.EXTRA_TEXT, letter.body)
-                context.startActivity(Intent.createChooser(share, S("letter.share")))
-            }
-        })
-        ActionButton(S("letter.pdf"), enabled = ready, onClick = {
+        ActionButton(S("letter.pdf"), kind = ActionKind.Second, modifier = cell, icon = "picture_as_pdf", enabled = ready, onClick = {
             exporting = true
             error = null
             copied = false
@@ -138,6 +138,7 @@ internal fun LetterContents(
                 }
             }
         })
+        }
     }
     if (sent != null) {
         Text(S("reminders.sent_on") + " " + displayDay(sent), style = Type.small)
@@ -149,4 +150,16 @@ internal fun LetterContents(
     }
     if (copied) Text(S("letter.copied"), style = Type.small)
     error?.let { ErrorLine(S(it)) }
+    // The one orange button of this sheet, last.
+    if (letter != null && filled != null) {
+        ActionButton(S("letter.share"), enabled = ready, icon = "ios_share", onClick = {
+            export("letter.share_failed") {
+                val share = Intent(Intent.ACTION_SEND).setType("text/plain")
+                    .putExtra(Intent.EXTRA_SUBJECT, letter.subject)
+                    .putExtra(Intent.EXTRA_TEXT, letter.body)
+                context.startActivity(Intent.createChooser(share, S("letter.share")))
+            }
+        })
+    }
 }
+
