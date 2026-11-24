@@ -263,4 +263,5 @@ data class PrivateData(
     val prefs: Prefs? = null,
     val consent: Consent? = null,
     val payloads: List<PayloadLogRec> = emptyList(),
+    val records: Map<String, JsonElement> = emptyMap(),
 )

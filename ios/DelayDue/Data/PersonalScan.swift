@@ -50,7 +50,8 @@ nonisolated struct PersonalScan: @unchecked Sendable {
     finding(text, values: values) != nil
   }
 
-  // The shell's own rules, the same as Android's: ASCII word characters and digits.
+  // The shell's email rule, the same as Android's: ASCII word characters and digits.
   private static let email = try! NSRegularExpression(pattern: #"[A-Za-z0-9_.+-]+@[A-Za-z0-9_-]+\.[A-Za-z0-9_.]+"#)
-  private static let phone = try! NSRegularExpression(pattern: #"\+?[0-9][0-9\p{Zs}()-]{7,}[0-9]"#)
+  // The shared rule (shared/logic/personalScan.ts): 10 or more digits with only spaces, dots, brackets or hyphens.
+  private static let phone = try! NSRegularExpression(pattern: #"\+?[0-9](?:[\s.()-]*[0-9]){9,}"#)
 }

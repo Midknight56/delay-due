@@ -28,6 +28,13 @@ data class DenyRule(val name: String, val regex: Regex, val allow: List<Regex> =
         private val escapedBoundary = Regex("""\\(\\|b)""")
         private const val word = "(?-i:[A-Za-z0-9_])"
         private const val boundary = "(?:(?<!$word)(?=$word)|(?<=$word)(?!$word))"
+        private val recordToken = Regex("""[\p{L}\p{Nd}-]+""")
+        private val recordId = Regex(
+            """[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|[0-9A-HJKMNP-TV-Z]{26}""",
+        )
+
+        /** The shared phone rule. Its space characters match the web pattern's \s. */
+        val phone = DenyRule("phone", Regex("""\+?[0-9](?:[\u0009-\u000D\p{Z}\uFEFF.()-]*[0-9]){9,}+"""))
 
         /** Compile the app's shared code table, including its whole-match exceptions. */
         fun fromCodeTable(json: String): List<DenyRule> =
@@ -40,6 +47,14 @@ data class DenyRule(val name: String, val regex: Regex, val allow: List<Regex> =
             escapedBoundary.replace(pattern) { if (it.value == "\\b") boundary else it.value },
             RegexOption.IGNORE_CASE,
         )
+    }
+
+    internal fun finds(text: String): Boolean {
+        val scanned = if (regex === phone.regex) {
+            // Leave a separator the phone pattern cannot cross.
+            recordToken.replace(text) { if (recordId.matches(it.value)) "\u0000" else it.value }
+        } else text
+        return regex.findAll(scanned).any { match -> allow.none { it.matches(match.value) } }
     }
 }
 
@@ -63,7 +78,7 @@ class DenyList(val rules: List<DenyRule>, val forbiddenKeys: Set<String> = empty
         forbiddenKeys.forEach { key -> if (text.contains("\"$key\"")) out += "key:$key" }
         if (containsValue(text, values)) out += "value"
         for (rule in rules) {
-            if (rule.regex.findAll(text).any { match -> rule.allow.none { it.matches(match.value) } }) {
+            if (rule.finds(text)) {
                 out += rule.name
             }
         }

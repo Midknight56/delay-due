@@ -19,6 +19,9 @@ object Shared {
 
     fun text(path: String): String = reader(path)
 
+    /** Names in a shared/ folder (files and subfolders). Set beside [reader]; empty until set. */
+    @Volatile var lister: (String) -> List<String> = { emptyList() }
+
     /** Binary shared files. Set beside [reader]. */
     @Volatile var bytesReader: (String) -> ByteArray = { error("Shared.bytesReader is not set") }
 

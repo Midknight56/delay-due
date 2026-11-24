@@ -1,5 +1,6 @@
+import { hasPhone } from '@kit';
+
 const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/;
-const PHONE = /\+?\d(?:[\s.()-]*\d){9,}/;
 
 export type PersonalReason = 'value' | 'email' | 'phone';
 
@@ -11,7 +12,7 @@ export function personalReason(text: string, denyList: readonly string[]): Perso
     if (value && lower.includes(value)) return 'value';
   }
   if (EMAIL.test(text)) return 'email';
-  if (PHONE.test(text)) return 'phone';
+  if (hasPhone(text)) return 'phone';
   return null;
 }
 

@@ -1,5 +1,5 @@
 {
-  "kit_commit": "14d4cea9c648c2f4941f9c9d6ee444a9a0eb2142",
+  "kit_commit": "8105606ae2099e66d2a7d50e71cd58d6c67b5c0e",
   "name": "Delay Due",
   "short": "Delay Due",
   "slug": "delay-due",
@@ -8,10 +8,14 @@
   "project": "delay-due",
   "ios": true,
   "resolved": {
-    "android/app/src/main/java/com/midknightltd/delaydue/data/Core.kt": "14d4cea9c648c2f4941f9c9d6ee444a9a0eb2142",
-    "android/app/src/main/java/com/midknightltd/delaydue/data/DomainSync.kt": "14d4cea9c648c2f4941f9c9d6ee444a9a0eb2142",
     "web/src/ai/hybrid.ts": "14d4cea9c648c2f4941f9c9d6ee444a9a0eb2142",
     "web/src/app/core.ts": "14d4cea9c648c2f4941f9c9d6ee444a9a0eb2142",
-    "web/src/data/schemas.ts": "14d4cea9c648c2f4941f9c9d6ee444a9a0eb2142"
+    "android/app/src/main/java/com/midknightltd/delaydue/data/Core.kt": "8105606ae2099e66d2a7d50e71cd58d6c67b5c0e",
+    "android/app/src/main/java/com/midknightltd/delaydue/data/DomainSync.kt": "8105606ae2099e66d2a7d50e71cd58d6c67b5c0e",
+    "ios/DelayDue/Data/AppModel.swift": "8105606ae2099e66d2a7d50e71cd58d6c67b5c0e",
+    "ios/DelayDue/Screens/S19More.swift": "8105606ae2099e66d2a7d50e71cd58d6c67b5c0e",
+    "ios/DelayDueTests/TestSupport.swift": "8105606ae2099e66d2a7d50e71cd58d6c67b5c0e",
+    "ios/DelayDueUITests/TabLayoutTests.swift": "8105606ae2099e66d2a7d50e71cd58d6c67b5c0e",
+    "web/src/data/schemas.ts": "8105606ae2099e66d2a7d50e71cd58d6c67b5c0e"
   }
 }

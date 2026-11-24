@@ -57,6 +57,20 @@ struct PersonalScanTests {
     #expect(app.cloudBlock(text: "Owner Dana-Reyes") == personal, "a value added after startup")
   }
 
+  /// The phone rule is the shared one (shared/logic/personalScan.ts): 10 or more digits with only spaces, dots,
+  /// brackets or hyphens between. Record ids with short digit runs are not phone numbers.
+  @Test func recordIdsAreNotPhoneNumbersButTenDigitsAre() throws {
+    let scan = try PersonalScan(table: Data("[]".utf8))
+    for id in ["c3a4ae16-bb95-4058-9dde-3deaf46522f4", "7924a438-6524-45ec-af44-b3d93e3790fa",
+               "adb39b38-3182-430b-8db3-e8081e256d30"] {
+      #expect(scan.finding(#"{"part_id":"\#(id)","back":["Rim dent"]}"#) == nil, "\(id)")
+    }
+    #expect(scan.finding("Call 902 555 0100 today") == "phone")
+    #expect(scan.finding("Call +1 (902) 555-0100 today") == "phone")
+    #expect(scan.finding("Call 902.555.0100 today") == "phone")
+    #expect(scan.finding("Order 123-4567 ready") == nil, "7 digits is not a phone number in the shared rule")
+  }
+
   @Test func aMissingOrBrokenCodeTableStopsTheStart() throws {
     let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: folder) }

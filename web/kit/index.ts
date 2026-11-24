@@ -4,6 +4,7 @@ export * from './interfaces';
 export { HybridError, classifyError, tooBigForQuota } from './errors';
 export { createSchemaGuard, KEYWORDS } from './schemaGuard';
 export { createPreview, findPersonal, assertNoPersonal, type PersonalCode } from './preview';
+export { hasPhone } from './phoneScan';
 export { createRouter } from './router';
 export { createWebGate } from './gate';
 export { createCloudQueue, createMemoryJobStore, exponentialBackoff, scheduleBackoff, nextHourTop, nextPacificMidnight } from './queue';

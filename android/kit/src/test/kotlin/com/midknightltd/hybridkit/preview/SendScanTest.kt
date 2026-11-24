@@ -20,7 +20,7 @@ class SendScanTest(
     private val expected: String?,
 ) {
     @Test fun findingsMatchTheSharedCase() {
-        val deny = DenyList(DenyRule.fromCodeTable(codes))
+        val deny = DenyList(listOf(DenyRule.phone) + DenyRule.fromCodeTable(codes))
         deny.setValues(values)
         assertEquals(expected, deny.findings(Payload("test", text)).firstOrNull(), label)
     }
@@ -33,7 +33,7 @@ class SendScanTest(
             val cases = Json.parseToJsonElement(fixtures.resolve("logic/personal_scan.json").readText()).jsonObject
             return cases.getValue("cases").jsonArray.map { element ->
                 val case = element.jsonObject
-                // This list has only app code rules, as in the web check. Core supplies email and phone.
+                // This list uses the phone and app code rules, as in the web check. Core also checks email.
                 val reason = (case["webReason"] ?: case.getValue("reason")).jsonPrimitive.contentOrNull
                 arrayOf(
                     case.getValue("label").jsonPrimitive.content,

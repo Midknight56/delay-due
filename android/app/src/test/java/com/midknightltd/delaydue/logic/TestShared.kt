@@ -13,6 +13,7 @@ object TestShared {
     fun install() {
         Shared.reader = { path -> File(dir, path).readText(Charsets.UTF_8) }
         Shared.bytesReader = { path -> File(dir, path).readBytes() }
+        Shared.lister = { path -> File(dir, path).list()?.sorted().orEmpty() }
     }
 
     fun fixture(name: String): JsonObject =

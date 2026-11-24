@@ -10,11 +10,40 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Test
+import java.util.UUID
+import kotlin.random.Random
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 class SendScanTest {
+    @Test fun tenThousandSeededUuidsPass() = runTest {
+        TestShared.install()
+        val deny = DebugWorld(backgroundScope).core.whatGoesUp.deny
+        val random = Random(0x29ab47e1)
+        val held = (1..10_000).count {
+            val most = (random.nextLong() and 0xf000L.inv()) or 0x4000L
+            val least = (random.nextLong() and (Long.MAX_VALUE shr 1)) or Long.MIN_VALUE
+            "phone" in deny.findings(Payload("test", "Part ${UUID(most, least)} is missing."))
+        }
+        assertEquals(0, held)
+    }
+
+    @Test fun tenThousandSeededKitIdsPass() = runTest {
+        TestShared.install()
+        val deny = DebugWorld(backgroundScope).core.whatGoesUp.deny
+        val random = Random(0x29ab47e1)
+        val alphabet = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
+        val held = (1..10_000).count {
+            val id = buildString(26) {
+                append(alphabet[random.nextInt(8)])
+                repeat(25) { append(alphabet[random.nextInt(alphabet.length)]) }
+            }
+            "phone" in deny.findings(Payload("test", "Part $id is missing."))
+        }
+        assertEquals(0, held)
+    }
+
     @Test fun coreDenyListMatchesTheSharedCases() = runTest {
         TestShared.install()
         val original = Shared.reader
