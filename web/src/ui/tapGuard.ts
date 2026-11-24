@@ -9,12 +9,19 @@ const field = 'textarea, input:not([type=checkbox], [type=radio], [type=range], 
 export function keepFieldFocus(event: Event) {
   if (matches('wide')) return;
   const target = event.target instanceof Element ? event.target : null;
-  if (!target?.closest('button, [role=button]') || target.closest('.tabbar')) return;
+  const pressed = target?.closest<HTMLElement>('button, [role=button]');
+  if (!pressed || target!.closest('.tabbar')) return;
   const held = document.activeElement;
   if (!(held instanceof HTMLElement) || !held.matches(field)) return;
   event.preventDefault();
-  // After the click has run, the field lets go unless the app moved the focus on purpose.
-  const release = () => setTimeout(() => { if (document.activeElement === held) held.blur(); }, 0);
+  // After the click has run, the field lets go unless the app moved the focus on purpose. Focus goes to the pressed
+  // button, as a normal tap leaves it, so it stays inside an open sheet. If the button cannot take focus (the click
+  // removed it or turned it off), the field still lets go.
+  const release = () => setTimeout(() => {
+    if (document.activeElement !== held) return;
+    if (pressed.isConnected) pressed.focus({ preventScroll: true });
+    if (document.activeElement === held) held.blur();
+  }, 0);
   document.addEventListener('pointerup', release, { capture: true, once: true });
   document.addEventListener('pointercancel', release, { capture: true, once: true });
 }
