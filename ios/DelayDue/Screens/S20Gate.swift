@@ -12,6 +12,8 @@ struct GateScreen: View {
   @State private var side: SourceChip.Side?
   @State private var busy = false
   @State private var error: String?
+  /// Check again was pressed and there is still no model: the line under the button says so, and VoiceOver reads it.
+  @State private var stillNone = false
   @Environment(\.openURL) private var openURL
 
   var body: some View {
@@ -28,7 +30,17 @@ struct GateScreen: View {
       if ModelGate.canOpenSettings(app.gateState) {
         Button(S.t("gate.settings")) { if let u = URL(string: "App-prefs:") ?? URL(string: UIApplication.openSettingsURLString) { openURL(u) } }.buttonStyle(.sandbag)
       }
-      Button(S.t("gate.check")) { Task { await app.refreshGate() } }.buttonStyle(.sandbagSecond)
+      Button(S.t("gate.check")) {
+        stillNone = false
+        Task {
+          await app.refreshGate()
+          stillNone = app.gateState != .ready
+          if stillNone { UIAccessibility.post(notification: .announcement, argument: S.t("gate.still_none")) }
+        }
+      }.buttonStyle(.sandbagSecond)
+      if stillNone && app.gateState != .ready {
+        Text(S.t("gate.still_none")).font(T.small).foregroundStyle(T.p.secondText).accessibilityIdentifier("gate.still_none")
+      }
       SectionTitle(S.t("gate.try"))
       MainButton(title: S.t("gate.try"), id: "gate.try", why: app.gateState == .ready ? nil : ModelGate.defaultSentence(app.gateState),
                  busy: busy ? S.t("common.reading") : nil) { tryIt() }
