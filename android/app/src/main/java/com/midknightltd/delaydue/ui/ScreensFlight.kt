@@ -65,11 +65,17 @@ internal fun FlightSheet(core: Core, workspace: String, record: JsonObject, onSa
         fromPaste = fromPaste - field
     }
 
+    var noModel by rememberSaveable { mutableStateOf(false) }
     QuietButton(S("flight.paste"), enabled = !busy, onClick = {
         scope.launch {
-            if (core.gate.checkReady() == true) paste = if (paste == null) "" else null
+            // Booking paste is read only on this device (it holds the booking code and names), so with no on device
+            // model there is no cloud fallback: say why and leave the fields to type.
+            val ready = core.gate.checkReady() == true
+            noModel = !ready
+            if (ready) paste = if (paste == null) "" else null
         }
     })
+    if (noModel) Text(S("flight.no_model"), style = Type.small)
     paste?.let { text ->
         HintField(S("flight.paste_label"), "", text, { paste = it.take(2000) })
         ActionButton(S("flight.read_paste"), primary = false, enabled = !busy && text.isNotBlank(), onClick = {

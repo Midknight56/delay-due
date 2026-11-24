@@ -36,6 +36,7 @@
   "case.empty": "Not filled yet",
   "case.missing": "This case could not be found.",
   "flight.paste": "Paste booking",
+  "flight.no_model": "Reading a paste needs an on device model. Type the fields below.",
   "flight.paste_label": "Booking text",
   "flight.paste_source": "Read from your paste",
   "flight.read_paste": "Read paste",

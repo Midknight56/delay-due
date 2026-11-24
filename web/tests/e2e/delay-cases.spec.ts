@@ -99,3 +99,15 @@ test('Cases and Case sit side by side starting at 900 pixels', async ({ page }) 
   await expect(list).toBeHidden();
   await expect(detail).toBeVisible();
 });
+
+// Booking paste is read only on this device, so with no on device model the button says why instead of doing nothing.
+test('Paste booking with no on device model says why and leaves the fields to type', async ({ page }) => {
+  await page.goto('/?fake=1&device=unavailable#/home');
+  await cases(page).getByRole('button', { name: 'New delay', exact: true }).click();
+  const caseScreen = page.locator('[data-screen="S4"]');
+  await caseScreen.getByRole('button', { name: 'Flight' }).click();
+  await page.getByRole('button', { name: 'Paste booking', exact: true }).click();
+  await expect(page.getByText('Reading a paste needs an on device model. Type the fields below.')).toBeVisible();
+  await expect(page.locator('#booking-paste')).toHaveCount(0);
+  await expect(page.getByLabel('Flight number')).toBeEditable();
+});

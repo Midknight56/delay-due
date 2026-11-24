@@ -519,14 +519,31 @@ fun <T> ChoiceRow(
                         .padding(horizontal = 14.dp, vertical = Tokens.inner),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        text = (if (chosen) "v  " else "") + title,
-                        style = Type.smallBold,
-                        color = if (chosen) Tokens.p.mainText else Tokens.p.text
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        if (chosen) CheckMark(Tokens.p.mainText)
+                        Text(
+                            text = title,
+                            style = Type.smallBold,
+                            color = if (chosen) Tokens.p.mainText else Tokens.p.text
+                        )
+                    }
                 }
             }
         }
+    }
+}
+
+// A drawn check mark for a chosen chip. The chip's own semantics say "selected", so the mark adds no words.
+@Composable
+private fun CheckMark(color: Color) {
+    Canvas(modifier = Modifier.size(14.dp).testTag("chip-check")) {
+        val path = Path().apply {
+            moveTo(size.width * 0.12f, size.height * 0.52f)
+            lineTo(size.width * 0.40f, size.height * 0.80f)
+            lineTo(size.width * 0.88f, size.height * 0.22f)
+        }
+        drawPath(path, color, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx(),
+            cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
     }
 }
 

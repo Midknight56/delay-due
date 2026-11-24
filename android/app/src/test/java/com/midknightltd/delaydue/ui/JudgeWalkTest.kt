@@ -191,7 +191,7 @@ class JudgeWalkTest {
         field("Booking reference").assertTextEquals(practiceCode)
         field("Passenger names").assertTextEquals(practiceName)
         rule.onAllNodesWithText("Read from your paste").assertCountEquals(5)
-        rule.onNodeWithText("v  Delay").assertIsSelected()
+        rule.onNodeWithText("Delay").assertIsSelected()
         put("Actual arrival", practiceArrival)
         tap("Large")
         tap("14 days or less before departure")

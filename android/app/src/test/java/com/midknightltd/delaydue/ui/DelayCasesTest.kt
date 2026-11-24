@@ -2,12 +2,15 @@ package com.midknightltd.delaydue.ui
 
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -195,6 +198,30 @@ class DelayCasesTest {
         assertTrue(world.engine.calls.isEmpty())
     }
 
+    // Booking paste is read only on this device, so with no on device model it cannot read and must say so.
+    @Test fun pasteBookingWithNoOnDeviceModelSaysWhyAndLeavesTheFieldsToType() {
+        openCase()
+        rule.onNode(hasText("Flight") and hasClickAction()).performScrollTo().performClick()
+        rule.onNodeWithText("Paste booking").performScrollTo().performClick()
+        rule.waitUntil(5_000) { rule.onAllNodesWithText(NO_MODEL_LINE).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithText(NO_MODEL_LINE).assertExists()
+        assertTrue(rule.onAllNodesWithText("Booking text").fetchSemanticsNodes().isEmpty())
+        rule.onNodeWithText("Flight number").assertExists()
+    }
+
+    // A chosen chip shows a drawn check mark, not a letter in its words; the screen reader hears "Delay, selected".
+    @Test fun aChosenChipShowsACheckMarkNotALetter() {
+        openCase()
+        rule.onNode(hasText("Flight") and hasClickAction()).performScrollTo().performClick()
+        rule.onNode(hasText("Delay") and SemanticsMatcher.expectValue(SemanticsProperties.Selected, true))
+            .assertTextEquals("Delay")
+        val chosenChips = SemanticsMatcher.expectValue(SemanticsProperties.Selected, true) and
+            SemanticsMatcher.expectValue(SemanticsProperties.Role, androidx.compose.ui.semantics.Role.RadioButton)
+        rule.onAllNodesWithTag("chip-check", useUnmergedTree = true)
+            .assertCountEquals(rule.onAllNodes(chosenChips).fetchSemanticsNodes().size)
+        assertTrue(rule.onAllNodesWithText("v  ", substring = true).fetchSemanticsNodes().isEmpty())
+    }
+
     private fun openCase(): DebugWorld {
         val world = DebugWorld(scope, online = false)
         Seed.workspace(world.core)
@@ -204,3 +231,5 @@ class DelayCasesTest {
         return world
     }
 }
+
+private const val NO_MODEL_LINE = "Reading a paste needs an on device model. Type the fields below."
