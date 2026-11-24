@@ -90,6 +90,12 @@ public struct PersonalCode: Sendable {
         self.allow = allow
     }
 
+    /// shared/tables/caps_words.json: the common capital words a 6 letter word in capitals may be without being a code.
+    public static func capsWords(shared: URL) throws -> Set<String> {
+        let data = try Data(contentsOf: shared.appending(path: "tables/caps_words.json"))
+        return Set(try JSONDecoder().decode([String].self, from: data))
+    }
+
     public static func load(shared: URL) throws -> [PersonalCode] {
         let data = try Data(contentsOf: shared.appending(path: "tables/personal_codes.json"))
         guard let rows = try JSONSerialization.jsonObject(with: data) as? [[String: Any]] else { return [] }
@@ -101,14 +107,17 @@ public struct PersonalCode: Sendable {
 }
 
 /// The notice with every personal line removed (web `scrubNotice`): booking values and names, emails and phones,
-/// labelled booking or name lines, greetings, a lone code, a line that is only a name, and any code the table names.
-public func scrubNotice(_ text: String, bookingRef: String?, names: [String], codes: [PersonalCode]) -> String {
+/// labelled booking or name lines, greetings, a line that is only a name, a 6 letter word in capitals that is not a
+/// common capital word, and any code the table names.
+public func scrubNotice(_ text: String, bookingRef: String?, names: [String], codes: [PersonalCode],
+                        capsWords: Set<String>) -> String {
     let values = ([bookingRef ?? ""] + names).map(Scrub.normalize).filter { !$0.isEmpty }
     let words = values.flatMap { $0.split(separator: " ").map(String.init).filter { $0.count >= 2 } }
     let deny = (values + words).map { $0.lowercased() }
     let rules = codes.compactMap { code -> (NSRegularExpression, [NSRegularExpression])? in
         guard let pattern = try? NSRegularExpression(pattern: code.pattern) else { return nil }
-        return (pattern, code.allow.compactMap { try? NSRegularExpression(pattern: $0) })
+        // An allow entry must match the whole code, as in the kit's send scan, never a part of it.
+        return (pattern, code.allow.compactMap { try? NSRegularExpression(pattern: "^(?:\($0))$") })
     }
     let lines = text.replacingOccurrences(of: "\r\n", with: "\n")
         .split(omittingEmptySubsequences: false) { "\n\r\u{85}\u{2028}\u{2029}".contains($0) }
@@ -116,9 +125,12 @@ public func scrubNotice(_ text: String, bookingRef: String?, names: [String], co
         let scan = Scrub.normalize(line)
         let lower = scan.lowercased()
         if deny.contains(where: { lower.contains($0) }) { return false }
-        if [Scrub.email, Scrub.phone, Scrub.label, Scrub.loneCode, Scrub.nameLine].contains(where: { Scrub.hits($0, scan) }) {
+        if [Scrub.email, Scrub.phone, Scrub.label, Scrub.nameLine].contains(where: { Scrub.hits($0, scan) }) {
             return false
         }
+        // The code table matches without case, so it lets every 6 letter word pass. A booking code can be 6 capital
+        // letters, so a 6 letter word in capitals counts as a code unless it is a common capital word.
+        if Scrub.matches(Scrub.capsCode, scan).contains(where: { !capsWords.contains($0) }) { return false }
         return !rules.contains { pattern, allow in
             Scrub.matches(pattern, scan).contains { value in !allow.contains { Scrub.hits($0, value) } }
         }
@@ -131,7 +143,7 @@ enum Scrub {
     static let email = regex(#"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}"#)
     static let phone = regex(#"\+?\d(?:[\s.()-]*\d){9,}"#)
     static let label = regex(#"\b(?:booking|reservation|confirmation)\s*(?:ref(?:erence)?|code|number|id|#)|\b(?:passenger(?:\s+names?)?\s*[:#-]|(?:travell?er|full|given|first|last)\s+name\b|name\s*:|PNR\b)|^\s*(?:dear|hello|hi|greetings|attention|attn)\b"#, [.caseInsensitive])
-    static let loneCode = regex(#"^\s*[A-Z0-9]{5,8}\s*$"#)
+    static let capsCode = regex(#"\b[A-Z]{6}\b"#)
     static let nameLine = regex(#"^\p{Lu}[\p{Ll}'’-]+(?: +\p{Lu}[\p{Ll}'’-]+)+(?:[,.])?$"#)
 
     static func regex(_ pattern: String, _ options: NSRegularExpression.Options = []) -> NSRegularExpression {

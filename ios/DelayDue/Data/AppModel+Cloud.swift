@@ -17,7 +17,7 @@ extension AppModel {
     guard let country = consent.currentCountry else { return S.t("up.pick_country") }
     if !remoteFresh { return S.t("more.cloud_reason_fetch") }
     if !remoteCloudEnabled || !cloudCountries.contains(country) { return S.t("more.cloud_reason_country") }
-    if PersonalScan.hit(text, values: personalFields) { return S.t("up.personal") }
+    if personalScan.hit(text, values: personalFields + personalValues()) { return S.t("up.personal") }
     return nil
   }
 

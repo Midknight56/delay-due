@@ -5,20 +5,28 @@ struct PalSwitch: View {
   var title: String
   var line: String?
   @Binding var on: Bool
+  @Environment(\.dynamicTypeSize) private var textSize
 
   var body: some View {
+    // At accessibility text sizes the switch sits under the words, so neither is squeezed into a narrow column.
+    let layout = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: T.space.snug))
+                                              : AnyLayout(HStackLayout(spacing: T.gap))
     Button { on.toggle() } label: {
-      HStack(spacing: T.gap) {
+      layout {
         VStack(alignment: .leading, spacing: T.space.hair) {
           Text(title).font(T.bodyBold).foregroundStyle(T.p.text)
           if let line { Text(line).font(T.small).foregroundStyle(T.p.secondText).multilineTextAlignment(.leading) }
         }
-        Spacer(minLength: T.pad)
-        ZStack(alignment: on ? .trailing : .leading) {
-          Capsule().fill(on ? T.p.deviceChip : T.p.raised).frame(width: T.size.toggleWidth, height: T.size.toggleHeight)
-          Circle().fill(on ? T.p.deviceChipText : T.p.text).frame(width: T.size.toggleKnob, height: T.size.toggleKnob).padding(T.space.tight)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        HStack(spacing: T.gap) {
+          ZStack(alignment: on ? .trailing : .leading) {
+            Capsule().fill(on ? T.p.deviceChip : T.p.raised).frame(width: T.size.toggleWidth, height: T.size.toggleHeight)
+            Circle().fill(on ? T.p.deviceChipText : T.p.text).frame(width: T.size.toggleKnob, height: T.size.toggleKnob).padding(T.space.tight)
+          }
+          // The word keeps its whole width: a fixed column set Off one letter per line at the largest text.
+          Text(S.t(on ? "common.on" : "common.off")).font(T.smallBold).foregroundStyle(T.p.text)
+            .fixedSize().frame(minWidth: T.size.toggleLabel)
         }
-        Text(S.t(on ? "common.on" : "common.off")).font(T.smallBold).foregroundStyle(T.p.text).frame(width: T.size.toggleLabel)
       }
       .frame(minHeight: T.size.toggleRow)
     }
@@ -52,7 +60,10 @@ struct MoreScreen: View {
           VStack(alignment: .leading, spacing: T.pad) {
             PalSwitch(title: S.t("more.cloud"), line: app.cloudReason ?? (app.consent.cloudHelpOn ? nil : S.t("more.cloud_line_off")),
                       on: Binding(get: { app.consent.cloudHelpOn }, set: { cloud($0) }))
-              Text(S.t("more.models", ["list": app.ai.modelNames.joined(separator: ", ")])).font(T.moneyFine).foregroundStyle(T.p.secondText)
+            Text(S.t("more.models", ["list": app.ai.modelNames.joined(separator: ", ")]))
+              .font(T.moneyFine).foregroundStyle(T.p.secondText)
+              .fixedSize(horizontal: false, vertical: true)
+              .accessibilityIdentifier("more.models")
             Button(S.t("up.title")) { nav.sheet = .preview }.buttonStyle(.sandbagSecond)
           }
         }
@@ -69,9 +80,11 @@ struct MoreScreen: View {
         link(S.t("more.privacy"), "", icon: T.icon.privacy) { if let url = AppInfo.privacyURL { openURL(url) } else { nav.sheet = .privacy } }
         link(S.t("more.about"), S.t("about.version", ["v": Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.1"]), icon: T.icon.about) { nav.sheet = .about }
       }
+      .frame(maxWidth: .infinity, alignment: .leading)
       .padding(.horizontal, T.edge)
       .padding(.bottom, T.edge)
     }
+    .accessibilityIdentifier("more.scroll")
     .background(T.p.background)
     .sheet(isPresented: $askEligibility) { EligibilitySheet { askEligibility = false }.environment(app) }
     .sheet(isPresented: $askSync) { SyncSheet { askSync = false }.environment(app) }

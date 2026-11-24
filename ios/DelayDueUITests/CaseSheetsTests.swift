@@ -87,6 +87,10 @@ final class CaseSheetsTests: XCTestCase {
     continueAfterFailure = false
     let app = XCUIApplication()
     app.launchArguments = ["-fresh", "-fakeModel"] + flags
+    // LARGEST_TEXT=1 (TEST_RUNNER_LARGEST_TEXT on xcodebuild) runs the walk at the largest accessibility text size.
+    if ProcessInfo.processInfo.environment["LARGEST_TEXT"] == "1" {
+      app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+    }
     app.launch()
     return app
   }

@@ -30,6 +30,7 @@ nonisolated struct CaseRead: Codable, Equatable, Sendable {
 nonisolated enum CaseTables {
   static let pack = DomainFiles.loadForLaunch { try ApprPack(shared: AppInfo.sharedURL) }
   static let codes = DomainFiles.loadForLaunch { try PersonalCode.load(shared: AppInfo.sharedURL) }
+  static let capsWords = DomainFiles.loadForLaunch { try PersonalCode.capsWords(shared: AppInfo.sharedURL) }
   static let reasonPrompt = DomainFiles.loadForLaunch {
     try String(contentsOf: AppInfo.sharedURL.appending(path: "prompts/f1b_reason.txt"), encoding: .utf8)
   }
@@ -134,7 +135,8 @@ extension AppModel {
     let before = record["notice_text"]?.stringValue ?? ""
     let names = record["passenger_names"]?.arrayValue?.compactMap(\.stringValue) ?? []
     let booking = record["booking_ref"]?.stringValue
-    let clean = { (text: String) in scrubNotice(text, bookingRef: booking, names: names, codes: CaseTables.codes) }
+    let clean = { (text: String) in scrubNotice(text, bookingRef: booking, names: names, codes: CaseTables.codes,
+                            capsWords: CaseTables.capsWords) }
     let notice = clean(before)
     record["notice_text"] = .string(notice)
     for key in ["device_read", "cloud_read"] {
@@ -198,7 +200,8 @@ extension AppModel {
   func reasonInput(_ row: DelayCase) -> (text: String, prompt: String) {
     let limit = config.number("notice_max_chars").map { Int($0) }.flatMap { $0 > 0 ? $0 : nil } ?? 2000
     let clean = scrubNotice(row.noticeText ?? "", bookingRef: row.bookingRef, names: row.passengerNames ?? [],
-                            codes: CaseTables.codes)
+                            codes: CaseTables.codes,
+                            capsWords: CaseTables.capsWords)
     let text = String(clean.prefix(min(2000, limit))).trimmingCharacters(in: .whitespacesAndNewlines)
     let pack = CaseTables.pack
     let filled = CaseTables.reasonPrompt
