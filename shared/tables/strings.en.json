@@ -206,6 +206,7 @@
   "delete.none": "Deletion: none in progress",
   "more.copy_holds": "The copy contains your workspace data.",
   "gate.check": "Check again",
+  "gate.still_none": "Checked just now: still no on device model.",
   "gate.no_answer": "The model did not answer.",
   "up.text_exact": "The text, exactly as sent",
   "up.exact_picture": "The exact picture",
