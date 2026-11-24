@@ -121,13 +121,13 @@ struct MoreScreen: View {
   private func link(_ title: String, _ sub: String, icon: String, _ action: @escaping () -> Void) -> some View {
     Button(action: action) {
       HStack(spacing: T.gap) {
-        Image(systemName: icon).font(T.glyph.rowIcon).foregroundStyle(T.p.text).frame(width: T.size.iconColumn)
+        SymbolIcon(icon).foregroundStyle(T.p.text).frame(width: T.size.iconColumn)
         VStack(alignment: .leading, spacing: T.space.hair) {
           Text(title).font(T.bodyBold).foregroundStyle(T.p.text)
           if !sub.isEmpty { Text(sub).font(T.small).foregroundStyle(T.p.secondText) }
         }
         Spacer()
-        Image(systemName: T.icon.chevronRight).foregroundStyle(T.p.secondText)
+        SymbolIcon(T.icon.chevronRight).foregroundStyle(T.p.secondText)
       }
       .padding(T.gap).frame(minHeight: T.size.listRow)
       .background(RoundedRectangle(cornerRadius: T.radius.card).fill(T.p.surface))
@@ -192,7 +192,7 @@ struct StatusSheet: View {
     ScreenFrame(title: S.t("chip.status"), close: { nav.close() }) {
       HStack(spacing: T.gap) {
         ChipView(text: app.signalWords, kind: app.online ? .plain : .waiting, icon: app.online ? "wifi" : "wifi.slash")
-        ChipView(text: app.syncWords, kind: .plain, icon: T.icon.sync)
+        StatusChips.sync(app)
       }
       Text(S.t(app.online ? "more.signal_on" : "more.signal_off")).font(T.body).foregroundStyle(T.p.text)
       Button(S.t("more.ledger")) { nav.sheet = .ledger }.buttonStyle(.sandbag)
@@ -301,8 +301,8 @@ struct SaveCopyScreen: View {
       Text(S.t("more.copy_holds")).font(T.body).foregroundStyle(T.p.text)
       if failed { ErrorLine(text: S.t("export.failed")) }
       if let url {
-        Label(S.t("export.ready"), systemImage: T.icon.ready).font(T.bodyBold).foregroundStyle(T.p.text)
-        ShareLink(item: url) { Label(url.lastPathComponent, systemImage: T.icon.share).lineLimit(1) }.buttonStyle(.sandbagSecond)
+        Label { Text(S.t("export.ready")) } icon: { SymbolIcon(T.icon.ready) }.font(T.bodyBold).foregroundStyle(T.p.text)
+        ShareLink(item: url) { Label { Text(url.lastPathComponent).lineLimit(1) } icon: { SymbolIcon(T.icon.share) } }.buttonStyle(.sandbagSecond)
         Text(S.t("export.leaves")).font(T.small).foregroundStyle(T.p.secondText)
       } else {
         Button(S.t("export.make")) {
@@ -375,7 +375,7 @@ struct OlderWorkspacesScreen: View {
                 Text(line(r)).font(T.small).foregroundStyle(T.p.secondText)
               }
               Spacer()
-              Image(systemName: T.icon.chevronRight).foregroundStyle(T.p.secondText)
+              SymbolIcon(T.icon.chevronRight).foregroundStyle(T.p.secondText)
             }
             .frame(minHeight: T.size.touch)
             // The whole row takes the tap, the space between the name and the arrow too.

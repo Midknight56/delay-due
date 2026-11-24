@@ -6,7 +6,7 @@ struct HomeScreen: View {
   let workspace: Workspace
   @Environment(AppModel.self) private var app
   @Environment(Nav.self) private var nav
-  @State private var done = false
+  @State private var done = Launch.filterDone
   @State private var saveFailed = false
 
   var body: some View {
@@ -15,17 +15,18 @@ struct HomeScreen: View {
       VStack(alignment: .leading, spacing: T.gap) {
         Text(S.t("cases.title")).font(T.title).foregroundStyle(T.p.text).accessibilityAddTraits(.isHeader)
         if saveFailed { ErrorLine(text: S.t("cases.save_failed")) }
-        MainButton(title: S.t("cases.new"), id: "cases.new") {
+        MainButton(title: S.t("cases.new"), id: "cases.new", icon: T.icon.plus) {
           guard let id = app.newCase() else { saveFailed = true; return }
           saveFailed = false
           done = false
           nav.caseId = id
         }
-        Picker(S.t("cases.filter"), selection: $done) {
-          Text(S.t("cases.open")).tag(false)
-          Text(S.t("cases.done")).tag(true)
+        HStack(spacing: T.space.snug) {
+          FilterButton(title: S.t("cases.open"), chosen: !done) { done = false }
+          FilterButton(title: S.t("cases.done"), chosen: done) { done = true }
         }
-        .pickerStyle(.segmented)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(S.t("cases.filter"))
         .accessibilityIdentifier("cases.filter")
         if rows.isEmpty {
           VStack(spacing: T.gap) {
@@ -53,6 +54,7 @@ struct HomeScreen: View {
   }
 }
 
+/// One case as a boarding pass: flight and day on top, the state chip at the right, and a stub with the days left.
 struct CaseRow: View {
   let record: DelayCase
   var open: () -> Void
@@ -60,51 +62,59 @@ struct CaseRow: View {
 
   var body: some View {
     Button(action: open) {
-      CardBox {
-        HStack(spacing: T.gap) {
-          if textSize.isAccessibilitySize {
-            // At accessibility text sizes the chips move under the flight and wrap, so no word is cut or split.
-            VStack(alignment: .leading, spacing: T.space.tight) {
-              CaseFlightLine(record: record)
-              FlowLayout(spacing: T.gap) { chips }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-          } else {
-            VStack(alignment: .leading, spacing: T.space.tight) {
-              CaseFlightLine(record: record)
-            }
-            Spacer(minLength: 0)
-            chips
-          }
-          Image(systemName: T.icon.chevronRight).foregroundStyle(T.p.secondText).accessibilityHidden(true)
-        }
+      if let left = daysLeft {
+        Pass { top } tail: { stub(left) }
+      } else {
+        Pass { top }
       }
-      .contentShape(Rectangle())
     }
     .buttonStyle(.plain)
     .accessibilityElement(children: .combine)
     .accessibilityIdentifier(record.done ? "cases.row.answered" : "cases.row.\(record.id)")
   }
-}
 
-/// The flight number and day in the mono face, or the pending words while either is blank.
-extension CaseRow {
-  @ViewBuilder private var chips: some View {
+  private var daysLeft: Int? {
+    record.done ? nil : CaseTables.pack.daysLeft(incidentDate: record.day, today: Dates.today())
+  }
+
+  @ViewBuilder private var top: some View {
+    if textSize.isAccessibilitySize {
+      // At accessibility text sizes the chip moves under the flight, so no word is cut or split.
+      VStack(alignment: .leading, spacing: T.space.tight) {
+        CaseFlightLine(record: record)
+        stateChip
+      }
+    } else {
+      HStack(alignment: .top, spacing: T.gap) {
+        VStack(alignment: .leading, spacing: T.space.tight) { CaseFlightLine(record: record) }
+        Spacer(minLength: 0)
+        stateChip
+      }
+    }
+  }
+
+  private var stateChip: some View {
     ChipView(text: S.t("cases.state_\(record.state)"), kind: record.done ? .device : .plain)
-    if let left = CaseTables.pack.daysLeft(incidentDate: record.day, today: Dates.today()), !record.done {
-      ChipView(text: left < 0 ? S.t("cases.claim_passed") : S.t("cases.days_left", ["count": left]),
-               kind: left < 0 ? .error : .plain)
+  }
+
+  private func stub(_ left: Int) -> some View {
+    HStack(spacing: T.gap) {
+      Text(left < 0 ? S.t("cases.claim_passed") : S.t("cases.days_left", ["count": left]))
+        .font(T.label).foregroundStyle(left < 0 ? T.p.error : T.p.secondText)
         .accessibilityIdentifier("cases.days_left")
+      Spacer(minLength: 0)
+      SymbolIcon(T.icon.chevronRight).foregroundStyle(T.p.secondText)
     }
   }
 }
 
+/// The flight number and day in the mono face, or the pending words while either is blank.
 struct CaseFlightLine: View {
   let record: DelayCase
 
   var body: some View {
     if let flight = record.flight {
-      Text(flight).font(T.money(17, .semibold)).foregroundStyle(T.p.text)
+      Text(flight).font(T.flight).foregroundStyle(T.p.text)
     } else {
       Text(S.t("cases.no_flight")).font(T.bodyBold).foregroundStyle(T.p.text)
     }

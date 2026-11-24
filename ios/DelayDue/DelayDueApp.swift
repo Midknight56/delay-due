@@ -24,6 +24,13 @@ struct DelayDueApp: App {
     if Launch.seed { model.startWorkspace(name: S.nameHint, fields: WorkspaceSample.fields) }
     if Launch.seedCases { model.seedCases() }
     _app = State(initialValue: ShellTestScenario.launched?.prepare(model) ?? model)
+    // -openCase <n> [-openSheet <sheet>]: start on the nth case (newest first), for the redesign pictures.
+    if let n = Launch.value("-openCase").flatMap(Int.init), model.cases.indices.contains(n) {
+      let start = Nav()
+      start.caseId = model.cases[n].id
+      start.sheet = Launch.value("-openSheet").flatMap(Nav.Sheet.init(rawValue:))
+      _nav = State(initialValue: start)
+    }
     #else
     _app = State(initialValue: model)
     #endif
@@ -121,7 +128,10 @@ struct MainTabs: View {
   var body: some View {
     @Bindable var nav = nav
     VStack(spacing: T.space.none) {
-      TopBar(title: workspace.name, showStatus: { nav.sheet = .status }, openLedger: { nav.sheet = .ledger })
+      // A case brings its own header with Back and the chips; the tab bar stays.
+      if nav.tab != .home || nav.caseId == nil {
+        TopBar(title: workspace.name, showStatus: { nav.sheet = .status }, openLedger: { nav.sheet = .ledger })
+      }
       ZStack {
         switch nav.tab {
         case .home:

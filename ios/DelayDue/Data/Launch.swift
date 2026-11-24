@@ -16,6 +16,10 @@ enum Launch {
   /// With -seed: one open draft and one answered case (Data/Cases.swift `seedCases`).
   static var seedCases: Bool { args.contains("-seedCases") }
   static var fakeModel: Bool { args.contains("-fakeModel") }
+  /// Start the Cases list on Done, for the redesign pictures.
+  static var filterDone: Bool { args.contains("-filterDone") }
+  /// Press Write when the Letter sheet opens, for the redesign pictures.
+  static var autoWrite: Bool { args.contains("-autoWrite") }
   static var modelMissing: Bool { args.contains("-modelMissing") }
   static var modelDownloading: Bool { args.contains("-modelDownloading") }
   static var textScale: Double? { value("-textScale").flatMap(Double.init) }
@@ -24,6 +28,7 @@ enum Launch {
   static var screen: String? { nil }
   static var fresh: Bool { false }
   static var offline: Bool { false }
+  static var filterDone: Bool { false }
   static var textScale: Double? { nil }
   #endif
 }

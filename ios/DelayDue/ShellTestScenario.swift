@@ -7,6 +7,8 @@ import SwiftUI
 enum ShellTestScenario: String {
   case savedWorkspace, finishTour, cancelledLink, blockedLink, clashCard, accountWorkspace
   case unknownSource, deviceSource, cloudSource, topBars, imageSend, tabLayout, letterCase
+  /// The letter case with its reason picked, for the redesign pictures of Verdict and Letter.
+  case pictureCase
 
   static var launched: Self? {
     guard Launch.fresh else { return nil }
@@ -39,7 +41,7 @@ enum ShellTestScenario: String {
       app.remoteFresh = true
       app.answerEligibility(adult: true, country: app.cloudCountries.first)
       app.setCloudHelp(true)
-    case .letterCase:
+    case .letterCase, .pictureCase:
       guard let id = app.newCase() else { break }
       var flight = FlightForm()
       flight.number = "ZZ123"
@@ -53,6 +55,7 @@ enum ShellTestScenario: String {
       flight.booking = "QXBRTM"
       flight.names = "Ada Renter"
       _ = app.saveFlight(id, flight)
+      if self == .pictureCase { _ = app.chooseClass(id, "control"); break }
       if app.online && app.ai.autoScript {
         app.remoteFresh = true
         app.answerEligibility(adult: true, country: "CA")
@@ -97,8 +100,8 @@ enum ShellTestScenario: String {
           .accessibilityElement(children: .contain)
           .accessibilityIdentifier("test.bar.longTitle")
         HStack(spacing: T.gap) {
-          ChipView(text: app.signalWords, kind: .waiting, icon: "wifi.slash").fixedSize().accessibilityIdentifier("test.ideal.signal")
-          ChipView(text: app.syncWords, kind: .plain, icon: T.icon.sync).fixedSize().accessibilityIdentifier("test.ideal.sync")
+          StatusChips.signal(app).accessibilityIdentifier("test.ideal.signal")
+          StatusChips.sync(app).accessibilityIdentifier("test.ideal.sync")
         }
       }
       .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

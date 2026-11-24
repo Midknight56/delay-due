@@ -9,10 +9,10 @@ struct LetterSheet: View {
   @Binding var written: WrittenLetter?
 
   var body: some View {
-    CaseSheetFrame(section: .letter) {
-      if let id = nav.caseId, let row = app.caseRow(id) {
-        LetterForm(row: row, written: $written).id(id)
-      } else {
+    if let id = nav.caseId, let row = app.caseRow(id) {
+      LetterForm(row: row, written: $written).id(id)
+    } else {
+      CaseSheetFrame(section: .letter) {
         Text(S.t("case.missing")).font(T.body).foregroundStyle(T.p.text)
       }
     }
@@ -39,31 +39,58 @@ private struct LetterForm: View {
     "AMOUNT": "letter.missing_amount", "SECTION": "letter.missing_section",
   ]
 
+  /// The filled letter and the words on screen (the edit, or the filled draft), once a letter is written.
+  private var current: (filled: FilledLetter, letter: LetterDraft)? {
+    guard let written else { return nil }
+    let filled = fillCaseLetter(row, written.draft)
+    return (filled, edited ?? LetterDraft(subject: filled.subject, body: filled.body))
+  }
+
   var body: some View {
-    VStack(alignment: .leading, spacing: T.gap) {
-      MainButton(title: S.t("letter.write"), id: "letter.write", held: approved != nil) { write() }
-      if approved != nil {
-        ReadingMark(word: S.t("letter.writing"))
-      } else if written?.short == true {
-        Text(S.t("letter.short")).font(T.small)
+    CaseSheetFrame(section: .letter) {
+      let layout = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: T.gap))
+        : AnyLayout(HStackLayout(spacing: T.gap))
+      layout {
+        MainButton(title: S.t("letter.write"), id: "letter.write", held: approved != nil, kind: .second, icon: T.icon.write) {
+          write()
+        }
+        .fixedSize(horizontal: !textSize.isAccessibilitySize, vertical: false)
+        if approved != nil {
+          ReadingMark(word: S.t("letter.writing"))
+        } else if written?.short == true {
+          Text(S.t("letter.short")).font(T.small).foregroundStyle(T.p.secondText)
+        }
       }
-      if let written {
-        let filled = fillCaseLetter(row, written.draft)
-        let letter = edited ?? LetterDraft(subject: filled.subject, body: filled.body)
-        fields(letter)
-        fixes(filled, letter)
-        actions(filled, letter)
+      if let current {
+        fields(current.letter)
+        fixes(current.filled, current.letter)
+        actions(current.filled, current.letter)
           .disabled(approved != nil)
       }
       if copied { Text(S.t("letter.copied")).font(T.small) }
       if let sent = row.sentLine {
         ReminderSentLine(state: row.state, sent: sent)
       } else if !row.done && row.missing.isEmpty {
-        ReminderDateAction(label: S.t("reminders.sent_on"), action: "reminders.mark_sent", day: app.today()) { day in
+        ReminderDateAction(label: S.t("reminders.sent_on"), action: "reminders.mark_sent", day: app.today(), kind: .second) { day in
           error = app.saveReminder(row.id, .sent, day: day) ? nil : "reminders.save_failed"
         }
       }
       if let error { ErrorLine(text: S.t(error)) }
+    } pinned: {
+      if let current {
+        let letter = current.letter
+        Button {
+          copied = false
+          error = nil
+          share = LetterShare(item: exportText(letter), failure: "letter.share_failed")
+        } label: {
+          HStack(spacing: T.space.snug) { SymbolIcon(T.icon.share); Text(S.t("letter.share")) }
+            .accessibilityElement(children: .combine)
+        }
+        .buttonStyle(.sandbag)
+        .accessibilityIdentifier("letter.share")
+        .disabled(approved != nil || !current.filled.canExport || !letter.canExport)
+      }
     }
     .foregroundStyle(T.p.text)
     .sheet(item: $preview) { request in
@@ -89,6 +116,9 @@ private struct LetterForm: View {
         finish(WrittenLetter(draft: nil))
       }
     }
+    #if DEBUG
+    .onAppear { if Launch.autoWrite && written == nil { write() } }
+    #endif
     .task(id: approved?.id) {
       guard let approved else { return }
       let letter = await app.writeLetter(row.id, approved)
@@ -144,20 +174,23 @@ private struct LetterForm: View {
   private func actions(_ filled: FilledLetter, _ letter: LetterDraft) -> some View {
     let layout = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: T.gap))
       : AnyLayout(HStackLayout(spacing: T.space.snug))
-    return VStack(spacing: T.gap) {
-      Button(S.t(editing ? "common.done" : "letter.edit")) { editing.toggle() }
+    return layout {
+      Button { editing.toggle() } label: {
+        HStack(spacing: T.space.snug) {
+          SymbolIcon(editing ? T.icon.check : T.icon.edit)
+          Text(S.t(editing ? "common.done" : "letter.edit"))
+        }
+        .accessibilityElement(children: .combine)
+      }
         .buttonStyle(.sandbagSecond)
         .accessibilityIdentifier("letter.edit")
         .disabled(!filled.canExport)
-      layout {
-        action("letter.copy") {
+      Group {
+        action("letter.copy", icon: T.icon.copy) {
           UIPasteboard.general.string = exportText(letter)
           copied = true
         }
-        action("letter.share") {
-          share = LetterShare(item: exportText(letter), failure: "letter.share_failed")
-        }
-        action("letter.pdf") {
+        action("letter.pdf", icon: T.icon.pdf) {
           do {
             let url = try LetterPDF.write(letter)
             pdf = url
@@ -171,11 +204,17 @@ private struct LetterForm: View {
     }
   }
 
-  private func action(_ key: String, perform: @escaping () -> Void) -> some View {
-    Button(S.t(key)) {
+  private func action(_ key: String, icon: String? = nil, perform: @escaping () -> Void) -> some View {
+    Button {
       copied = false
       error = nil
       perform()
+    } label: {
+      HStack(spacing: T.space.snug) {
+        if let icon { SymbolIcon(icon) }
+        Text(S.t(key))
+      }
+      .accessibilityElement(children: .combine)
     }
     .buttonStyle(.sandbagSecond)
     .accessibilityIdentifier(key)

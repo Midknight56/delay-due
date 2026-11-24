@@ -105,11 +105,13 @@ struct ReminderDateAction: View {
   let label: String
   let action: String
   @State var day: String
+  /// Outlined where another button is the screen's main one (Share on the Letter sheet).
+  var kind: SandbagKind = .main
   let save: (String) -> Void
 
   var body: some View {
     ReminderDayPicker(label: label, day: $day)
-    MainButton(title: S.t(action), id: action) { save(day) }
+    MainButton(title: S.t(action), id: action, kind: kind) { save(day) }
   }
 }
 

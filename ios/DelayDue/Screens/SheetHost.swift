@@ -40,47 +40,40 @@ struct PackHost: View {
   }
 }
 
-/// The frame every case sheet shares: its title from the case block and Close.
-struct CaseSheetFrame<Content: View>: View {
+/// The frame every case sheet shares: Close and the chips in row 1, the title from the case block, and an optional
+/// pinned action under the scrolling part.
+struct CaseSheetFrame<Content: View, Pinned: View>: View {
   let section: CaseSection
   @ViewBuilder var content: () -> Content
+  @ViewBuilder var pinned: () -> Pinned
   @Environment(Nav.self) private var nav
-
-  private var title: some View {
-    Text(section.title).font(T.title).foregroundStyle(T.p.text)
-      .accessibilityAddTraits(.isHeader).accessibilityIdentifier("sheet.title")
-  }
-
-  private var close: some View {
-    Button(S.t("common.close")) { nav.close() }.buttonStyle(QuietButtonStyle())
-  }
 
   var body: some View {
     VStack(spacing: T.space.none) {
-      // The title keeps whole words: when it does not fit beside Close, Close moves to its own row under it.
-      ViewThatFits(in: .horizontal) {
-        HStack(spacing: T.gap) {
-          title.fixedSize()
-          Spacer(minLength: 0)
-          close
-        }
-        VStack(alignment: .leading, spacing: T.space.none) {
-          title
-          close
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
+      Header(title: section.title, titleID: "sheet.title") {
+        Button { nav.close() } label: { BackLabel(text: S.t("common.close"), icon: T.icon.close) }
       }
-      .padding(.horizontal, T.edge)
-      .padding(.top, T.pad)
-      .frame(minHeight: T.size.titleRow)
       ScrollView {
         VStack(alignment: .leading, spacing: T.gap, content: content)
           .frame(maxWidth: .infinity, alignment: .leading)
           .padding(.horizontal, T.edge)
           .padding(.bottom, T.edge)
       }
+      if Pinned.self != EmptyView.self {
+        pinned()
+          .padding(.horizontal, T.edge).padding(.vertical, T.gap)
+          .frame(maxWidth: .infinity)
+          .background(T.p.background)
+          .overlay(alignment: .top) { Rectangle().fill(T.p.hair).frame(height: T.stroke.hairline) }
+      }
     }
     .background(T.p.background.ignoresSafeArea())
+  }
+}
+
+extension CaseSheetFrame where Pinned == EmptyView {
+  init(section: CaseSection, @ViewBuilder content: @escaping () -> Content) {
+    self.init(section: section, content: content, pinned: { EmptyView() })
   }
 }
 

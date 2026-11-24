@@ -270,11 +270,22 @@ final class AppModel {
 
   var pendingSync: Int { consent.syncOn ? syncWaiting : 0 }
 
+  enum SyncState: Equatable { case savedHere, synced, waiting(Int) }
+
+  /// Saved on this phone only, all synced, or some changes waiting for the cloud.
+  var syncState: SyncState {
+    if !consent.syncOn || !signedIn && pendingSync == 0 { return .savedHere }
+    let waiting = pendingSync + jobs.filter(\.isLive).count
+    return waiting == 0 ? .synced : .waiting(waiting)
+  }
+
   /// "Saved here", "12 waiting" or "All synced". "Saved here" shows only after the local write committed.
   var syncWords: String {
-    if !consent.syncOn || !signedIn && pendingSync == 0 { return S.t("chip.saved_here") }
-    let waiting = pendingSync + jobs.filter(\.isLive).count
-    return waiting == 0 ? S.t("chip.synced") : S.t("chip.waiting", ["n": waiting])
+    switch syncState {
+    case .savedHere: S.t("chip.saved_here")
+    case .synced: S.t("chip.synced")
+    case let .waiting(n): S.t("chip.waiting", ["n": n])
+    }
   }
 
   func setOnline(_ value: Bool) {

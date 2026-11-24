@@ -1,44 +1,95 @@
 import SwiftUI
 
-/// Every icon name the views use (SF Symbols). A redesign swaps these here.
+/// Every icon the views use, by Material Symbols name (UI/Symbols.swift, made from symbols.txt). A name ending in
+/// ".fill" draws the filled cut. A redesign swaps these here.
 extension T {
   enum icon {
-    static let chevronRight = "chevron.right"
-    static let chevronLeft = "chevron.left"
-    static let chevronDown = "chevron.down"
-    static let checkboxOn = "checkmark.square.fill"
-    static let checkboxOff = "square"
-    static let radioOff = "circle"
-    static let check = "checkmark"
-    static let plus = "plus"
-    static let minus = "minus"
-    static let document = "doc.text"
-    static let rulePack = "books.vertical"
-    static let noText = "nosign"
-    static let warning = "exclamationmark.triangle.fill"
-    static let ready = "checkmark.circle.fill"
-    static let notReady = "exclamationmark.circle"
-    static let sync = "arrow.triangle.2.circlepath"
-    static let offline = "wifi.slash"
+    static let chevronRight = "chevron_right"
+    static let chevronLeft = "chevron_left"
+    static let chevronDown = "expand_more"
+    static let back = "arrow_back"
+    static let checkboxOn = "check_box.fill"
+    static let checkboxOff = "check_box_outline_blank"
+    static let radioOff = "radio_button_unchecked"
+    static let check = "check"
+    static let plus = "add"
+    static let minus = "remove"
+    static let document = "description"
+    static let noText = "block"
+    static let warning = "warning.fill"
+    static let ready = "check_circle.fill"
+    static let notReady = "error"
+    static let sync = "sync"
+    static let synced = "cloud_done"
+    static let waiting = "hourglass_empty"
+    static let offline = "wifi_off"
     static let online = "wifi"
-    static let device = "iphone"
+    static let device = "smartphone"
     static let cloud = "cloud"
     static let lock = "lock"
-    static let model = "cpu"
-    static let ledger = "list.bullet.clipboard"
-    static let account = "person.crop.circle"
-    static let saveCopy = "externaldrive"
-    static let openCopy = "tray.and.arrow.down"
-    static let older = "clock.arrow.circlepath"
-    static let about = "info.circle"
-    static let privacy = "hand.raised"
-    static let share = "square.and.arrow.up"
+    static let model = "memory"
+    static let ledger = "list_alt"
+    static let account = "account_circle"
+    static let saveCopy = "save"
+    static let openCopy = "download"
+    static let older = "history"
+    static let about = "info"
+    static let privacy = "back_hand"
+    static let share = "ios_share"
     static let flag = "flag.fill"
-    static let checked = "checkmark.circle"
-    static let addCircle = "plus.circle"
+    static let checked = "check_circle"
+    static let addCircle = "add_circle"
     static let lockFilled = "lock.fill"
-    static let tabHome = "house"
-    static let tabMore = "ellipsis.circle"
+    static let rulePack = "library_books"
+    static let close = "close"
+    static let stepWaiting = "priority_high"
+    static let secondReaderOff = "cloud_off"
+    static let write = "edit_note"
+    static let edit = "edit"
+    static let copy = "content_copy"
+    static let pdf = "picture_as_pdf"
+    static let sentOn = "event"
+    static let tabHome = "airplane_ticket"
+    static let tabMore = "more_horiz"
+  }
+
+  /// Icon size: 22 at normal text and 33 at 200% (11 + 11 times the text size). Chips use 80% of it.
+  enum iconSize {
+    static let base: CGFloat = 11
+    static let chip: CGFloat = 0.8
+    /// The big picture on a tour card.
+    static let tour: CGFloat = 2.5
+    /// The icon inside a case step mark.
+    static let mark: CGFloat = 0.7
+  }
+}
+
+/// A Material Symbols icon from the app's bundled subset font. It grows with the text size and is hidden from
+/// VoiceOver (the words next to it carry the meaning).
+struct SymbolIcon: View {
+  var name: String
+  /// The filled cut (the active tab), on top of a name's own ".fill".
+  var filled = false
+  /// A share of the icon size: 1 for a row or tab, `T.iconSize.chip` in a chip; a larger share for a hero picture.
+  var scale: CGFloat = 1
+  @ScaledMetric(relativeTo: .body) private var grow: CGFloat = T.iconSize.base
+
+  init(_ name: String, filled: Bool = false, scale: CGFloat = 1) {
+    self.name = name
+    self.filled = filled
+    self.scale = scale
+  }
+
+  var body: some View {
+    let fill = filled || name.hasSuffix(".fill")
+    let key = fill && name.hasSuffix(".fill") ? String(name.dropLast(5)) : name
+    let code = Sym.codes[key]
+    #if DEBUG
+    let _ = code == nil ? assertionFailure("icon \(key) is not in symbols.txt") : ()
+    #endif
+    Text(code ?? "")
+      .font(.custom(fill ? Sym.filledFont : Sym.plainFont, fixedSize: (T.iconSize.base + grow) * scale))
+      .accessibilityHidden(true)
   }
 }
 

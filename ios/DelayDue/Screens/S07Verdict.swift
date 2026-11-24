@@ -38,6 +38,15 @@ enum VerdictWords {
     return record.noticeText?.isEmpty == false ? S.t("verdict.cannot_tell") : nil
   }
 
+  /// The sections the verdict uses: the reason's, the amount's and the claim limit's, once each.
+  static func sections(_ verdict: CaseVerdict) -> [String] {
+    let pack = CaseTables.pack
+    let classSection = verdict.reason.flatMap { reason in pack.classes.first { $0.id == reason }?.section }
+    let claimSection = pack.rules.first { $0.id == "claim_limit" }?.section
+    return [classSection, verdict.amount?.section, verdict.deadline == nil ? nil : claimSection]
+      .compactMap { $0 }.reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
+  }
+
   static func says(_ read: CaseRead) -> String {
     read.readClass == "not_stated" ? S.t("verdict.no_reason")
       : S.t("verdict.says", ["quote": read.quote, "reason": S.t("verdict.class_\(read.readClass)")])
@@ -125,12 +134,21 @@ struct VerdictSheet: View {
       }
       .accessibilityElement(children: .contain)
     }
-    whyButton
-    if !pick {
-      Button(S.t("verdict.change")) { changing = true }.buttonStyle(.sandbagSecond).accessibilityIdentifier("verdict.change")
+    HStack(spacing: T.space.snug) {
+      whyButton.fixedSize(horizontal: true, vertical: false)
+      if !pick {
+        Button(S.t("verdict.change")) { changing = true }.buttonStyle(.sandbagSecond).accessibilityIdentifier("verdict.change")
+      }
     }
     if notice, record.cloudRead == nil, app.secondReaderEnabled {
-      Button(S.t("verdict.second")) { send = app.secondRequest(id) }
+      let off = busy || app.secondWaiting(id)
+      Button { send = app.secondRequest(id) } label: {
+        HStack(spacing: T.space.snug) {
+          if off { SymbolIcon(T.icon.secondReaderOff) }
+          Text(S.t("verdict.second"))
+        }
+        .accessibilityElement(children: .combine)
+      }
         .buttonStyle(.sandbagSecond).disabled(busy || app.secondWaiting(id)).accessibilityIdentifier("verdict.second")
     }
     if app.secondWaiting(id) {
@@ -139,12 +157,12 @@ struct VerdictSheet: View {
     if app.secondFailed(id) {
       Text(S.t("verdict.second_failed")).font(T.small).foregroundStyle(T.p.secondText).accessibilityIdentifier("verdict.second_failed")
     }
-    if why { RuleRows() }
+    if why { RuleRows(uses: VerdictWords.sections(verdict)) }
   }
 }
 
-/// The ticket: Compensation in CAD and the amount on the stub; minutes late, the section line, the claim date and the
-/// sections used on the details side.
+/// The ticket as a stacked pass: minutes late, the section line, the claim date and the sections on top; Compensation in
+/// CAD and the amount on the stub under the tear line.
 private struct Ticket: View {
   let record: DelayCase
   let verdict: CaseVerdict
@@ -152,19 +170,12 @@ private struct Ticket: View {
   var body: some View {
     let pack = CaseTables.pack
     let amounts = verdict.amount?.amounts ?? []
-    let classSection = verdict.reason.flatMap { reason in pack.classes.first { $0.id == reason }?.section }
-    let claimSection = pack.rules.first { $0.id == "claim_limit" }?.section
-    let sections = [classSection, verdict.amount?.section, verdict.deadline == nil ? nil : claimSection]
-      .compactMap { $0 }.reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
-    CardBox(raised: true) {
+    Pass {
       VStack(alignment: .leading, spacing: T.space.tight) {
-        Text(S.t("verdict.compensation")).font(T.small).foregroundStyle(T.p.secondText)
-        Text(VerdictWords.amount(verdict) ?? S.t("verdict.pending")).font(T.moneyTotal).foregroundStyle(T.p.text)
-          .accessibilityIdentifier("verdict.amount")
         if let minutes = verdict.minutes {
           Text(minutes >= 0 ? S.t("verdict.late", ["hours": minutes / 60, "minutes": minutes % 60])
                : S.t("verdict.early", ["minutes": -minutes]))
-            .font(T.moneyBody).foregroundStyle(T.p.text).accessibilityIdentifier("verdict.minutes")
+            .font(T.flight).foregroundStyle(T.p.text).accessibilityIdentifier("verdict.minutes")
         }
         if amounts.count == 1 {
           Text(S.t("verdict.pays", ["section": pack.compensationArticle, "amount": VerdictWords.money(amounts[0])]))
@@ -174,17 +185,45 @@ private struct Ticket: View {
           Text(String(line)).font(T.body).foregroundStyle(T.p.text)
         }
         if let deadline = verdict.deadline {
-          Text(S.t("verdict.claim", ["date": Dates.medium(deadline.date)])).font(T.body).foregroundStyle(T.p.text)
-            .accessibilityIdentifier("verdict.claim")
+          ClaimLine(date: Dates.medium(deadline.date)).padding(.top, T.space.snug)
           if deadline.leapDayAdjusted { Text(S.t("verdict.leap")).font(T.small).foregroundStyle(T.p.secondText) }
         }
+        let sections = VerdictWords.sections(verdict)
         if !sections.isEmpty {
           Text(S.t("verdict.sections", ["sections": sections.joined(separator: ", ")])).font(T.small)
             .foregroundStyle(T.p.secondText)
         }
       }
+    } tail: {
+      VStack(alignment: .leading, spacing: T.space.tight) {
+        PassLabel(text: S.t("verdict.compensation"))
+        Text(VerdictWords.amount(verdict) ?? S.t("verdict.pending"))
+          .font(amounts.count == 1 ? T.amount : T.moneyTotal).foregroundStyle(T.p.accentText)
+          .minimumScaleFactor(0.5).lineLimit(amounts.count == 1 ? 1 : nil)
+          .accessibilityIdentifier("verdict.amount")
+      }
     }
     .accessibilityElement(children: .combine)
+  }
+}
+
+/// "Claim by Nov 22, 2027": the words as a pass label over the date in the mono face. The words stay one string.
+private struct ClaimLine: View {
+  let date: String
+
+  var body: some View {
+    let line = S.t("verdict.claim", ["date": date])
+    VStack(alignment: .leading, spacing: T.space.none) {
+      if line.hasSuffix(date) {
+        PassLabel(text: String(line.dropLast(date.count)).trimmingCharacters(in: .whitespaces))
+        Text(date).font(T.money(17, .bold)).foregroundStyle(T.p.text)
+      } else {
+        Text(line).font(T.body).foregroundStyle(T.p.text)
+      }
+    }
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(line)
+    .accessibilityIdentifier("verdict.claim")
   }
 }
 
@@ -201,21 +240,40 @@ private struct ReadBlock: View {
   }
 }
 
-/// Why: each rule of the pack with its section (a link to the official page) and its quoted words.
+/// Why: each rule of the pack with its section (a link to the official page) in a mono box and its quoted words. A
+/// rule this verdict uses sits in a green edged card with a check.
 private struct RuleRows: View {
+  var uses: [String] = []
+
   var body: some View {
     VStack(alignment: .leading, spacing: T.gap) {
       ForEach(CaseTables.pack.rules, id: \.id) { rule in
-        VStack(alignment: .leading, spacing: T.space.tight) {
-          if let url = URL(string: rule.source) {
-            Link(S.t("verdict.rule", ["section": rule.section]), destination: url).font(T.bodyBold).foregroundStyle(T.p.accent)
-          } else {
-            Text(S.t("verdict.rule", ["section": rule.section])).font(T.bodyBold).foregroundStyle(T.p.text)
-          }
-          Text(rule.quotes.joined(separator: "\n")).font(T.small).foregroundStyle(T.p.text)
+        let used = uses.contains(rule.section)
+        VStack(alignment: .leading, spacing: T.space.snug) {
+          section(rule, used: used)
+          Text(rule.quotes.joined(separator: "\n")).font(T.small).foregroundStyle(T.p.secondText)
+        }
+        .padding(used ? T.gap : T.space.none)
+        .overlay {
+          if used { RoundedRectangle(cornerRadius: T.radius.field).strokeBorder(T.p.ok, lineWidth: T.stroke.pass) }
         }
       }
     }
     .accessibilityIdentifier("verdict.rules")
+  }
+
+  @ViewBuilder private func section(_ rule: ApprPack.Rule, used: Bool) -> some View {
+    let words = S.t("verdict.rule", ["section": rule.section])
+    let box = HStack(spacing: T.space.snug) {
+      if used { SymbolIcon(T.icon.checked).foregroundStyle(T.p.ok) }
+      Text(words).font(T.money(14, .bold, relativeTo: .footnote))
+    }
+    .padding(.horizontal, T.space.choice).padding(.vertical, T.space.menu)
+    .overlay(RoundedRectangle(cornerRadius: T.radius.field).strokeBorder(T.p.text, lineWidth: T.stroke.pass))
+    if let url = URL(string: rule.source) {
+      Link(destination: url) { box.foregroundStyle(T.p.text) }.accessibilityLabel(words)
+    } else {
+      box.foregroundStyle(T.p.text)
+    }
   }
 }

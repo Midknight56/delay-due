@@ -50,7 +50,7 @@ struct TourScreen: View {
     ScrollView {
       VStack(spacing: T.gap * 2) {
         Spacer(minLength: T.gap * 3)
-        Image(systemName: icon).font(T.hero).foregroundStyle(T.p.text).accessibilityHidden(true).frame(maxWidth: .infinity, minHeight: T.size.tourPicture)
+        SymbolIcon(icon, scale: T.iconSize.tour).foregroundStyle(T.p.text).accessibilityHidden(true).frame(maxWidth: .infinity, minHeight: T.size.tourPicture)
         Text(head).font(T.title).foregroundStyle(T.p.text).multilineTextAlignment(.center)
         Text(line).font(T.body).foregroundStyle(T.p.secondText).multilineTextAlignment(.center)
       }

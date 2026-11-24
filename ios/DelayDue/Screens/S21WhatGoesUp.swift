@@ -49,7 +49,6 @@ struct SendSheet: View {
         }
         Button(S.t("up.not_now"), action: onNotNow).buttonStyle(.sandbagSecond)
       }
-      .padding(T.edge)
     }
     .interactiveDismissDisabled()
   }
@@ -72,7 +71,7 @@ struct CountryMenu: View {
         HStack {
           Text(country.map(AppModel.countryName) ?? S.t("up.pick_country")).font(T.bodyBold)
           Spacer()
-          Image(systemName: T.icon.chevronDown).font(T.glyph.dropdown)
+          SymbolIcon(T.icon.chevronDown, scale: T.iconSize.chip)
         }
         .foregroundStyle(T.p.text)
         .frame(minHeight: T.size.touch)
