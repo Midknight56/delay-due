@@ -52,28 +52,64 @@ export function syncPath(path: string): { id: string; domain?: DomainCollectionC
 }
 
 const privateNames = new Set<string>(deviceOnly);
+// The shell's own private rows hold settings such as "unknown" or a country code, never text a person typed.
+export const shellPrivateRows = new Set(['prefs', 'consent']);
+// The app's own enum words (any "enum" in its schemas) are settings, not text a person typed.
+const enumWords = new Set<string>();
+const findEnums = (value: unknown): void => {
+  if (Array.isArray(value)) value.forEach(findEnums);
+  else if (value !== null && typeof value === 'object') {
+    for (const [key, item] of Object.entries(value)) {
+      if (key === 'enum' && Array.isArray(item)) {
+        for (const word of item) if (typeof word === 'string') enumWords.add(word.toLowerCase());
+      }
+      findEnums(item);
+    }
+  }
+};
+Object.values(schemaFiles).forEach(findEnums);
+// Record ids an app keeps in its private rows (UUIDs and the kit's 26 character ids) are never typed by a person.
+const recordId = /^(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|(?=[0-9A-Z]*[A-Z])(?=[0-9A-Z]*[0-9])[0-9A-HJKMNP-TV-Z]{26})$/i;
 
 export async function storedPersonalValues(store: OwnerStore): Promise<string[]> {
-  if (!privateNames.size) return [];
   const values = new Set<string>();
-  const collect = (value: unknown) => {
+  const addString = (value: unknown) => {
+    if (typeof value !== 'string') return;
+    const text = value.trim();
+    if (text.length >= 2) values.add(text);
+  };
+  // Private rows are read whatever the field name, so each value must look like typed text: 4 characters or more
+  // (3 with a digit), not a record id, not an enum word.
+  const addPrivate = (value: unknown) => {
+    if (typeof value !== 'string') return;
+    const text = value.trim();
+    if (text.length < (/\d/.test(text) ? 3 : 4) || recordId.test(text) || enumWords.has(text.toLowerCase())) return;
+    values.add(text);
+  };
+  const collect = (value: unknown, privateRecord: boolean, seen: WeakSet<object>) => {
+    if (privateRecord) addPrivate(value);
+    if (value === null || typeof value !== 'object' || seen.has(value)) return;
+    seen.add(value);
     if (Array.isArray(value)) {
-      value.forEach(collect);
-    } else if (value !== null && typeof value === 'object') {
+      for (const item of value) collect(item, privateRecord, seen);
+    } else {
       for (const [name, field] of Object.entries(value)) {
-        if (privateNames.has(name)) {
-          for (const item of Array.isArray(field) ? field : [field]) {
-            if (typeof item !== 'string') continue;
-            const text = item.trim();
-            if (text.length >= 2) values.add(text);
-          }
+        if (!privateRecord && privateNames.has(name)) {
+          for (const item of Array.isArray(field) ? field : [field]) addString(item);
         }
-        collect(field);
+        collect(field, privateRecord, seen);
       }
     }
   };
-  for (const { key, value } of await store.all<DomainRecord>('records')) {
-    if (syncPath(key)?.domain) collect(value);
+  const [privateRows, records] = await Promise.all([
+    store.all('private'),
+    privateNames.size ? store.all<DomainRecord>('records') : [],
+  ]);
+  for (const { key, value } of privateRows) {
+    if (!shellPrivateRows.has(key)) collect(value, true, new WeakSet());
+  }
+  for (const { key, value } of records) {
+    if (syncPath(key)?.domain) collect(value, false, new WeakSet());
   }
   return [...values];
 }

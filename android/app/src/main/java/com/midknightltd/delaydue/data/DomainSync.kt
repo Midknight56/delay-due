@@ -16,9 +16,34 @@ internal class DomainSync private constructor() {
     private val pattern = Regex(Shared.json("schemas/local/change.schema.json")
         .getValue("properties").jsonObject.getValue("path").jsonObject.getValue("pattern").jsonPrimitive.content)
     private val privateFields = names(Shared.element("tables/device_only.json"))
+    // Record ids an app keeps in its private records (UUIDs and the kit's 26 character ids) are never typed by a person.
+    // The app's own enum words (any "enum" in its schemas) are settings, not text a person typed.
+    private val enumWords: Set<String> = buildSet {
+        fun find(value: JsonElement) {
+            when (value) {
+                is JsonObject -> for ((key, item) in value) {
+                    if (key == "enum" && item is JsonArray) {
+                        item.forEach { if (it is JsonPrimitive && it.isString) add(it.content.lowercase()) }
+                    }
+                    find(item)
+                }
+                is JsonArray -> value.forEach(::find)
+                else -> Unit
+            }
+        }
+        fun walk(dir: String) {
+            for (name in Shared.lister(dir)) {
+                if (name.endsWith(".json")) find(Shared.element("$dir/$name")) else walk("$dir/$name")
+            }
+        }
+        walk("schemas")
+    }
+    private val recordId = Regex(
+        "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|(?=[0-9A-Z]*[A-Z])(?=[0-9A-Z]*[0-9])[0-9A-HJKMNP-TV-Z]{26}",
+        RegexOption.IGNORE_CASE,
+    )
 
-    fun storedPersonalValues(records: Iterable<JsonObject>): List<String> {
-        if (privateFields.isEmpty()) return emptyList()
+    fun storedPersonalValues(records: Iterable<JsonObject>, privateData: PrivateData): List<String> {
         val values = mutableSetOf<String>()
         fun addString(item: JsonElement) {
             if (item is JsonPrimitive && item.isString) {
@@ -26,19 +51,29 @@ internal class DomainSync private constructor() {
                 if (text.length >= 2) values.add(text)
             }
         }
-        fun collect(value: JsonElement) {
+        // Private records are read whatever the field name, so each value must look like typed text: 4 characters
+        // or more (3 with a digit), not a record id, not an enum word.
+        fun addPrivate(item: JsonPrimitive) {
+            if (!item.isString) return
+            val text = item.content.trim()
+            if (text.length < (if (text.any { it in '0'..'9' }) 3 else 4) || recordId.matches(text) || text.lowercase() in enumWords) return
+            values.add(text)
+        }
+        fun collect(value: JsonElement, privateRecord: Boolean) {
             when (value) {
                 is JsonObject -> for ((name, field) in value) {
-                    if (name in privateFields) {
+                    if (!privateRecord && name in privateFields) {
                         if (field is JsonArray) field.forEach(::addString) else addString(field)
                     }
-                    collect(field)
+                    collect(field, privateRecord)
                 }
-                is JsonArray -> value.forEach(::collect)
-                else -> Unit
+                is JsonArray -> value.forEach { collect(it, privateRecord) }
+                is JsonPrimitive -> if (privateRecord) addPrivate(value)
             }
         }
-        records.forEach(::collect)
+        // Prefs, consent and the payload log hold settings such as "unknown" or "up", never text a person typed.
+        privateData.records.values.forEach { collect(it, privateRecord = true) }
+        if (privateFields.isNotEmpty()) records.forEach { collect(it, privateRecord = false) }
         return values.toList()
     }
 
