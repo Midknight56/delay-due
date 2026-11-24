@@ -6,11 +6,13 @@ import Testing
 
 @MainActor
 struct Rig {
-  let fixture = WorkspaceFixture()
+  let fixture: WorkspaceFixture
   let app: AppModel
 
-  init(steps: [FakeBackend.Step] = [], workspace: Bool = true, online: Bool = true) {
-    app = fixture.makeApp(steps: steps, online: online)
+  init(steps: [FakeBackend.Step] = [], workspace: Bool = true, online: Bool = true,
+       fixture: WorkspaceFixture = WorkspaceFixture(), shared: URL? = nil) {
+    self.fixture = fixture
+    app = fixture.makeApp(steps: steps, online: online, shared: shared)
     if workspace { #expect(app.startTestWorkspace(name: "Studio")) }
   }
 
@@ -37,14 +39,14 @@ struct WorkspaceFixture {
   /// revisions under things or bills, and the device only field photo_local_id.
   var domainShared: URL { FileManager.default.temporaryDirectory.appending(path: "\(id)-shared") }
 
-  func makeDomainShared(table: String = DomainRow.table) throws -> URL {
+  func makeDomainShared(table: String = DomainRow.table, deviceOnly: String = #"["photo_local_id"]"#) throws -> URL {
     let files = FileManager.default
     if !files.fileExists(atPath: domainShared.path) { try files.copyItem(at: Rig.sharedURL, to: domainShared) }
     let base = #""id":{"type":"string"},"photo_local_id":{"type":["string","null"]},"revision":{"type":"integer"},"created_at":{"type":"string"},"updated_at":{"type":"string"}"#
     let req = #""id","revision","created_at","updated_at""#
     let docs = [
       "tables/collections.domain.json": table,
-      "tables/device_only.json": #"["photo_local_id"]"#,
+      "tables/device_only.json": deviceOnly,
       "schemas/thing.schema.json": #"{"type":"object","additionalProperties":false,"required":[\#(req),"name"],"properties":{\#(base),"name":{"type":"string"}}}"#,
       "schemas/bill.schema.json": #"{"type":"object","additionalProperties":false,"required":[\#(req),"total","split"],"properties":{\#(base),"total":{"type":"number"},"split":{"type":["number","null"]}}}"#,
       "schemas/revision.schema.json": #"{"type":"object","additionalProperties":false,"required":[\#(req),"name"],"properties":{\#(base),"name":{"type":"string"}}}"#,

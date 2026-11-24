@@ -10,6 +10,9 @@ struct TopBar: View {
   var title: String?
   var showStatus: () -> Void
   var openLedger: () -> Void
+  #if DEBUG
+  @State private var titleHeights = (needed: CGFloat(0), shown: CGFloat(0))
+  #endif
 
   var body: some View {
     ViewThatFits(in: .horizontal) {
@@ -46,14 +49,36 @@ struct TopBar: View {
         Waterline(color: T.p.main, width: T.size.markBar)
       }
       let words = title ?? AppInfo.name
-      Text(words).font(T.bodyBold).foregroundStyle(T.p.text)
-        .lineLimit(1).truncationMode(.tail)
+      let text = Text(words).font(T.bodyBold).foregroundStyle(T.p.text)
+      // On its own row the name wraps to a second line at large text sizes; only a longer name ends in an ellipsis.
+      titleProbe(text.lineLimit(fits ? 1 : 2).truncationMode(.tail), whole: text)
         .fixedSize(horizontal: fits, vertical: false)
         // ViewThatFits measures ideal widths: a title that may end in an ellipsis asks for none, then takes the row.
         .frame(minWidth: 0, idealWidth: fits ? nil : 0, maxWidth: fits ? nil : .infinity, alignment: .leading)
         .accessibilityLabel(words)
         .accessibilityAddTraits(.isHeader).accessibilityIdentifier("bar.title")
     }
+  }
+
+  /// In the 320 point test scenario the title reports the height the whole name needs and the height it got, so the
+  /// UI test can tell a wrapped name from a cut one. Elsewhere it is the title alone.
+  @ViewBuilder
+  private func titleProbe(_ shown: some View, whole: Text) -> some View {
+    #if DEBUG
+    if ShellTestScenario.launched == .tabLayout {
+      shown
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { titleHeights.shown = $0 }
+        .background(alignment: .topLeading) {
+          whole.fixedSize(horizontal: false, vertical: true).hidden()
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { titleHeights.needed = $0 }
+        }
+        .accessibilityValue("\(titleHeights.needed) \(titleHeights.shown)")
+    } else {
+      shown
+    }
+    #else
+    shown
+    #endif
   }
 
   private var chips: some View {

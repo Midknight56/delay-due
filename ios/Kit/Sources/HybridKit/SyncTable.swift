@@ -150,6 +150,32 @@ public struct SyncTable: Sendable, Equatable {
     return o.filter { deviceOnly.contains($0.key) }
   }
 
+  /// The values to check before a send, from device only fields at any depth in the saved app rows.
+  public func storedPersonalValues(_ records: some Sequence<JSONValue>) -> [String] {
+    guard !deviceOnly.isEmpty else { return [] }
+    var values: Set<String> = []
+    func addString(_ value: JSONValue) {
+      guard let string = value.stringValue else { return }
+      let text = string.trimmingCharacters(in: .whitespacesAndNewlines)
+      if text.utf16.count >= 2 { values.insert(text) }
+    }
+    func collect(_ value: JSONValue) {
+      switch value {
+      case let .object(fields):
+        for (name, field) in fields {
+          if deviceOnly.contains(name) {
+            if case let .array(items) = field { items.forEach(addString) } else { addString(field) }
+          }
+          collect(field)
+        }
+      case let .array(items): items.forEach(collect)
+      default: break
+      }
+    }
+    records.forEach(collect)
+    return Array(values)
+  }
+
   private func strip(_ value: JSONValue) -> JSONValue {
     switch value {
     case let .array(items): .array(items.map(strip))
