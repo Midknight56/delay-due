@@ -154,7 +154,9 @@ final class CaseSheetsTests: XCTestCase {
   }
 
   private func tapDown(_ app: XCUIApplication, _ element: XCUIElement) {
-    for _ in 0..<6 where !element.isHittable { app.swipeUp() }
+    // A button under an open keyboard still reads as hittable, and the tap lands on a key: scroll it clear first.
+    let keyboard = app.keyboards.firstMatch
+    for _ in 0..<6 where !element.isHittable || (keyboard.exists && element.frame.maxY > keyboard.frame.minY) { app.swipeUp() }
     element.tap()
   }
 
