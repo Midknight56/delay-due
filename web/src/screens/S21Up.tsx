@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { LedgerEntry } from '@kit';
 import { bytesText } from '@shared/logic/bytes';
-import { t, Button, Sheet, Seg } from '../ui/parts';
+import { t, Button, Sheet, Seg, Select } from '../ui/parts';
 import { ScreenHead } from '../ui/frame';
 import { app, useApp, saveConsent, closedReason, type AskRequest } from '../app/core';
 import { go, parse } from '../app/route';
@@ -25,11 +25,11 @@ function Questions({ onDone }: { onDone: () => void }) {
         <Seg label={t('up.adult')} options={[['yes', t('common.yes')], ['no', t('common.no')]]} value={adult} onChange={setAdult} />
       </div>
       <div class="field"><label for="up-country">{t('up.country')}</label>
-        <select id="up-country" class="input" value={country} onChange={(e) => setCountry(e.currentTarget.value)}>
+        <Select id="up-country" value={country} onChange={(e) => setCountry(e.currentTarget.value)}>
           <option value="">{t('up.pick_country')}</option>
           {REGION_CODES.map((c) => <option key={c} value={c}>{countryName(c)}</option>)}
           {OTHER.map((c) => <option key={c} value={c}>{countryName(c)}</option>)}
-        </select>
+        </Select>
       </div>
       <Button kind="main" disabled={!adult || !country} onClick={async () => { await saveConsent({ adult: adult!, current_country: country, cloud_help_on: true }); onDone(); }}>{t('up.continue')}</Button>
     </div>

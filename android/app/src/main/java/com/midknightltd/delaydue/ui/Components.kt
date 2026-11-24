@@ -634,23 +634,23 @@ fun AppMark(size: Dp = 28.dp, modifier: Modifier = Modifier) {
     // The app icon as a tile, as a home screen shows it: the icon's back layer fills a rounded square and the front
     // layer is drawn at 1.5 times (108 / 72), so its safe zone fills the tile.
     val context = androidx.compose.ui.platform.LocalContext.current
-    val back = androidx.compose.runtime.remember(context) {
-        (androidx.core.content.ContextCompat.getDrawable(context, com.midknightltd.delaydue.R.mipmap.ic_launcher)
-            as? android.graphics.drawable.AdaptiveIconDrawable)?.background
+    // Both layers come from the launcher icon itself, so a vector or a picture foreground both work.
+    val icon = androidx.compose.runtime.remember(context) {
+        androidx.core.content.ContextCompat.getDrawable(context, com.midknightltd.delaydue.R.mipmap.ic_launcher)
+            as? android.graphics.drawable.AdaptiveIconDrawable
     }
     Box(
         modifier = modifier.size(size).clip(RoundedCornerShape(size * 0.22f)).drawBehind {
-            back?.let { d ->
-                d.setBounds(0, 0, this.size.width.toInt(), this.size.height.toInt())
+            val w = this.size.width.toInt()
+            val h = this.size.height.toInt()
+            icon?.background?.let { d ->
+                d.setBounds(0, 0, w, h)
+                drawIntoCanvas { c -> d.draw(c.nativeCanvas) }
+            }
+            icon?.foreground?.let { d ->
+                d.setBounds(-w / 4, -h / 4, w + w / 4, h + h / 4)
                 drawIntoCanvas { c -> d.draw(c.nativeCanvas) }
             }
         },
-        contentAlignment = Alignment.Center,
-    ) {
-        androidx.compose.foundation.Image(
-            painter = androidx.compose.ui.res.painterResource(com.midknightltd.delaydue.R.drawable.ic_launcher_foreground),
-            contentDescription = null,
-            modifier = Modifier.requiredSize(size * 1.5f),
-        )
-    }
+    )
 }

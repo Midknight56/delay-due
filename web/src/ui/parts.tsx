@@ -1,9 +1,9 @@
 // Shared UI parts: words, buttons, chips, sheets, fields, the accent line.
-import type { ComponentChildren, JSX, ButtonHTMLAttributes } from 'preact';
+import type { ComponentChildren, JSX, ButtonHTMLAttributes, SelectHTMLAttributes } from 'preact';
 import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 import { createPortal } from 'preact/compat';
 import { t } from '../app/strings';
-import { BackButton, StatusChips } from './frame';
+import { BackButton, Icon, StatusChips } from './frame';
 import { useBarHeight } from './fit';
 export { t };
 
@@ -160,4 +160,9 @@ export function Toast({ text, action, onAction, onDone, ms = 10000 }: { text: st
     </div>,
     document.body,
   );
+}
+
+/** A select with the kit's down arrow in place of the browser's; it takes every attribute a select takes. */
+export function Select({ children, ...props }: SelectHTMLAttributes<HTMLSelectElement>) {
+  return <span class="select-wrap"><select {...props} class="input">{children}</select><Icon name="keyboard_arrow_down" /></span>;
 }

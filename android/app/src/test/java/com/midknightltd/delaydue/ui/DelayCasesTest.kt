@@ -1,5 +1,8 @@
 package com.midknightltd.delaydue.ui
 
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
@@ -58,6 +61,24 @@ class DelayCasesTest {
         rule.onNodeWithTag("cases-empty-art").assertExists()
         assertEquals(1, workspaceWrites)
         assertTrue(world.core.workspace.value.domainRecords.isEmpty())
+    }
+
+    // Each case part is a task screen, as on the board: no tab bar, and its one next step pinned at the bottom.
+    @Test fun aCasePartIsATaskScreenWithItsStepPinned() {
+        openCase()
+        val tab = hasText("More") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)
+        rule.onNode(tab).assertExists()
+        val pinned = mapOf("Flight" to "Save flight", "Airline's words" to "Confirm and read")
+        for (title in blocks) {
+            rule.onNode(hasText(title) and hasClickAction()).performScrollTo().performClick()
+            rule.onNodeWithTag("case-sheet").assertExists()
+            rule.onNode(tab).assertDoesNotExist()
+            val step = pinned[title]
+            if (step != null) rule.onNode(hasTestTag("bottom-action") and hasAnyDescendant(hasText(step))).assertExists()
+            else rule.onNodeWithTag("bottom-action").assertDoesNotExist()
+            rule.onNodeWithText("Close").performClick()
+        }
+        rule.onNode(tab).assertExists()
     }
 
     @Test fun newDelayOpensTheSixBlocksAndTheirSheetsInOrder() {

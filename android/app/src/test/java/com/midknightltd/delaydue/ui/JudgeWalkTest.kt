@@ -1,5 +1,7 @@
 package com.midknightltd.delaydue.ui
 
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasTestTag
 import android.content.Intent
 import android.net.Uri
 import android.provider.OpenableColumns
@@ -64,7 +66,9 @@ class JudgeWalkTest {
     }
     private fun tap(text: String, scroll: Boolean = true) {
         val node = rule.onNode(hasText(text) and hasClickAction())
-        if (scroll) node.performScrollTo()
+        // A step pinned in the bottom bar is outside the scroll, and is already on screen.
+        val pinned = rule.onAllNodes(hasTestTag("bottom-action") and hasAnyDescendant(hasText(text))).fetchSemanticsNodes().isNotEmpty()
+        if (scroll && !pinned) node.performScrollTo()
         node.performClick()
     }
 

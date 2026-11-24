@@ -6,7 +6,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { useApp } from '../app/core';
 import { go } from '../app/route';
 import { t } from '../app/strings';
-import { useBarHeight, useLoose } from './fit';
+import { useBarHeight, useLoose, useFitWord } from './fit';
 import { ICONS } from './icons.gen';
 import appInfo from '@shared/tables/app.json';
 
@@ -45,7 +45,7 @@ export function StatusChips() {
 }
 
 /** What a screen puts in the header: its title, and Back (or Close) when it has one. */
-export type Head = { title: string; back?: () => void; backWord?: 'back' | 'close' };
+export type Head = { title: string; back?: () => void; backWord?: 'back' | 'close'; task?: boolean };
 let current: Head | null = null;
 const listeners = new Set<() => void>();
 function setHead(next: Head | null) { current = next; listeners.forEach((l) => l()); }
@@ -68,7 +68,8 @@ export function ScreenHead(head: Head) {
     setHead(stable.current);
   }, [head.title, head.backWord, !!head.back]);
   useLayoutEffect(() => () => { if (current === stable.current) setHead(null); }, []);
-  return <h1 class="head-title" data-head-title>{head.title}</h1>;
+  const fit = useFitWord<HTMLHeadingElement>();
+  return <h1 class="head-title" data-head-title data-task={head.task ? '' : undefined} ref={fit}>{head.title}</h1>;
 }
 
 /** Back or Close: an icon and the word, a 44 high target. */
@@ -122,9 +123,9 @@ export function ListCard({ children, label }: { children: ComponentChildren; lab
  * One row: an optional lead icon, the name (and a second line), the value and a chevron at the right.
  * The value drops under the name when there is no room.
  */
-export function ListRow({ name, sub, value, lead, leadClass, onClick, chevron = !!onClick, data }: {
+export function ListRow({ name, sub, value, lead, leadClass, onClick, chevron = !!onClick, data, disabled }: {
   name: ComponentChildren; sub?: ComponentChildren; value?: ComponentChildren; lead?: string; leadClass?: string;
-  onClick?: () => void; chevron?: boolean; data?: string;
+  onClick?: () => void; chevron?: boolean; data?: string; disabled?: boolean;
 }) {
   const inner = (
     <>
@@ -141,7 +142,7 @@ export function ListRow({ name, sub, value, lead, leadClass, onClick, chevron = 
   );
   return (
     <div role="listitem" class="list-item">
-      {onClick ? <button class="list-row" onClick={onClick} data-row={data}>{inner}</button> : <div class="list-row" data-row={data}>{inner}</div>}
+      {onClick ? <button class="list-row" onClick={onClick} data-row={data} disabled={disabled}>{inner}</button> : <div class="list-row" data-row={data}>{inner}</div>}
     </div>
   );
 }

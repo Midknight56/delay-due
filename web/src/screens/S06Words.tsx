@@ -2,7 +2,7 @@ import { useRef, useState } from 'preact/hooks';
 import { confirmNotice, readPhoto } from '../ai/caseReads';
 import { app } from '../app/core';
 import type { CaseRecord } from '../data/cases';
-import { Button, Field, Reading, t } from '../ui/parts';
+import { BottomAction, Button, Field, Reading, t } from '../ui/parts';
 
 function chromePhoto() {
   return app.state.fake || /\bChrome\//.test(navigator.userAgent) && !/\b(?:Edg|OPR)\//.test(navigator.userAgent);
@@ -67,13 +67,15 @@ export function WordsSheet({ record, showVerdict }: { record: CaseRecord; showVe
     </Field>
     {message && <p class="small flush" role="status">{message}</p>}
     {busy && <Reading />}
-    <Button kind="main" disabled={busy || (!words.trim() && !record.notice_text)} onClick={async () => {
-      setBusy(true);
-      try {
-        if (await confirmNotice(record.id, words)) showVerdict();
-      } finally {
-        setBusy(false);
-      }
-    }}>{t('words.confirm')}</Button>
+    <BottomAction>
+      <Button kind="main" disabled={busy || (!words.trim() && !record.notice_text)} onClick={async () => {
+        setBusy(true);
+        try {
+          if (await confirmNotice(record.id, words)) showVerdict();
+        } finally {
+          setBusy(false);
+        }
+      }}>{t('words.confirm')}</Button>
+    </BottomAction>
   </div>;
 }
