@@ -307,7 +307,7 @@ extension AppModel {
   }
 
   /// After Send on the sheet: the read waits in the queue (offline or over a limit) and runs when it can.
-  func queueSecond(_ id: String, _ request: SendRequest) async -> Bool {
+  func queueSecondReader(_ id: String, _ request: SendRequest) async -> Bool {
     guard let row = caseRow(id), reasonInput(row).prompt == request.text,
           let payload = CaseJSON.text(SecondPayload(id: id, text: reasonInput(row).text)) else { return false }
     do {
@@ -333,12 +333,17 @@ extension AppModel {
     return (try? JSONDecoder().decode(SecondPayload.self, from: Data(job.payload.utf8)))?.id
   }
 
-  /// The yes for a queued read: Send on the sheet logged this exact text. A background job shows no sheet of its own.
+  /// Send on the sheet logged this exact text. A queued read checks the log again when it runs.
   func confirm(_ request: SendRequest) -> Bool {
-    payloads.contains { $0.feature == request.feature && $0.payloadSha256 == Self.sha(request.text) }
+    let sha = Self.sha(request.text)
+    return payloads.contains {
+      $0.feature == request.feature && $0.payloadSha256 == sha
+        && (request.feature != Self.letterFeature || $0.attemptId == request.id.uuidString.lowercased())
+    }
   }
 
   func registerCaseJobs() async {
+    ai.register(features: [Self.letterFeature])
     await registerJob(kind: Self.secondReader) { [weak self] job, model in
       guard let self else { throw HybridError(.cloudOff) }
       return try await self.runSecond(job, model: model)

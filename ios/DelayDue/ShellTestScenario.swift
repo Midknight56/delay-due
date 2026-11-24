@@ -6,7 +6,7 @@ import SwiftUI
 /// Launch fixtures for XCUITest. Screens and controls still use the app's views and model actions.
 enum ShellTestScenario: String {
   case savedWorkspace, finishTour, cancelledLink, blockedLink, clashCard, accountWorkspace
-  case unknownSource, deviceSource, cloudSource, topBars, imageSend, tabLayout
+  case unknownSource, deviceSource, cloudSource, topBars, imageSend, tabLayout, letterCase
 
   static var launched: Self? {
     guard Launch.fresh else { return nil }
@@ -39,6 +39,25 @@ enum ShellTestScenario: String {
       app.remoteFresh = true
       app.answerEligibility(adult: true, country: app.cloudCountries.first)
       app.setCloudHelp(true)
+    case .letterCase:
+      guard let id = app.newCase() else { break }
+      var flight = FlightForm()
+      flight.number = "ZZ123"
+      flight.date = "2026-11-23"
+      flight.schedLocal = "2026-11-23T11:00"
+      flight.actualLocal = "2026-11-23T17:20"
+      flight.schedOffset = "-05:00"
+      flight.actualOffset = "-05:00"
+      flight.size = "large"
+      flight.told = "14_or_less"
+      flight.booking = "QXBRTM"
+      flight.names = "Ada Renter"
+      _ = app.saveFlight(id, flight)
+      if app.online && app.ai.autoScript {
+        app.remoteFresh = true
+        app.answerEligibility(adult: true, country: "CA")
+        app.setCloudHelp(true)
+      }
     case .finishTour, .clashCard, .topBars:
       break
     }

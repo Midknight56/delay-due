@@ -54,6 +54,29 @@ struct JobYesTests {
     #expect(rig.app.jobs.first?.status != .done)
   }
 
+  @Test func approvedJobsSkipRecordIdsAndStillHoldPhones() async throws {
+    let rig = Rig(online: false)
+    defer { rig.fixture.cleanUp() }
+    let calls = Calls()
+    let app = rig.app
+    enableCloud(app)
+    app.personalScan = try PersonalScan(table: Data("[]".utf8))
+    await app.registerJob(kind: "work", handler: calls.send)
+    let id = "01ARZ3NDEK0000000000000000"
+    let clean = "Part \(id) is missing."
+    let personal = "For part \(id), call 902 555 0100."
+    try await app.enqueue(kind: "work", feature: "work", payload: clean)
+    try await app.enqueue(kind: "work", feature: "work", payload: personal)
+    #expect(app.consent.fileGrants.count == 2)
+    #expect(app.jobs.filter(\.isApproved).count == 2)
+
+    app.setOnline(true)
+    await app.runQueue()
+    #expect(calls.sends == 1)
+    #expect(app.jobs.first { $0.payload == clean }?.status == .done)
+    #expect(app.jobs.first { $0.payload == personal }?.status != .done)
+  }
+
   @Test func cloudHelpOffThenOnDoesNotRenewAnOldGrant() async throws {
     let rig = Rig(online: false)
     defer { rig.fixture.cleanUp() }

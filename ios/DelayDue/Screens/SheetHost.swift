@@ -2,6 +2,7 @@ import SwiftUI
 
 struct SheetHost: View {
   let sheet: Nav.Sheet
+  @Binding var writtenLetter: WrittenLetter?
 
   var body: some View {
     switch sheet {
@@ -19,7 +20,7 @@ struct SheetHost: View {
     case .words: WordsSheet()
     case .verdict: VerdictSheet()
     case .evidence: EvidenceSheet()
-    case .letter: LetterSheet()
+    case .letter: LetterSheet(written: $writtenLetter)
     case .reminders: RemindersSheet()
     case .pack: PackHost()
     }

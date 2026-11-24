@@ -20,12 +20,12 @@ struct SendSheet: View {
   var body: some View {
     ScreenFrame(title: S.t("up.title"), close: onNotNow, closeLabel: S.t("up.not_now")) {
       Text(request.title).font(T.bodyBold).foregroundStyle(T.p.text)
-      HStack(spacing: T.gap) {
+      FlowLayout(spacing: T.gap) {
         ChipView(text: request.modelName, kind: .cloud, icon: T.icon.cloud)
         ChipView(text: Bytes.text(request.text.utf8.count + request.files.reduce(0) { $0 + $1.data.count }))
       }
       SectionTitle(S.t("up.text_exact"))
-      Text(request.text).font(T.body).foregroundStyle(T.p.text).textSelection(.enabled)
+      Text(request.text).font(T.body).foregroundStyle(T.p.text).textSelection(.enabled).accessibilityIdentifier("up.payload")
       ForEach(pictures, id: \.id) { picture in
         Image(uiImage: picture.image).resizable().scaledToFit()
           .frame(maxWidth: .infinity, maxHeight: 320)
@@ -107,9 +107,8 @@ struct PreviewScreen: View {
       ForEach(app.payloads.prefix(AppModel.payloadLimit)) { payload in
         CardBox {
           VStack(alignment: .leading, spacing: T.space.tight) {
-            HStack {
-              Text(payload.feature).font(T.smallBold)
-              Spacer()
+            FlowLayout(spacing: T.gap) {
+              Text(payload.feature == AppModel.letterFeature ? S.t("up.feature_f6_letter") : payload.feature).font(T.smallBold)
               Text(Bytes.text(payload.contentBytes)).font(T.moneyNote)
             }
             Text(payload.at).font(T.moneyFine)

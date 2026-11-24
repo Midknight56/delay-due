@@ -73,7 +73,8 @@ extension AppModel {
   }
 
   func recordSend(_ request: SendRequest) -> Bool {
-    let record = PayloadLogRec(attemptId: Dates.newId(), feature: request.feature, at: Dates.stamp(),
+    let attemptId = request.feature == Self.letterFeature ? request.id.uuidString.lowercased() : Dates.newId()
+    let record = PayloadLogRec(attemptId: attemptId, feature: request.feature, at: Dates.stamp(),
                                payloadSha256: Self.sha(request.text),
                                contentBytes: request.text.utf8.count + request.files.reduce(0) { $0 + $1.data.count },
                                displayText: request.text)

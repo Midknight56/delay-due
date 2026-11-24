@@ -72,7 +72,7 @@ struct VerdictSheet: View {
         guard let id = nav.caseId else { return }
         busy = true
         Task {
-          _ = await app.queueSecond(id, request)
+          _ = await app.queueSecondReader(id, request)
           busy = false
         }
       }, onNotNow: { send = nil })

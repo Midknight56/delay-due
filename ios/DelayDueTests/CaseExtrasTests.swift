@@ -1,3 +1,4 @@
+import DelayLogic
 import Foundation
 import HybridKit
 import HybridKitTesting
@@ -45,6 +46,46 @@ struct CaseExtrasTests {
     #expect(stored["state"] == .string("answered"))
     #expect(stored["revision"] == .number(5))
     #expect(stored["flight_no"] == .string("ZZ123"))
+  }
+
+  @Test func onlyTheSentDateAndCaseStateReachSync() async throws {
+    let wire = SyncWire()
+    defer { wire.fixture.cleanUp() }
+    let id = try #require(wire.app.newCase())
+    #expect(wire.app.saveFlight(id, CaseReadsTests.letterFlight()) == nil)
+    #expect(wire.app.chooseClass(id, "control"))
+    let row = try #require(wire.app.caseRow(id))
+    let draft = LetterDraft(subject: "Claim for {{BOOKING}}",
+                            body: "I request {{AMOUNT}} under section {{SECTION}}.\n{{NAME}}")
+    let letter = fillCaseLetter(row, draft)
+    #expect(letter.canExport)
+    #expect(wire.app.saveReminder(id, .sent, day: "2026-11-24"))
+    await wire.app.syncAccount()
+    let path = "\(SyncWire.workspacePath)/cases/\(id)"
+    let write = try #require(wire.account.ops.last { $0.path == path }?.data)
+    #expect(write["sent_on"] == .string("2026-11-24"))
+    #expect(write["received_on"] == .string("2026-11-24"))
+    #expect(write["state"] == .string("sent"))
+    #expect(write["booking_ref"] == nil && write["passenger_names"] == nil)
+    for local in ["Ada Renter", "QXBRTM", "Claim for", "I request"] {
+      #expect(!write.serialized().contains(local))
+    }
+    let saved = try #require(wire.app.caseRow(id))
+    #expect(saved.sentOn == "2026-11-24" && saved.state == "sent")
+    #expect(wire.app.reminderCalendar(saved)?.contains("DTSTART;VALUE=DATE:20271122") == true)
+  }
+
+  @Test func theShortLetterBlocksExportUntilTheCaseSlotsAreFilled() throws {
+    let rig = Rig(online: false)
+    defer { rig.fixture.cleanUp() }
+    let id = try #require(rig.app.newCase())
+    var form = CaseReadsTests.letterFlight()
+    form.booking = ""
+    #expect(rig.app.saveFlight(id, form) == nil)
+    let row = try #require(rig.app.caseRow(id))
+    let letter = fillCaseLetter(row, nil)
+    #expect(!letter.canExport)
+    #expect(Set(letter.unfilledSlots) == ["BOOKING", "AMOUNT", "SECTION"])
   }
 
   @Test func tariffQueuesTheReviewedTextAndSavesOnlyGroundedCards() async throws {

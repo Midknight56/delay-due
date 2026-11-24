@@ -21,6 +21,22 @@ private let draftParts = try! NSRegularExpression(pattern: [slot, money, labeled
 private let doubleSpaces = try! NSRegularExpression(pattern: #"[ \t]{2,}"#)
 private let leadingPunctuation = try! NSRegularExpression(pattern: #"^[ \t]*[.,:;]+[ \t]*"#, options: [.anchorsMatchLines])
 private let repeatedStops = try! NSRegularExpression(pattern: #"([.!?])(?:[ \t]*[.!?])+(?=[ \t]*\r?$)"#, options: [.anchorsMatchLines])
+private let wordDash = try! NSRegularExpression(pattern: #"\p{L}\s*[\u2010-\u2015-]\s*\p{L}"#)
+
+extension LetterDraft {
+    public var hasSlots: Bool { subject.contains("{") || subject.contains("}") || body.contains("{") || body.contains("}") }
+
+    public var canExport: Bool {
+        !subject.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && !body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !hasSlots
+    }
+
+    public var isUsableTemplate: Bool {
+        let filled = fillLetter(self, slots: Dictionary(uniqueKeysWithValues: requiredSlots.map { ($0, $0) }))
+        let text = filled.subject + "\n" + filled.body
+        return filled.canExport && wordDash.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) == nil
+    }
+}
 
 private func replacing(_ regex: NSRegularExpression, in text: String, with template: String) -> String {
     regex.stringByReplacingMatches(in: text, range: NSRange(text.startIndex..., in: text), withTemplate: template)
@@ -80,5 +96,6 @@ public func fillLetter(_ draft: LetterDraft?, slots values: [String: String?]) -
         let ns = text as NSString
         for match in slotRegex.matches(in: text, range: NSRange(location: 0, length: ns.length)) { note(ns.substring(with: match.range(at: 1))) }
     }
-    return FilledLetter(subject: subject, body: body, unfilledSlots: unfilled, canExport: unfilled.isEmpty)
+    return FilledLetter(subject: subject, body: body, unfilledSlots: unfilled,
+                        canExport: unfilled.isEmpty && LetterDraft(subject: subject, body: body).canExport)
 }

@@ -1,3 +1,4 @@
+import DelayLogic
 import Foundation
 
 nonisolated enum S {
@@ -15,7 +16,10 @@ nonisolated enum S {
     let shell = base.merging(useInline ? inline : [:]) { _, app in app }
     let url = tables.appending(path: "strings.domain.en.json")
     let domain = try DomainFiles.read(url) { try JSONDecoder().decode([String: String].self, from: $0) } ?? [:]
-    return WordTable(table: try DomainFiles.merge(shell, domain, from: url))
+    let words = try DomainFiles.merge(shell, domain, from: url)
+    return WordTable(table: words.merging([
+      "letter.short_subject": builtInLetter.subject, "letter.short_body": builtInLetter.body,
+    ]) { shared, _ in shared })
   }
 
   /// The setup name hint: the app's own workspace_name_hint when its domain words give one, else setup.name_hint.
@@ -27,6 +31,10 @@ nonisolated enum S {
 
   static func t(_ key: String, _ vars: [String: Any] = [:]) -> String {
     table.text(key, vars.mapValues { "\($0)" })
+  }
+
+  static var shortLetter: LetterDraft {
+    LetterDraft(subject: t("letter.short_subject"), body: t("letter.short_body"))
   }
 }
 
