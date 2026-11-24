@@ -9,6 +9,8 @@ enum ShellTestScenario: String {
   case unknownSource, deviceSource, cloudSource, topBars, imageSend, tabLayout, letterCase
   /// The letter case with its reason picked, for the redesign pictures of Verdict and Letter.
   case pictureCase
+  /// The letter case with the airline's words read on the device, for the Verdict picture on the reader path.
+  case readerCase
 
   static var launched: Self? {
     guard Launch.fresh else { return nil }
@@ -41,7 +43,7 @@ enum ShellTestScenario: String {
       app.remoteFresh = true
       app.answerEligibility(adult: true, country: app.cloudCountries.first)
       app.setCloudHelp(true)
-    case .letterCase, .pictureCase:
+    case .letterCase, .pictureCase, .readerCase:
       guard let id = app.newCase() else { break }
       var flight = FlightForm()
       flight.number = "ZZ123"
@@ -56,6 +58,7 @@ enum ShellTestScenario: String {
       flight.names = "Ada Renter"
       _ = app.saveFlight(id, flight)
       if self == .pictureCase { _ = app.chooseClass(id, "control"); break }
+      if self == .readerCase { app.seedReaderRead(id, words: "Crew scheduling error"); break }
       if app.online && app.ai.autoScript {
         app.remoteFresh = true
         app.answerEligibility(adult: true, country: "CA")

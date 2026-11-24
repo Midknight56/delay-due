@@ -7,11 +7,13 @@ Each picture: the board frame, then the simulator in light, then dark (iPhone, i
 | Cases, Open | ios-01-cases.png |
 | Cases, Done | ios-01b-cases-done.png |
 | Case | ios-02-case.png |
-| Verdict | ios-03-verdict.png |
+| Verdict, your choice | ios-03-verdict.png |
+| Verdict, the airline's words read, Why open | ios-03b-verdict-reader.png |
 | Letter | ios-04-letter.png |
 
 Launch flags (debug builds only): `-fresh -offline -seed -uiTest pictureCase`, then `-openCase 0`,
-`-openSheet verdict` or `-openSheet letter -autoWrite`. The Done list: `-fresh -offline -seed -seedCases -filterDone`.
+`-openSheet verdict` or `-openSheet letter -autoWrite`. The reader path: `-uiTest readerCase -openCase 0 -openSheet
+verdict -showWhy`. The Done list: `-fresh -offline -seed -seedCases -filterDone`.
 
 ## What changed
 
@@ -37,4 +39,7 @@ Launch flags (debug builds only): `-fresh -offline -seed -uiTest pictureCase`, t
 - Step marks are my pick. Flight: a flight number. Words: notice text. Verdict: done with an amount, waiting while its
   line asks for something, empty with no line. Evidence: one item. Letter: a sent date. Reminders: answered.
 - The days left stub shows only on an open case with a date, as the old days left chip did.
-- The Verdict pictures are offline with no notice text, so Second reader and the reader lines do not show.
+- ios-03 is the "Your choice" path (no airline words). ios-03b has the airline's words read on the device, Second
+  reader, and Why open: the tier that pays the amount (19(1)(a)(ii) for $700) and the sections the verdict names sit
+  in green edged cards. The board's "Second reader waiting" state (dashed, cloud off) needs a queued send, so it is
+  not pictured; the off look is the same button disabled.

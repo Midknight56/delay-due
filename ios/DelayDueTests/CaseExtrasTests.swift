@@ -107,4 +107,20 @@ struct CaseExtrasTests {
     #expect(rig.app.tariffCards.first?.sourceName == "Tariff.txt")
     #expect(rig.app.tariffResult?.dropped == 1)
   }
+
+  /// Why ticks the rules the verdict uses. The amount names 19(1), but the words that pay it are one tier under it.
+  @Test func whyTicksTheTierThatPaysTheAmount() throws {
+    let rig = Rig()
+    let id = try #require(rig.app.newCase())
+    #expect(rig.app.saveFlight(id, CaseReadsTests.letterFlight()) == nil)
+    #expect(rig.app.chooseClass(id, "control"))
+    let verdict = CaseTables.pack.caseVerdict(try #require(rig.app.caseRow(id)).facts)
+    let amount = try #require(verdict.amount?.amounts.first)
+    let used = VerdictWords.usedRules(verdict)
+    let tiers = ["large_first_tier", "large_second_tier", "large_third_tier"].filter(used.contains)
+    #expect(tiers.count == 1)
+    let tier = try #require(CaseTables.pack.rules.first { $0.id == tiers.first })
+    #expect(tier.quotes.first?.hasPrefix(VerdictWords.money(amount)) == true)
+    #expect(used.isSuperset(of: ["control_only", "claim_limit"]))
+  }
 }

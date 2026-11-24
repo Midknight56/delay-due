@@ -157,6 +157,15 @@ extension AppModel {
     for (key, value) in DelayCase.answeredSample { record[key] = value }
     commit([("cases", id, RawJSON(.object(record)))])
   }
+
+  /// -uiTest readerCase: the airline's words and the device reader's line on a case, as a confirmed notice leaves them.
+  func seedReaderRead(_ id: String, words: String) {
+    guard case var .object(record)? = store.records["cases/\(id)"] else { return }
+    record["notice_text"] = .string(words)
+    record["device_read"] = CaseRead(readClass: "control", quote: words, side: "device", model: "test-model",
+                                     at: "2026-11-24T12:00:00.000Z").json
+    commit([("cases", id, RawJSON(.object(record)))])
+  }
   #endif
 
   /// Open is every case not answered yet; Done is the answered ones.

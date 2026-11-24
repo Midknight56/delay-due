@@ -20,6 +20,8 @@ enum Launch {
   static var filterDone: Bool { args.contains("-filterDone") }
   /// Press Write when the Letter sheet opens, for the redesign pictures.
   static var autoWrite: Bool { args.contains("-autoWrite") }
+  /// Open Why on the Verdict sheet, for the redesign pictures.
+  static var showWhy: Bool { args.contains("-showWhy") }
   static var modelMissing: Bool { args.contains("-modelMissing") }
   static var modelDownloading: Bool { args.contains("-modelDownloading") }
   static var textScale: Double? { value("-textScale").flatMap(Double.init) }
@@ -29,6 +31,7 @@ enum Launch {
   static var fresh: Bool { false }
   static var offline: Bool { false }
   static var filterDone: Bool { false }
+  static var showWhy: Bool { false }
   static var textScale: Double? { nil }
   #endif
 }

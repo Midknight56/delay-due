@@ -47,6 +47,18 @@ enum VerdictWords {
       .compactMap { $0 }.reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
   }
 
+  /// The pack rules the verdict uses: each section it names, and the tier under the amount's section whose quoted
+  /// words start with the amount (19(1) pays $700 under 19(1)(a)(ii)).
+  static func usedRules(_ verdict: CaseVerdict) -> Set<String> {
+    let named = sections(verdict)
+    let tier = verdict.amount.flatMap { amount in amount.amounts.count == 1 ? (amount.section, money(amount.amounts[0])) : nil }
+    return Set(CaseTables.pack.rules.filter { rule in
+      if named.contains(rule.section) { return true }
+      guard let tier else { return false }
+      return rule.section.hasPrefix(tier.0 + "(") && rule.quotes.first?.hasPrefix(tier.1 + ",") == true
+    }.map(\.id))
+  }
+
   static func says(_ read: CaseRead) -> String {
     read.readClass == "not_stated" ? S.t("verdict.no_reason")
       : S.t("verdict.says", ["quote": read.quote, "reason": S.t("verdict.class_\(read.readClass)")])
@@ -59,7 +71,7 @@ struct VerdictSheet: View {
   @Environment(AppModel.self) private var app
   @Environment(Nav.self) private var nav
   @State private var changing = false
-  @State private var why = false
+  @State private var why = Launch.showWhy
   @State private var send: AppModel.SendRequest?
   @State private var busy = false
 
@@ -157,7 +169,7 @@ struct VerdictSheet: View {
     if app.secondFailed(id) {
       Text(S.t("verdict.second_failed")).font(T.small).foregroundStyle(T.p.secondText).accessibilityIdentifier("verdict.second_failed")
     }
-    if why { RuleRows(uses: VerdictWords.sections(verdict)) }
+    if why { RuleRows(uses: VerdictWords.usedRules(verdict)) }
   }
 }
 
@@ -243,16 +255,18 @@ private struct ReadBlock: View {
 /// Why: each rule of the pack with its section (a link to the official page) in a mono box and its quoted words. A
 /// rule this verdict uses sits in a green edged card with a check.
 private struct RuleRows: View {
-  var uses: [String] = []
+  /// Rule ids, from VerdictWords.usedRules.
+  var uses: Set<String> = []
 
   var body: some View {
     VStack(alignment: .leading, spacing: T.gap) {
       ForEach(CaseTables.pack.rules, id: \.id) { rule in
-        let used = uses.contains(rule.section)
+        let used = uses.contains(rule.id)
         VStack(alignment: .leading, spacing: T.space.snug) {
           section(rule, used: used)
           Text(rule.quotes.joined(separator: "\n")).font(T.small).foregroundStyle(T.p.secondText)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(used ? T.gap : T.space.none)
         .overlay {
           if used { RoundedRectangle(cornerRadius: T.radius.field).strokeBorder(T.p.ok, lineWidth: T.stroke.pass) }
