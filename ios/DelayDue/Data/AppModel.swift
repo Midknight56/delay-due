@@ -68,8 +68,11 @@ final class AppModel {
   var today: () -> String = { Dates.today() }
   /// The send scan with the app's code table, read once at launch.
   var personalScan: PersonalScan
-  /// The app's current personal values (names, account numbers), read again at every send check.
+  /// The app's current personal values (names, account numbers), read again at every send check. The stored values
+  /// (`storedPersonalValues()`) are checked beside them.
   var personalValues: @MainActor () -> [String] = { [] }
+  /// The app's schema enum words, read once at launch: settings, never text a person typed.
+  let enumWords: Set<String>
 
   // Environment the top bar shows.
   var online: Bool
@@ -104,6 +107,7 @@ final class AppModel {
     events = DomainFiles.loadForLaunch { try EventTable(url: sharedURL.appending(path: "tables/events.json")) }
     let table = DomainFiles.loadForLaunch { [guards] in try DomainFiles.syncTable(shared: sharedURL, guards: guards) }
     personalScan = DomainFiles.loadForLaunch { try PersonalScan.load(shared: sharedURL) }
+    enumWords = PrivateValues.enumWords(guards.values.map(\.schema))
     syncTable = table
     store = LocalStore(file: "workspace.json", folder: base, guards: guards, schemaOf: Self.schemaOf(table))
     privateStore = LocalStore(file: "private.json", folder: base, guards: guards)
@@ -160,10 +164,6 @@ final class AppModel {
       accountSync = AccountSync(remote: remote, journal: journal,
                                 schemas: Self.syncSchemas(guards, table: table), signal: flags,
                                 syncOn: { [syncFlag] in syncFlag.isOn }, table: table)
-    }
-    personalValues = { [weak self] in
-      guard let self, !table.deviceOnly.isEmpty else { return [] }
-      return table.storedPersonalValues(self.appRows().values)
     }
     reload()
     Task { await refreshGate() }
