@@ -94,15 +94,22 @@ struct SymbolIcon: View {
 }
 
 #if DEBUG
-/// Renders the bundled app icon.
+/// Renders the bundled app icon: the app's AppMark image (its icon SVG) when it has one, else the kit grid.
 @MainActor
 enum Icon {
   static func render(to path: String) {
     // The icon always uses the default palette's light colours.
     let light = Theme.light
-    let view = AppMark(size: 1024, background: light.background, line: light.main, ink: light.text, square: true)
+    let view = Group {
+      if let image = UIImage(named: "AppMark") {
+        Image(uiImage: image).resizable().interpolation(.high).frame(width: 1024, height: 1024)
+      } else {
+        AppMark(size: 1024, background: light.background, line: light.main, ink: light.text, square: true)
+      }
+    }
     let r = ImageRenderer(content: view)
     r.scale = 1
+    r.isOpaque = true
     if let data = r.uiImage?.pngData() { try? data.write(to: URL(fileURLWithPath: path)) }
   }
 }

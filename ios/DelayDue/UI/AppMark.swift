@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 struct AppMark: View {
   var size: CGFloat
@@ -24,6 +25,25 @@ struct AppMark: View {
       }
     }
     .frame(width: size, height: size)
+    .accessibilityHidden(true)
+  }
+}
+
+/// The mark beside the app name: the app icon as a tile, as a home screen shows it. An app with an AppMark image set
+/// (tools/app_mark.py, from its icon SVG) shows its own icon; without one the kit grid shows on the icon's colours.
+struct AppTile: View {
+  var size: CGFloat
+
+  var body: some View {
+    Group {
+      if let image = UIImage(named: "AppMark") {
+        Image(uiImage: image).resizable().interpolation(.high).scaledToFill()
+      } else {
+        AppMark(size: size, background: Theme.light.background, line: Theme.light.main, ink: Theme.light.text, square: true)
+      }
+    }
+    .frame(width: size, height: size)
+    .clipShape(RoundedRectangle(cornerRadius: size * 0.22, style: .continuous))
     .accessibilityHidden(true)
   }
 }

@@ -45,7 +45,7 @@ struct TopBar: View {
   /// On the stacked layouts the title has its own row and ends in an ellipsis when that row is too short.
   private func heading(fits: Bool) -> some View {
     HStack(spacing: T.pad) {
-      AppMark(size: T.size.markBar)
+      AppTile(size: T.size.markBar)
       let words = title ?? AppInfo.name
       let text = Text(words).font(T.label).foregroundStyle(T.p.text)
       // On its own row the name wraps to a second line at large text sizes; only a longer name ends in an ellipsis.
@@ -93,7 +93,7 @@ struct TopBar: View {
 
   private var merged: some View {
     HStack(spacing: T.pad) {
-      AppMark(size: T.size.markBar)
+      AppTile(size: T.size.markBar)
       Text(AppInfo.shortName).font(T.label).foregroundStyle(T.p.text).lineLimit(2)
         .accessibilityAddTraits(.isHeader)
       Spacer(minLength: 0)

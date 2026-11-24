@@ -43,3 +43,8 @@ verdict -showWhy`. The Done list: `-fresh -offline -seed -seedCases -filterDone`
   reader, and Why open: the tier that pays the amount (19(1)(a)(ii) for $700) and the sections the verdict names sit
   in green edged cards. The board's "Second reader waiting" state (dashed, cloud off) needs a queued send, so it is
   not pictured; the off look is the same button disabled.
+
+## App icon (lead's note)
+
+- The header mark and the home screen icon are the Delay Due board icon (kit AppTile and tools/app_mark.py; the
+  SVG's metadata block was dropped, 0 credential words in the written files). ios-01-cases.png shows the tile.
