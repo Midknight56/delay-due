@@ -14,7 +14,6 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -179,19 +178,6 @@ class FrameTest {
         val bar = rule.onNodeWithTag("bar").fetchSemanticsNode().boundsInRoot
         val chip = rule.onNode(hasText("Saved here") and hasClickAction()).fetchSemanticsNode().boundsInRoot
         assertTrue((bar.bottom - chip.bottom) / d >= 11.5f, "${(bar.bottom - chip.bottom) / d} dp under the sync chip")
-    }
-
-    // At the largest font size a tab label grows to 1.1 times (1.2 left a bold "Policy" 6 dp inside its tab), no more, so a long label still fits a 320 dp phone.
-    @Config(qualifiers = "w320dp-h640dp", fontScale = 2f)
-    @Test fun aTabLabelGrowsNoMoreThan1Point1Times() {
-        TestShared.install()
-        rule.setContent { BottomBar(current = MainTab.Home, onSelect = {}) }
-        val results = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
-        rule.onNodeWithText(MainTab.Home.title, useUnmergedTree = true)
-            .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult) { assertTrue(it(results)) }
-        val style = results.single().layoutInput.style
-        val scale = results.single().layoutInput.density.fontScale
-        assertTrue(style.fontSize.value * scale <= 14f * 1.1f + 0.01f, "label at ${style.fontSize.value * scale} sp")
     }
 
     // Two rows in one card: their tap areas 12 dp apart (the hairline in the gap); an off row cannot be pressed.

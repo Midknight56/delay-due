@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 import { createPortal } from 'preact/compat';
 import { t } from '../app/strings';
 import { BackButton, Icon, StatusChips } from './frame';
-import { useBarHeight } from './fit';
+import { useBarHeight, useFitWord } from './fit';
 export { t };
 
 export function WholeWords({ text }: { text: string }) {
@@ -64,6 +64,7 @@ export function Reading({ word = 'common.reading', onStop }: { word?: string; on
 const openSheets: HTMLElement[] = [];
 export function Sheet({ title, onClose, children, label, screen }: { title: string; onClose?: () => void; children: ComponentChildren; label?: string; screen?: string }) {
   const ref = useRef<HTMLDivElement>(null);
+  const fitTitle = useFitWord<HTMLHeadingElement>();
   useLayoutEffect(() => {
     const dialog = ref.current!;
     const controls = () => [...dialog.querySelectorAll<HTMLElement>('button, a[href], input, select, textarea, [tabindex]')]
@@ -110,7 +111,7 @@ export function Sheet({ title, onClose, children, label, screen }: { title: stri
             {onClose ? <BackButton word="close" onClick={onClose} /> : <span />}
             <StatusChips />
           </div>
-          <h2 class="title head-title">{title}</h2>
+          <h2 class="title head-title" ref={fitTitle}>{title}</h2>
         </div>
         {/* Only the body scrolls, so the sheet's own padding stays clear at the bottom edge. */}
         <div class="sheet-body">{children}</div>

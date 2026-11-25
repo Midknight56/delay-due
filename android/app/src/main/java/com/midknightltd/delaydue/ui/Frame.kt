@@ -56,6 +56,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -186,7 +187,17 @@ fun TopBar(
                 horizontalArrangement = Arrangement.spacedBy(Tokens.inner),
             ) {
                 AppMark(size = 28.dp)
-                Text(title, style = Type.bodyBold, color = Tokens.p.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                // Keep the name on one line and try smaller text before showing an ellipsis.
+                var step by remember(title) { mutableFloatStateOf(1f) }
+                val style = Type.bodyBold
+                Text(
+                    title,
+                    style = style.copy(fontSize = style.fontSize * step, lineHeight = style.lineHeight * step),
+                    color = Tokens.p.text,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    onTextLayout = { if (it.isLineEllipsized(0) && step > 0.7f) step = (step * 0.95f).coerceAtLeast(0.7f) },
+                )
             }
         }
         StatusChips(online = online, syncWords = syncWords, syncIcon = syncIcon, onOpenLedger = onOpenLedger)
@@ -202,36 +213,49 @@ fun BottomBar(
     onSelect: (MainTab) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    // A label grows with the phone's font size up to 1.1 times, so a long bold label still fits a 320 dp phone.
+    // At large text sizes, give full-size labels room by placing up to two tabs per row.
     val scale = LocalDensity.current.fontScale
-    val label = Type.smallBold.let { it.copy(fontSize = it.fontSize * (minOf(scale, 1.1f) / scale)) }
+    val largeText = scale > 1.3f
+    val tabsPerRow = if (largeText) 2 else MainTab.entries.size
+    val label = Type.smallBold.let {
+        if (largeText) it else it.copy(fontSize = it.fontSize * (minOf(scale, 1.1f) / scale))
+    }
     Column(modifier = modifier.fillMaxWidth().background(Tokens.p.surface)) {
         Spacer(Modifier.fillMaxWidth().height(Tokens.hairline).background(Tokens.p.hair))
-        Row(
+        Column(
             modifier = Modifier.fillMaxWidth().padding(horizontal = Tokens.edge, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(Tokens.gap),
-            verticalAlignment = Alignment.CenterVertically,
+            verticalArrangement = Arrangement.spacedBy(Tokens.gap),
         ) {
-            MainTab.entries.forEach { tab ->
-                val on = current == tab
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = 56.dp)
-                        .clip(RoundedCornerShape(Tokens.corner))
-                        .background(if (on) Tokens.p.raised else Color.Transparent)
-                        .semantics(mergeDescendants = true) { role = Role.Tab; selected = on }
-                        .clickable { onSelect(tab) }
-                        .padding(vertical = 6.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
+            MainTab.entries.chunked(tabsPerRow).forEach { row ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(Tokens.gap),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    AppIcon(tab.icon, tint = if (on) Tokens.p.text else Tokens.p.secondText, fill = on)
-                    Text(
-                        text = tab.title,
-                        style = label.copy(fontWeight = if (on) FontWeight.ExtraBold else FontWeight.SemiBold),
-                        color = if (on) Tokens.p.text else Tokens.p.secondText,
-                    )
+                    row.forEach { tab ->
+                        val on = current == tab
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 56.dp)
+                                .clip(RoundedCornerShape(Tokens.corner))
+                                .background(if (on) Tokens.p.raised else Color.Transparent)
+                                .semantics(mergeDescendants = true) { role = Role.Tab; selected = on }
+                                .clickable { onSelect(tab) }
+                                .padding(vertical = 6.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center,
+                        ) {
+                            AppIcon(tab.icon, tint = if (on) Tokens.p.text else Tokens.p.secondText, fill = on)
+                            Text(
+                                text = tab.title,
+                                modifier = Modifier.fillMaxWidth(),
+                                textAlign = TextAlign.Center,
+                                style = label.copy(fontWeight = if (on) FontWeight.ExtraBold else FontWeight.SemiBold),
+                                color = if (on) Tokens.p.text else Tokens.p.secondText,
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -429,7 +453,20 @@ fun ListRow(
                 itemVerticalAlignment = Alignment.CenterVertically,
             ) {
                 Column {
-                    Text(name, style = Type.bodyBold.copy(fontSize = 18.sp), color = Tokens.p.text)
+                    var step by remember(name) { mutableFloatStateOf(1f) }
+                    Text(
+                        name,
+                        style = Type.bodyBold.copy(fontSize = 18.sp * step),
+                        color = Tokens.p.text,
+                        onTextLayout = { layout ->
+                            val text = layout.layoutInput.text.text
+                            val broken = (0 until layout.lineCount - 1).any { line ->
+                                val end = layout.getLineEnd(line, visibleEnd = false)
+                                end in 1 until text.length && !text[end - 1].isWhitespace() && !text[end].isWhitespace()
+                            }
+                            if (broken && step > 0.5f) step = (step * 0.95f).coerceAtLeast(0.5f)
+                        },
+                    )
                     if (sub != null) Text(sub, style = Type.small, color = Tokens.p.secondText)
                 }
                 if (value != null) Text(value, style = Type.body, color = Tokens.p.secondText)
