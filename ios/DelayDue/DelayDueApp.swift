@@ -127,9 +127,10 @@ struct MainTabs: View {
 
   var body: some View {
     @Bindable var nav = nav
+    let showsTopBar = nav.tab != .home || nav.caseId == nil
     VStack(spacing: T.space.none) {
       // A case brings its own header with Back and the chips; the tab bar stays.
-      if nav.tab != .home || nav.caseId == nil {
+      if showsTopBar {
         TopBar(title: workspace.name, showStatus: { nav.sheet = .status }, openLedger: { nav.sheet = .ledger })
       }
       ZStack {
@@ -139,6 +140,7 @@ struct MainTabs: View {
         case .more: MoreScreen()
         }
       }
+      .padding(.top, showsTopBar ? T.gap : T.space.none)
       BottomBar(tab: $nav.tab)
         .layoutPriority(1)
     }
