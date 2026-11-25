@@ -1,0 +1,47 @@
+{
+  "app": "Delay Due",
+  "base": "https://delay-due.web.app",
+  "walk": [
+    "tests/e2e/judge-walk.spec.ts",
+    "tests/e2e/judge-walk-bad.spec.ts"
+  ],
+  "thumbnail": {
+    "answer": "6 h 20 min late. Under section 19 this pays $700.",
+    "sub": "Read the airline's notice on your phone, even in airplane mode.",
+    "screens": [
+      "03.png",
+      "04.png",
+      "16.png"
+    ]
+  },
+  "gallery": [
+    {
+      "screen": "03.png",
+      "title": "Paste the booking",
+      "detail": "Flight number, dates and times are read from your paste."
+    },
+    {
+      "screen": "14.png",
+      "title": "Add the airline's words",
+      "detail": "Paste, type or take a photo of the notice."
+    },
+    {
+      "screen": "04.png",
+      "title": "6 h 20 min late pays $700",
+      "detail": "Under section 19 of the rules. Claim by Nov 22, 2027."
+    },
+    {
+      "screen": "16.png",
+      "title": "The claim letter, written",
+      "detail": "Edit it, copy it, share it or save it as a PDF."
+    },
+    {
+      "screen": "11.png",
+      "title": "The dates that matter",
+      "detail": "The last day to claim and the day the answer is due."
+    }
+  ],
+  "colors": {
+    "accent": "#F26B21"
+  }
+}
