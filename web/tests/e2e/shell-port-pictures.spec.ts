@@ -26,8 +26,9 @@ test('picture of What goes up at 320 px and 200% text', async ({ page }, testInf
 
   const prompt = 'Write a short claim letter for a delayed flight.';
   await page.evaluate((prompt) => {
-    const { preview } = (window as TestWindow).__shell.hybrid;
-    void preview.confirm(preview.describe('f6_letter', 'text', { prompt }, null));
+    // As the app does: the router names the model the letter goes to.
+    const { hybrid } = (window as TestWindow).__shell;
+    void hybrid.preview.confirm({ ...hybrid.router.describe('f6_letter', { prompt }, { mode: 'ONLY_IN_CLOUD' }), canRemember: false });
   }, prompt);
 
   const sheet = page.getByRole('dialog', { name: 'What goes up', exact: true });
