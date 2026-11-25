@@ -45,6 +45,31 @@ final class TabLayoutTests: XCTestCase {
     XCTAssertEqual(last.value as? String, "Off")
   }
 
+  /// At 320 points with the largest text the More rows broke their titles ("Ledge r"): every word in a row reads whole.
+  func testMoreRowTitlesStayWholeAt320PointsWithTheLargestText() throws {
+    let app = launch(size: "UICTContentSizeCategoryAccessibilityXXXL", width: 320)
+    XCTAssertTrue(app.staticTexts["more.title"].waitForExistence(timeout: 5))
+    let scroll = app.scrollViews["more.scroll"]
+    let rows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "more.link."))
+    XCTAssertGreaterThan(rows.count, 0)
+    for id in rows.allElementsBoundByIndex.map(\.identifier) {
+      let row = app.buttons[id]
+      // A row can be taller than the space between the header and the tabs: read its top, then drag and read its
+      // bottom, each time only where it shows.
+      let shown = scroll.frame.intersection(app.buttons["tab.home"].exists
+        ? CGRect(x: 0, y: 0, width: app.frame.width, height: app.buttons["tab.home"].frame.minY) : app.frame)
+      for _ in 0..<12 where row.frame.minY < shown.minY || row.frame.minY > shown.midY { drag(scroll, up: row.frame.minY > shown.midY) }
+      var lines = try readLines(row, in: app, within: shown)
+      shot("more-320-xxxl-\(id)")
+      for _ in 0..<6 where row.frame.maxY > shown.maxY { drag(scroll, up: true, by: 0.2) }
+      lines += try readLines(row, in: app, within: shown)
+      let words = Set(lines.flatMap { $0.split(separator: " ").map(String.init) })
+      for word in row.label.replacingOccurrences(of: ",", with: "").split(separator: " ").map(String.init) {
+        XCTAssertTrue(words.contains(word), "\(id): \(word) is not whole in \(words)")
+      }
+    }
+  }
+
   func testTabsFitAtDefaultTextSizeOnAWiderPhone() throws {
     let app = launch(size: "UICTContentSizeCategoryL")
     let window = app.windows.firstMatch
@@ -135,6 +160,12 @@ final class TabLayoutTests: XCTestCase {
     XCTAssertLessThanOrEqual(list.frame.width, bounds.width)
     XCTAssertGreaterThanOrEqual(list.frame.minX, bounds.minX - 1)
     XCTAssertLessThanOrEqual(list.frame.maxX, bounds.maxX + 1)
+  }
+
+  /// One short drag on the scroll: up moves the content up.
+  private func drag(_ scroll: XCUIElement, up: Bool, by share: CGFloat = 0.3) {
+    let from = scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: up ? 0.6 : 0.3))
+    from.press(forDuration: 0.05, thenDragTo: scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: up ? 0.6 - share : 0.3 + share)))
   }
 
   private func scrollTo(_ element: XCUIElement, in scroll: XCUIElement) {

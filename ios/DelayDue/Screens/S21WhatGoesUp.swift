@@ -21,8 +21,8 @@ struct SendSheet: View {
     ScreenFrame(title: S.t("up.title"), close: onNotNow, closeLabel: S.t("up.not_now")) {
       Text(request.title).font(T.bodyBold).foregroundStyle(T.p.text)
       FlowLayout(spacing: T.gap) {
-        ChipView(text: request.modelName, kind: .cloud, icon: T.icon.cloud)
-        ChipView(text: Bytes.text(request.text.utf8.count + request.files.reduce(0) { $0 + $1.data.count }))
+        ChipView(text: request.modelName, kind: .cloud, icon: T.icon.cloud, wraps: true)
+        ChipView(text: Bytes.text(request.text.utf8.count + request.files.reduce(0) { $0 + $1.data.count }), wraps: true)
       }
       SectionTitle(S.t("up.text_exact"))
       Text(request.text).font(T.body).foregroundStyle(T.p.text).textSelection(.enabled).accessibilityIdentifier("up.payload")

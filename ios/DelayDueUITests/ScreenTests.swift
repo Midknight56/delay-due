@@ -56,15 +56,39 @@ final class ScreenTests: XCTestCase {
       "Keep this workspace",
       "Nothing changes. This device keeps its own workspace.",
     ]
-    var bottom = bounds.minY
+    // At accessibility text sizes the card is taller than the screen: it scrolls, and each row scrolls in whole.
+    let largest = ProcessInfo.processInfo.environment["LARGEST_TEXT"] == "1"
+    var previous: XCUIElement?
     for label in expected {
       let element = viewport.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label)).firstMatch
       XCTAssertTrue(element.exists, label)
+      if largest {
+        for _ in 0..<12 where !bounds.insetBy(dx: -1, dy: -1).contains(element.frame) {
+          let start = viewport.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8))
+          start.press(forDuration: 0.05, thenDragTo: viewport.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)))
+        }
+      }
       let frame = element.frame
       XCTAssertFalse(frame.isEmpty, label)
       XCTAssertTrue(bounds.insetBy(dx: -1, dy: -1).contains(frame), "\(label): \(frame) must fit in \(bounds)")
-      XCTAssertGreaterThanOrEqual(frame.minY, bottom - 1, "\(label) follows the previous row")
-      bottom = frame.maxY
+      // Both frames are read after any scroll, so the order holds at every text size.
+      if let previous { XCTAssertGreaterThanOrEqual(frame.minY, previous.frame.maxY - 1, "\(label) follows the previous row") }
+      previous = element
+    }
+  }
+
+  /// At the largest text the send sheet's chips cut their words ("gemi..."): each chip wraps and keeps all of them.
+  func testTheSendSheetChipsKeepTheirWordsAtTheLargestText() throws {
+    let app = launch("-uiTest", "imageSend", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL")
+    let chip = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", ShellNames.longModel)).firstMatch
+    XCTAssertTrue(chip.waitForExistence(timeout: 5))
+    XCTAssertLessThanOrEqual(chip.frame.maxX, app.frame.maxX)
+    // Each part of the name shows, in order: a cut chip ends early ("testmodelwit").
+    let read = try readLines(chip, in: app).joined().lowercased()
+    var rest = read[...]
+    for part in ShellNames.longModel.split(separator: "-") {
+      guard let found = rest.range(of: part) else { return XCTFail("\(part) is missing: the chip reads \(read)") }
+      rest = rest[found.upperBound...]
     }
   }
 
@@ -295,4 +319,9 @@ final class ScreenTests: XCTestCase {
     XCTAssertTrue(answer.waitForExistence(timeout: 5), file: file, line: line)
     XCTAssertEqual(answer.label, "A short answer from the model.", file: file, line: line)
   }
+}
+
+/// Names the shell test scenarios show, shared with the app's ShellTestScenario.
+enum ShellNames {
+  static let longModel = "test-model-with-a-long-name"
 }

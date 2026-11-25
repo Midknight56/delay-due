@@ -43,6 +43,7 @@ struct MoreScreen: View {
   @Environment(AppModel.self) private var app
   @Environment(Nav.self) private var nav
   @Environment(\.openURL) private var openURL
+  @Environment(\.dynamicTypeSize) private var textSize
   @State private var askEligibility = false
   @State private var askSync = false
   @State private var confirmDelete = false
@@ -120,20 +121,43 @@ struct MoreScreen: View {
 
   private func link(_ title: String, _ sub: String, icon: String, _ action: @escaping () -> Void) -> some View {
     Button(action: action) {
-      HStack(spacing: T.gap) {
-        SymbolIcon(icon).foregroundStyle(T.p.text).frame(width: T.size.iconColumn)
-        VStack(alignment: .leading, spacing: T.space.hair) {
-          Text(title).font(T.bodyBold).foregroundStyle(T.p.text)
-          if !sub.isEmpty { Text(sub).font(T.small).foregroundStyle(T.p.secondText) }
+      // At most one line per word, shrinking a little first: a word too wide for the row ("workspaces" in a wide
+      // face at 320 points) gets smaller instead of breaking.
+      let words = VStack(alignment: .leading, spacing: T.space.hair) {
+        Text(title).font(T.bodyBold).foregroundStyle(T.p.text)
+          .lineLimit(title.split(separator: " ").count).minimumScaleFactor(T.wholeWordScale)
+        if !sub.isEmpty {
+          Text(sub).font(T.small).foregroundStyle(T.p.secondText)
+            .lineLimit(sub.split(separator: " ").count).minimumScaleFactor(T.wholeWordScale)
         }
-        Spacer()
-        SymbolIcon(T.icon.chevronRight).foregroundStyle(T.p.secondText)
+      }
+      Group {
+        // At accessibility sizes the icon and the arrow take a row above the words, so the words get the full width
+        // (at 320 points beside them, "Ledger" broke to "Ledge r").
+        if textSize.isAccessibilitySize {
+          VStack(alignment: .leading, spacing: T.space.hair) {
+            HStack {
+              SymbolIcon(icon).foregroundStyle(T.p.text)
+              Spacer()
+              SymbolIcon(T.icon.chevronRight).foregroundStyle(T.p.secondText)
+            }
+            words.frame(maxWidth: .infinity, alignment: .leading)
+          }
+        } else {
+          HStack(spacing: T.gap) {
+            SymbolIcon(icon).foregroundStyle(T.p.text).frame(width: T.size.iconColumn)
+            words
+            Spacer()
+            SymbolIcon(T.icon.chevronRight).foregroundStyle(T.p.secondText)
+          }
+        }
       }
       .padding(T.gap).frame(minHeight: T.size.listRow)
       .background(RoundedRectangle(cornerRadius: T.radius.card).fill(T.p.surface))
       .overlay(RoundedRectangle(cornerRadius: T.radius.card).stroke(T.p.line))
     }
     .buttonStyle(.plain)
+    .accessibilityIdentifier("more.link.\(icon)")
   }
 }
 

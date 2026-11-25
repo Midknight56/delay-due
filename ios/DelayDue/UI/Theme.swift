@@ -274,6 +274,8 @@ extension T {
 
   /// How long a field a greyed button points to keeps its outline, in seconds.
   static let pointSeconds: Double = 6
+  /// The smallest a row's words may shrink to so that no word breaks over two lines.
+  static let wholeWordScale: CGFloat = 0.6
 
   /// Opacity of pressed, off and soft states.
   enum fade {
