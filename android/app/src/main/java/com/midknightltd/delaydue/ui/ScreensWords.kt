@@ -8,7 +8,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -32,6 +33,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun WordsSheet(core: Core, workspace: String, record: JsonObject, showVerdict: () -> Unit) {
     val previous = record.caseField("notice_text")
@@ -75,7 +77,8 @@ internal fun WordsSheet(core: Core, workspace: String, record: JsonObject, showV
             }
         }
     }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Tokens.inner)) {
+    // The three ways in move to a new row when they do not fit side by side, so a word is never broken at large text.
+    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Tokens.inner), verticalArrangement = Arrangement.spacedBy(Tokens.inner)) {
         QuietButton(S("words.paste"), enabled = !busy, onClick = {
             val text = clipboard.getText()?.text
             if (!text.isNullOrEmpty()) words = text.take(4000)
