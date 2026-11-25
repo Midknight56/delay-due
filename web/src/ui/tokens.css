@@ -158,6 +158,7 @@ body:has(.scrim) .toast { top: calc(8px + env(safe-area-inset-top)); bottom: aut
 .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.25em), 1fr)); gap: var(--gap); }
 .row-line { display: flex; align-items: center; gap: var(--gap); min-width: 0; }
 .row-line.wrap { flex-wrap: wrap; }
+.nowrap { white-space: nowrap; }
 .row-line .grow, .grow { flex: 1; min-width: 0; }
 .row-btns.tight { flex-wrap: nowrap; }
 .row-btns.tight > .btn { flex: 0 0 auto; }
