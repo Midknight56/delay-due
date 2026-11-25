@@ -93,6 +93,7 @@
   "verdict.says": "The airline says: '{quote}'. This reads as: {reason}.",
   "verdict.no_reason": "No reason stated",
   "verdict.cannot_tell": "Cannot tell. Pick the class yourself.",
+  "verdict.no_model": "No model on this phone. Pick the class, or turn on Cloud help.",
   "verdict.class_control": "within the airline's control",
   "verdict.class_safety": "within the airline's control but required for safety",
   "verdict.class_outside": "outside the airline's control",
