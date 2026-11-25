@@ -213,7 +213,7 @@ final class ScreenTests: XCTestCase {
     XCTAssertTrue(app.staticTexts["Flight number pending"].exists)
     XCTAssertTrue(app.staticTexts["Date pending"].exists)
     let titles = ["Flight", "Airline's words", "Verdict", "Evidence", "Letter", "Reminders"]
-    var top = -CGFloat.infinity
+    var previous: XCUIElement?
     for (part, title) in zip(["flight", "words", "verdict", "evidence", "letter", "reminders"], titles) {
       let block = app.buttons["case.\(part)"]
       if !block.isHittable { app.swipeUp() }
@@ -221,9 +221,9 @@ final class ScreenTests: XCTestCase {
       let status = ["verdict": "Add the flight number, incident date, scheduled arrival, and actual arrival first.",
                     "evidence": "No evidence yet", "reminders": "No reminders due"][part] ?? "Not filled yet"
       XCTAssertTrue(block.label.contains(title) && block.label.contains(status), block.label)
-      top = top == -.infinity ? block.frame.minY : top
-      XCTAssertGreaterThanOrEqual(block.frame.minY, top, "\(part) follows the block before it")
-      top = block.frame.minY
+      // Both frames are read after any swipe, so the order holds at every text size.
+      if let previous { XCTAssertGreaterThanOrEqual(block.frame.minY, previous.frame.maxY - 1, "\(part) follows the block before it") }
+      previous = block
     }
     app.swipeDown()
     shot("S04-case")
