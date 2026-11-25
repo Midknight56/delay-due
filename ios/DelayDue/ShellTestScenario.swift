@@ -74,13 +74,16 @@ enum ShellTestScenario: String {
     switch self {
     case .imageSend:
       // A send with one picture: the sheet must show it and hold Send until the image tick.
-      SendSheet(request: AppModel.SendRequest(feature: "f_test", title: "Read a label", modelName: "test-model",
+      SendSheet(request: AppModel.SendRequest(feature: "f_test", title: "Read a label", modelName: "test-model-with-a-long-name",
                                               text: S.t("up.exact_picture"), files: [Self.testPicture]),
                 onSend: {}, onNotNow: {})
     case .clashCard:
-      ClashCard(mine: 120, mineSaved: "2026-11-20T09:00:00.000Z", theirs: 4_321,
-                theirSaved: "2026-11-18T14:05:00.000Z", busy: false, use: {}, keep: {})
-        .padding(.horizontal, T.edge)
+      // The card sits in a scroll, as on More: at accessibility text sizes it is taller than a 568 point screen.
+      ScrollView {
+        ClashCard(mine: 120, mineSaved: "2026-11-20T09:00:00.000Z", theirs: 4_321,
+                  theirSaved: "2026-11-18T14:05:00.000Z", busy: false, use: {}, keep: {})
+          .padding(.horizontal, T.edge)
+      }
         .frame(width: 320, height: 568)
         .background(T.p.background)
         .clipped()
