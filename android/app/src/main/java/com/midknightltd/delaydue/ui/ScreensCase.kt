@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import com.midknightltd.delaydue.data.Core
 import com.midknightltd.delaydue.data.Workspace
 import com.midknightltd.delaydue.data.WrittenLetter
+import com.midknightltd.delaydue.data.letterHasNoAmount
 import com.midknightltd.delaydue.data.caseField
 import com.midknightltd.delaydue.data.caseText
 import com.midknightltd.delaydue.data.caseVerdict
@@ -75,6 +76,8 @@ fun CaseScreen(core: Core, workspace: Workspace, screen: Screen.Case, nav: NavSt
                 hasNotice -> S(if (core.cannotReadHere()) core.cannotReadKey() else "verdict.cannot_tell")
                 else -> null
             }
+            val sent = record.caseText("sent_on")
+            val letterLine = written?.takeIf { sent == null && !record.letterHasNoAmount() }?.let { writtenLetterLine(record, it) }
             val sections = CaseSection.entries
             ListCard {
             for ((index, section) in sections.withIndex()) {
@@ -84,7 +87,8 @@ fun CaseScreen(core: Core, workspace: Workspace, screen: Screen.Case, nav: NavSt
                     CaseSection.Verdict -> verdictStatus
                     CaseSection.Evidence -> evidenceSummary(events.size)
                     CaseSection.Reminders -> reminderSummary(record, core.today())
-                    CaseSection.Letter -> record.caseText("sent_on")?.let { S("reminders.sent_on") + " " + displayDay(it) }
+                    CaseSection.Letter -> sent?.let { S("reminders.sent_on") + " " + displayDay(it) }
+                        ?: (if (record.letterHasNoAmount()) verdictAmount(verdict) else letterLine?.first)
                 }
                 // Each step's mark: done (a tick), waiting (the verdict needs a fact first) or not started (an empty ring).
                 val mark = when (section) {
@@ -93,7 +97,11 @@ fun CaseScreen(core: Core, workspace: Workspace, screen: Screen.Case, nav: NavSt
                     CaseSection.Verdict -> if (verdictMissingLine(record) != null) StepMark.Wait
                         else if (verdictAmount(verdict) != null) StepMark.Done else StepMark.Todo
                     CaseSection.Evidence -> if (events.isNotEmpty()) StepMark.Done else StepMark.Todo
-                    CaseSection.Letter -> if (record.caseText("sent_on") != null) StepMark.Done else StepMark.Todo
+                    CaseSection.Letter -> when {
+                        sent != null || letterLine?.second == true -> StepMark.Done
+                        letterLine != null -> StepMark.Wait
+                        else -> StepMark.Todo
+                    }
                     CaseSection.Reminders -> if (status != S("reminders.none")) StepMark.Done else StepMark.Todo
                 }
                 StepRow(S(section.word), status ?: S("case.empty"), mark, first = index == 0, last = index == sections.lastIndex,

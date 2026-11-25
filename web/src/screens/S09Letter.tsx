@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { LetterDraft } from '@shared/logic/letter';
-import { fillCaseLetter, letterExportable, noLetterSlots, writeLetter, type WrittenLetter } from '../ai/letter';
+import { fillCaseLetter, letterExportable, letterHasNoAmount, noLetterSlots, writeLetter, type WrittenLetter } from '../ai/letter';
 import { app, guarded, useApp } from '../app/core';
 import { todayIso } from '../app/format';
 import type { CaseRecord } from '../data/cases';
 import { BottomAction, Button, Field, Reading, t } from '../ui/parts';
 import { Icon } from '../ui/frame';
-import { verdictMissingLine } from './S07Verdict';
+import { verdictAmount, verdictMissingLine } from './S07Verdict';
 import { displayDay } from './S08Evidence';
 import { DateAction } from './S10Reminders';
 
@@ -17,6 +17,14 @@ const missingSlots = {
   SECTION: ['letter.missing_section', 'verdict'],
 } as const;
 type FixSheet = 'flight' | 'verdict';
+
+/** The Case row line for Letter after Write: the first thing to add, else the letter's subject. */
+export function writtenLetterLine(record: CaseRecord, written: WrittenLetter) {
+  const filled = fillCaseLetter(record, written.draft);
+  const slot = filled.unfilledSlots[0];
+  if (slot !== undefined) return { line: t(missingSlots[slot as keyof typeof missingSlots]?.[0] ?? 'letter.missing_other'), ready: false };
+  return { line: filled.subject, ready: filled.canExport };
+}
 
 function printLetter(letter: LetterDraft) {
   const page = window.open('', '_blank');
@@ -62,6 +70,7 @@ export function LetterSheet({ record, open, written, onWritten }: {
     return problem[0];
   }) ?? [];
   const flightMissing = verdictMissingLine(record);
+  const noAmount = letterHasNoAmount(record);
 
   async function write() {
     if (writing) return;
@@ -117,12 +126,17 @@ export function LetterSheet({ record, open, written, onWritten }: {
   }
 
   return <div class="stack">
-    <div class="letter-write">
+    {/* With no amount on the Verdict, no claim letter: say so, with the way to the Verdict. */}
+    {noAmount && <>
+      <p class="flush">{verdictAmount(record)}</p>
+      <div class="row-btns"><Button onClick={() => open('verdict')}>{t('letter.open_verdict')}</Button></div>
+    </>}
+    {!noAmount && <div class="letter-write">
       <Button disabled={writing} onClick={() => void write()}><Icon name="edit_note" />{t('letter.write')}</Button>
       {written?.short && !writing && <p role="status" class="small flush">{t('letter.short')}</p>}
-    </div>
+    </div>}
     {writing && <Reading word="letter.writing" />}
-    {letter && <>
+    {letter && !noAmount && <>
       <Field id="letter-subject" label={t('letter.subject')}>
         <input id="letter-subject" class="input" value={letter.subject} readOnly={!editing || writing}
           onInput={(event) => setEdited({ ...letter, subject: event.currentTarget.value })} />
@@ -149,7 +163,7 @@ export function LetterSheet({ record, open, written, onWritten }: {
     {status && <p role="status" class="small flush">{t(status)}</p>}
     {error && <p role="alert">{t(error)}</p>}
     {/* The one orange button of this sheet, pinned at the bottom. */}
-    {letter && <BottomAction>
+    {letter && !noAmount && <BottomAction>
       <Button kind="main" wide disabled={!ready} onClick={() => void exportLetter('share')}><Icon name="ios_share" />{t('letter.share')}</Button>
     </BottomAction>}
   </div>;

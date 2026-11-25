@@ -22,10 +22,12 @@ function checked(answer: Reason, text: string) {
 
 export async function confirmNotice(id: string, raw: string) {
   const repo = app.repo;
-  const saved = await guarded(() => repo.updateCase(id, (current) => ({
-    ...current, notice_text: scrubNotice(raw.slice(0, 4000), current),
-    device_read: null, cloud_read: null, chosen_class: null,
-  })));
+  const saved = await guarded(() => repo.updateCase(id, (current) => {
+    const text = scrubNotice(raw.slice(0, 4000), current);
+    // The same words again keep the class picked by hand; new words need a new pick.
+    return { ...current, notice_text: text, device_read: null, cloud_read: null,
+      chosen_class: text === current.notice_text ? current.chosen_class ?? null : null };
+  }));
   if (!saved || app.repo !== repo) return false;
   const latest = repo.snap().cases.find((item) => item.id === id);
   if (!latest || latest.notice_text !== saved.notice_text || missingVerdictFields(latest).length) return true;

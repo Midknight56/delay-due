@@ -1,5 +1,6 @@
 package com.midknightltd.delaydue.ui
 
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
@@ -492,11 +493,13 @@ fun HintField(
     modifier: Modifier = Modifier,
     error: String? = null,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    visualTransformation: VisualTransformation = VisualTransformation.None,
 ) {
     FieldBox(label = label, error = error, modifier = modifier) {
         BasicTextField(
             value = text,
             onValueChange = onValueChange,
+            visualTransformation = visualTransformation,
             textStyle = Type.body,
             cursorBrush = SolidColor(Tokens.p.focus),
             keyboardOptions = keyboardOptions,

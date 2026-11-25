@@ -70,9 +70,12 @@ private fun Core.stampedRead(answer: JsonObject, reply: ModelReply<String>) = Js
 
 internal suspend fun Core.confirmNotice(workspace: String, id: String, raw: String): Boolean {
     val saved = updateCase(workspace, id) { current ->
+        val text = scrubNotice(raw.take(4000), current)
+        // The same words again keep the class picked by hand; new words need a new pick.
+        val chosen = current["chosen_class"].takeIf { text == current.caseText("notice_text") } ?: JsonNull
         JsonObject(current + mapOf(
-            "notice_text" to JsonPrimitive(scrubNotice(raw.take(4000), current)),
-            "device_read" to JsonNull, "cloud_read" to JsonNull, "chosen_class" to JsonNull,
+            "notice_text" to JsonPrimitive(text),
+            "device_read" to JsonNull, "cloud_read" to JsonNull, "chosen_class" to chosen,
         ))
     } ?: return false
     val latest = this.workspace.value.takeIf { it.record?.id == workspace }?.domainRecords?.get("cases/$id")

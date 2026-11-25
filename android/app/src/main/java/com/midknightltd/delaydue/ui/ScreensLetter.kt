@@ -29,6 +29,8 @@ import com.midknightltd.delaydue.data.caseField
 import com.midknightltd.delaydue.data.caseText
 import com.midknightltd.delaydue.data.fillCaseLetter
 import com.midknightltd.delaydue.data.hasLetterSlots
+import com.midknightltd.delaydue.data.letterHasNoAmount
+import com.midknightltd.delaydue.data.caseVerdict
 import com.midknightltd.delaydue.data.saveReminder
 import com.midknightltd.delaydue.logic.LetterDraft
 import com.midknightltd.delaydue.logic.writeLetterPdf
@@ -52,6 +54,13 @@ private fun LetterField(label: String, value: String, editing: Boolean, change: 
         value = value, onValueChange = change, readOnly = !editing, label = { Text(S(label)) },
         textStyle = Type.body, colors = caseInputColors(), modifier = Modifier.fillMaxWidth(),
     )
+}
+
+/** The Case row line for Letter after Write: the first thing to add, else the letter's subject. */
+internal fun writtenLetterLine(record: JsonObject, written: WrittenLetter): Pair<String, Boolean> {
+    val filled = fillCaseLetter(record, written.draft)
+    val fix = filled.unfilledSlots.firstOrNull()?.let { missingSlots[it]?.first ?: "letter.missing_other" }
+    return if (fix != null) S(fix) to false else filled.subject to filled.canExport
 }
 
 @Composable
@@ -81,7 +90,13 @@ internal fun LetterContents(
         error = if (runCatching(action).isSuccess) null else failure
     }
 
-    ActionButton(S("letter.write"), primary = false, enabled = !writing && !exporting, icon = "edit_note", onClick = {
+    // With no amount on the Verdict, no claim letter: say so, with the way to the Verdict.
+    val noAmount = record.letterHasNoAmount()
+    if (noAmount) {
+        Text(verdictAmount(caseVerdict(record)).orEmpty(), style = Type.body)
+        ActionButton(S("letter.open_verdict"), primary = false, onClick = { open(CaseSection.Verdict) })
+    }
+    if (!noAmount) ActionButton(S("letter.write"), primary = false, enabled = !writing && !exporting, icon = "edit_note", onClick = {
         edited = null
         editing = false
         copied = false
@@ -89,8 +104,8 @@ internal fun LetterContents(
         write()
     })
     if (writing) WaitCard(S("letter.writing"))
-    if (written?.short == true) Text(S("letter.short"), style = Type.small)
-    if (letter != null && filled != null) {
+    if (written?.short == true && !noAmount) Text(S("letter.short"), style = Type.small)
+    if (letter != null && filled != null && !noAmount) {
         LetterField("letter.subject", letter.subject, editing) { edited = letter.copy(subject = it) }
         LetterField("letter.body", letter.body, editing) { edited = letter.copy(body = it) }
         val fixes = filled.unfilledSlots.map { missingSlots[it] }.distinct()
@@ -151,7 +166,7 @@ internal fun LetterContents(
     if (copied) Text(S("letter.copied"), style = Type.small)
     error?.let { ErrorLine(S(it)) }
     // The one orange button of this sheet, last.
-    if (letter != null && filled != null) {
+    if (letter != null && filled != null && !noAmount) {
         Pinned {
             ActionButton(S("letter.share"), enabled = ready, icon = "ios_share", onClick = {
                 export("letter.share_failed") {

@@ -12,6 +12,7 @@ import androidx.activity.result.ActivityResultRegistryOwner
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.core.app.ActivityOptionsCompat
@@ -195,7 +196,8 @@ class JudgeWalkTest {
         tap("Read paste")
         field("Flight number").assertTextEquals("ZZ123")
         field("Incident date").assertTextEquals(practiceDay)
-        field("Scheduled arrival").assertTextEquals(practiceSchedule)
+        // The arrival field shows an invisible break after the date (large fonts); the value it stores is unchanged.
+        field("Scheduled arrival").assert(SemanticsMatcher.expectValue(SemanticsProperties.InputText, AnnotatedString(practiceSchedule)))
         field("Booking reference").assertTextEquals(practiceCode)
         field("Passenger names").assertTextEquals(practiceName)
         rule.onAllNodesWithText("Read from your paste").assertCountEquals(5)

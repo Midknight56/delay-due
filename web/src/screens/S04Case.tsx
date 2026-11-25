@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { app, useApp } from '../app/core';
-import type { WrittenLetter } from '../ai/letter';
+import { letterHasNoAmount, type WrittenLetter } from '../ai/letter';
 import { go, type Route } from '../app/route';
 import { Sheet, t } from '../ui/parts';
 import { Icon, ScreenHead } from '../ui/frame';
@@ -11,7 +11,7 @@ import { FlightSheet } from './S05Flight';
 import { WordsSheet } from './S06Words';
 import { VerdictSheet, verdictAmount, verdictMissingLine } from './S07Verdict';
 import { displayDay, Evidence, evidenceSummary } from './S08Evidence';
-import { LetterSheet } from './S09Letter';
+import { LetterSheet, writtenLetterLine } from './S09Letter';
 import { Reminders, reminderMark, reminderSummary } from './S10Reminders';
 
 const sections = ['flight', 'words', 'verdict', 'evidence', 'letter', 'reminders'] as const;
@@ -26,6 +26,7 @@ function Case({ id, sheet }: { id: string | undefined; sheet: Section | undefine
   const written = draft?.owner === app.store && draft.workspaceId === workspaceId ? draft.written : undefined;
   const record = snap.cases.find((item) => item.id === id);
   const verdict = record && caseVerdict(record);
+  const letterLine = record && written && !record.sent_on && !letterHasNoAmount(record) ? writtenLetterLine(record, written) : null;
   const statuses = record && verdict ? {
     flight: record.flight_no,
     words: record.notice_text ? t('words.saved') : null,
@@ -33,7 +34,8 @@ function Case({ id, sheet }: { id: string | undefined; sheet: Section | undefine
       : verdict.reason === 'not_stated' ? t('verdict.no_reason') : verdict.reason ? t('verdict.flight_needed')
       : record.notice_text ? t(cannotReadHere() ? cannotReadKey() : 'verdict.cannot_tell') : null),
     evidence: evidenceSummary(snap.evidence.filter((event) => event.case_id === id).length),
-    letter: record.sent_on ? t('reminders.sent_on') + ' ' + displayDay(record.sent_on) : null,
+    letter: record.sent_on ? t('reminders.sent_on') + ' ' + displayDay(record.sent_on)
+      : letterHasNoAmount(record) ? verdictAmount(record, verdict) : letterLine?.line ?? null,
     reminders: reminderSummary(record),
   } : null;
   useEffect(() => { if (!sheet) opened.current = null; }, [sheet]);
@@ -55,7 +57,7 @@ function Case({ id, sheet }: { id: string | undefined; sheet: Section | undefine
     words: record.notice_text ? 'done' : 'todo',
     verdict: verdictMissingLine(record) ? 'wait' : verdictAmount(record, verdict) ? 'done' : 'todo',
     evidence: snap.evidence.some((event) => event.case_id === id) ? 'done' : 'todo',
-    letter: record.sent_on ? 'done' : 'todo',
+    letter: record.sent_on || letterLine?.ready ? 'done' : letterLine ? 'wait' : 'todo',
     reminders: reminderMark(record),
   } as Record<Section, 'done' | 'wait' | 'todo'> : null;
   return <section data-screen="S4" class="stack case-detail">

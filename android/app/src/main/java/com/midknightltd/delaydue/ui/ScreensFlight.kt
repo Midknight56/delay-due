@@ -1,5 +1,9 @@
 package com.midknightltd.delaydue.ui
 
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.input.OffsetMapping
+import androidx.compose.ui.text.input.TransformedText
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -160,12 +164,26 @@ internal fun FlightSheet(core: Core, workspace: String, record: JsonObject, onSa
     }
 }
 
+/** At a large font a time like 2026-11-23T11:00:00-05:00 is wider than the field. An invisible break after the T
+ *  lets it wrap between the date and the time, so the time stays whole on its own line. */
+internal object BreakAfterDate : VisualTransformation {
+    override fun filter(text: AnnotatedString): TransformedText {
+        val at = text.text.indexOf('T')
+        if (at < 0) return TransformedText(text, OffsetMapping.Identity)
+        val shown = AnnotatedString(text.text.substring(0, at + 1) + "\u200B" + text.text.substring(at + 1))
+        return TransformedText(shown, object : OffsetMapping {
+            override fun originalToTransformed(offset: Int) = if (offset <= at) offset else offset + 1
+            override fun transformedToOriginal(offset: Int) = if (offset <= at + 1) offset else offset - 1
+        })
+    }
+}
+
 @Composable
 private fun ArrivalField(key: String, value: String, incidentDate: String, pasted: Boolean, onChange: (String) -> Unit) {
     val context = LocalContext.current
     val dark = Tokens.p.dark
     val day = parseDay(value.substringBefore('T')) ?: parseDay(incidentDate)
-    HintField(S("flight.$key"), "YYYY-MM-DDThh:mm:ss-05:00", value, { onChange(it.take(40)) })
+    HintField(S("flight.$key"), "YYYY-MM-DDThh:mm:ss-05:00", value, { onChange(it.take(40)) }, visualTransformation = BreakAfterDate)
     if (pasted) Text(S("flight.paste_source"), style = Type.small)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Tokens.inner)) {
         QuietButton(S("flight.pick_time"), enabled = day != null, onClick = {

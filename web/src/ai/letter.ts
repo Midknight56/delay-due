@@ -32,6 +32,9 @@ export function fillCaseLetter(record: CaseRecord, draft: LetterDraft | null) {
   });
 }
 
+/** The Verdict says no amount (the class pays nothing), so no letter asks for one. */
+export const letterHasNoAmount = (record: CaseRecord) => caseVerdict(record).amount?.amounts.length === 0;
+
 export function noLetterSlots(letter: LetterDraft) {
   return !/[{}]/.test(letter.subject + letter.body);
 }

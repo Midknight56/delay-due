@@ -47,6 +47,9 @@ internal fun letterFacts(record: JsonObject): JsonObject {
 
 internal fun fillCaseLetter(record: JsonObject, draft: LetterDraft?) = fillLetter(draft, letterSlots(record))
 
+/** The Verdict says no amount (the class pays nothing), so no letter asks for one. */
+internal fun JsonObject.letterHasNoAmount() = caseVerdict(this).amount?.amounts?.isEmpty() == true
+
 private fun letterSlots(record: JsonObject): LetterSlots {
     val amount = caseVerdict(record).amount
     val names = (record["passenger_names"] as? JsonArray).orEmpty()
