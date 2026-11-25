@@ -104,7 +104,31 @@ object CaptureKit {
             }
         }
         out += a11yProblems(rule, density)
+        out += scrollRoomProblems(rule, density)
         return out.distinct()
+    }
+
+    /**
+     * Every area that scrolls up and down shows at least a quarter of the screen's height, so what is inside it can be
+     * reached. A header, a large title and two tab rows at 320 x 568 dp with text at 200% once left a scroll area 15 dp
+     * high: every node was big enough on its own, and nobody could read the rows.
+     */
+    fun scrollRoomProblems(rule: ComposeContentTestRule, density: Float): List<String> {
+        val root = rule.onRoot(useUnmergedTree = true).fetchSemanticsNode()
+        val screenH = root.boundsInRoot.height / density
+        val out = mutableListOf<String>()
+        fun walk(n: SemanticsNode) {
+            if (n.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange) != null) {
+                val h = n.boundsInRoot.height / density
+                if (h + 0.5f < screenH / 4f) {
+                    val name = n.config.getOrNull(SemanticsProperties.TestTag) ?: "a scroll area"
+                    out += "$name shows only ${h.toInt()} dp of a ${screenH.toInt()} dp screen (needs a quarter, ${(screenH / 4f).toInt()})"
+                }
+            }
+            n.children.forEach { walk(it) }
+        }
+        walk(root)
+        return out
     }
 
     /**

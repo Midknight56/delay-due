@@ -29,6 +29,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
@@ -264,6 +265,12 @@ fun BottomBar(
 
 // ---------- Screens ----------
 
+/**
+ * The app's header when it belongs to the page: at a large text size it scrolls with the page. Pinned, with the model
+ * download bar and a task screen's pinned button, it left a 320 x 568 phone a 104 dp page. Null: the header is pinned above.
+ */
+val LocalPageHead = compositionLocalOf<(@Composable () -> Unit)?> { null }
+
 private val titleStyle @Composable get() = Type.title.copy(fontSize = 30.sp, lineHeight = 36.sp, fontWeight = FontWeight.ExtraBold)
 
 @Composable
@@ -329,24 +336,25 @@ fun ScreenFrame(
             .fillMaxSize()
             .background(Tokens.p.background)
     ) {
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = Tokens.edge)
-                .padding(top = 4.dp, bottom = Tokens.edge),
-            verticalArrangement = Arrangement.spacedBy(Tokens.gap)
-        ) {
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                itemVerticalAlignment = Alignment.CenterVertically,
+        Column(modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
+            LocalPageHead.current?.invoke()
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = Tokens.edge)
+                    .padding(top = 4.dp, bottom = Tokens.edge),
+                verticalArrangement = Arrangement.spacedBy(Tokens.gap)
             ) {
-                FitTitle(title)
-                if (actionText != null && onAction != null) QuietButton(text = actionText, onClick = onAction)
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    itemVerticalAlignment = Alignment.CenterVertically,
+                ) {
+                    FitTitle(title)
+                    if (actionText != null && onAction != null) QuietButton(text = actionText, onClick = onAction)
+                }
+                content()
             }
-            content()
         }
         if (bottom != null) BottomAction(content = bottom)
     }

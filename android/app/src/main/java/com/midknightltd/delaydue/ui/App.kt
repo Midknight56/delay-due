@@ -1,6 +1,8 @@
 package com.midknightltd.delaydue.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -66,20 +68,25 @@ private fun ShellContent(
     ) {
         val isFirstRun = currentScreen is Screen.Tour || currentScreen is Screen.Setup
 
-        if (!isFirstRun) {
-            TopBar(
-                online = online,
-                syncWords = syncChipWords(
-                    privateData.consent?.syncOn == true, account is SignInState.SignedIn, ws.unsynced.size,
-                ),
-                syncIcon = syncChipIcon(
-                    privateData.consent?.syncOn == true, account is SignInState.SignedIn, ws.unsynced.size,
-                ),
-                onOpenLedger = { nav.to(Screen.LedgerScreen) },
-            )
-            val gateNow by core.gate.state.collectAsState()
-            ModelBar(gateNow)
+        // At a large text size the header scrolls with the page (LocalPageHead); at normal text it is pinned here.
+        val header: @Composable () -> Unit = {
+            Column {
+                TopBar(
+                    online = online,
+                    syncWords = syncChipWords(
+                        privateData.consent?.syncOn == true, account is SignInState.SignedIn, ws.unsynced.size,
+                    ),
+                    syncIcon = syncChipIcon(
+                        privateData.consent?.syncOn == true, account is SignInState.SignedIn, ws.unsynced.size,
+                    ),
+                    onOpenLedger = { nav.to(Screen.LedgerScreen) },
+                )
+                val gateNow by core.gate.state.collectAsState()
+                ModelBar(gateNow)
+            }
         }
+        val headInPage = !isFirstRun && LocalDensity.current.fontScale > 1.3f
+        if (!isFirstRun && !headInPage) header()
 
         Box(
             modifier = Modifier
@@ -87,6 +94,7 @@ private fun ShellContent(
                 .fillMaxWidth()
                 .padding(bottom = if (currentScreen.tab() != null) Tokens.gap else 0.dp),
         ) {
+            CompositionLocalProvider(LocalPageHead provides if (headInPage) header else null) {
             when (currentScreen) {
                 is Screen.Tour -> TourScreen(core = core, nav = nav)
                 is Screen.Setup -> SetupScreen(core = core, nav = nav)
@@ -111,6 +119,7 @@ private fun ShellContent(
                 is Screen.WhatGoesUpScreen -> ScreensWhatGoesUp(core = core, onBack = { nav.back() }, ask = currentScreen.ask)
                 is Screen.LedgerScreen -> ScreensLedger(core = core, onBack = { nav.back() })
                 is Screen.AboutScreen -> ScreensAbout(onBack = { nav.back() })
+            }
             }
         }
 
