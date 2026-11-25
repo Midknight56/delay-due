@@ -1,3 +1,4 @@
+import UIKit
 import XCTest
 
 @MainActor
@@ -43,6 +44,23 @@ final class TabLayoutTests: XCTestCase {
     assertAboveTabs(last, tabs: tabs)
     last.tap()
     XCTAssertEqual(last.value as? String, "Off")
+  }
+
+  func testTheMoreTitleKeepsTwelvePointsBelowTheStatusChips() {
+    let layouts: [(String, Int?)] = [
+      ("UICTContentSizeCategoryAccessibilityXXXL", 320),
+      (UIContentSizeCategory.large.rawValue, nil)
+    ]
+    for (size, width) in layouts {
+      let app = launch(size: size, width: width)
+      let title = app.staticTexts["more.title"]
+      XCTAssertTrue(title.waitForExistence(timeout: 5), size)
+      let signal = app.descendants(matching: .any)["bar.signal"]
+      let sync = app.buttons["bar.sync"]
+      XCTAssertTrue(signal.exists && sync.exists, size)
+      let chipsBottom = max(signal.frame.maxY, sync.frame.maxY)
+      XCTAssertGreaterThanOrEqual(title.frame.minY - chipsBottom, 12, size)
+    }
   }
 
   /// At 320 points with the largest text the More rows broke their titles ("Ledge r"): every word in a row reads whole.

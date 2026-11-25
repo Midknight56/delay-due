@@ -136,12 +136,11 @@ struct Header<Lead: View>: View {
   @Environment(AppModel.self) private var app: AppModel?
 
   var body: some View {
-    VStack(alignment: .leading, spacing: T.space.none) {
+    VStack(alignment: .leading, spacing: T.gap) {
       if row1 { row }
       Text(title).font(T.title).foregroundStyle(T.p.text).accessibilityAddTraits(.isHeader)
         .accessibilityIdentifier(titleID ?? "")
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.top, T.space.hair)
         .padding(.bottom, T.gap)
     }
     .padding(.horizontal, T.edge)

@@ -45,7 +45,9 @@ struct HomeScreen: View {
         #endif
       }
       .frame(maxWidth: .infinity, alignment: .leading)
-      .padding(T.edge)
+      .padding([.horizontal, .bottom], T.edge)
+      // The tab shell provides the first part of the top inset.
+      .padding(.top, T.edge - T.gap)
     }
     #if DEBUG
     .scrollDismissesKeyboard(ShellTestScenario.launched == .tabLayout ? .never : .automatic)
