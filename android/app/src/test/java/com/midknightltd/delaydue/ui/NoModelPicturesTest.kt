@@ -32,11 +32,11 @@ class NoModelPicturesTest {
     @Before fun install() = TestShared.install()
     @After fun close() = scope.cancel()
 
-    private fun confirm(cloudHelp: Boolean): DebugWorld {
+    private fun confirm(cloudHelp: Boolean, cloudEnabled: Boolean = true): DebugWorld {
         val world = DebugWorld(scope, signedIn = true, today = "2026-11-24",
             device = FakeDeviceControl(DeviceStatus.UNAVAILABLE), world = FakeWorld(deviceAvailable = false),
             answers = listOf(FakeAnswer(SECOND_READER, obj = buildJsonObject { put("class", "control"); put("quote", "Crew scheduling error") })),
-            config = mutableMapOf("cloud_enabled" to "true", "cloud_allowed_countries" to """["US","CA","AU","NZ","JM"]"""))
+            config = mutableMapOf("cloud_enabled" to cloudEnabled.toString(), "cloud_allowed_countries" to """["US","CA","AU","NZ","JM"]"""))
         val core = world.core
         runBlocking {
             core.start()
@@ -77,6 +77,16 @@ class NoModelPicturesTest {
         rule.waitUntil(10_000) { rule.onAllNodesWithText(words).fetchSemanticsNodes().isNotEmpty() }
         rule.onAllNodesWithTag("up-send").assertCountEquals(0)
         CaptureKit.save(rule, "no-model/$name")
+    }
+
+    // Release walk, 25 Nov 2026: with Cloud help on but the cloud closed (no settings check yet, as on a first open in
+    // airplane mode), the Verdict said "turn on Cloud help", which was already on.
+    @Config(qualifiers = "w390dp-h844dp-notnight") @Test fun cloudOnButClosedSaysItCannotRunYet() {
+        confirm(cloudHelp = true, cloudEnabled = false)
+        val words = "No model on this phone, and Cloud help cannot run yet. Pick the class, or see why on More."
+        rule.waitUntil(10_000) { rule.onAllNodesWithText(words).fetchSemanticsNodes().isNotEmpty() }
+        rule.onAllNodesWithText("turn on Cloud help", substring = true).assertCountEquals(0)
+        rule.onAllNodesWithTag("up-send").assertCountEquals(0)
     }
 
     @Config(qualifiers = "w390dp-h844dp-notnight") @Test fun whatGoesUpLight() = whatGoesUp("what-goes-up-after-confirm-390-light")

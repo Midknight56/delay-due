@@ -37,6 +37,7 @@ import com.midknightltd.delaydue.data.caseVerdict
 import com.midknightltd.delaydue.data.evidence
 import com.midknightltd.delaydue.data.requestSecond
 import com.midknightltd.delaydue.data.cannotReadHere
+import com.midknightltd.delaydue.data.cannotReadKey
 import com.midknightltd.delaydue.data.writeLetter
 import kotlinx.coroutines.launch
 
@@ -71,7 +72,7 @@ fun CaseScreen(core: Core, workspace: Workspace, screen: Screen.Case, nav: NavSt
                 verdict.comparison == "differ" -> S("verdict.differ")
                 verdict.reason == "not_stated" -> S("verdict.no_reason")
                 verdict.reason != null -> S("verdict.flight_needed")
-                hasNotice -> S(if (core.cannotReadHere()) "verdict.no_model" else "verdict.cannot_tell")
+                hasNotice -> S(if (core.cannotReadHere()) core.cannotReadKey() else "verdict.cannot_tell")
                 else -> null
             }
             val sections = CaseSection.entries

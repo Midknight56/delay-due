@@ -77,6 +77,8 @@ export async function readPhoto(attachment: Attachment): Promise<string | null> 
 
 /** A notice reason cannot be read here: no on device model and Cloud help closed. */
 export const cannotReadHere = () => app.state.gate.kind !== 'available' && !cloudOpen();
+/** Why it cannot be read here: Cloud help off, or on but closed (no settings check yet, offline, not allowed). */
+export const cannotReadKey = () => (app.state.consent.cloud_help_on ? 'verdict.cloud_closed' : 'verdict.no_model');
 
 export const secondReaderEnabled = () => app.hybrid.config.string('second_reader_enabled') !== 'false';
 

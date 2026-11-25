@@ -1,7 +1,7 @@
 import { useState } from 'preact/hooks';
 import pack from '@shared/rules/ca-appr.json';
 import { apprRule, compensationArticle } from '@shared/logic/appr';
-import { cannotReadHere, requestSecond, secondReaderEnabled } from '../ai/caseReads';
+import { cannotReadHere, cannotReadKey, requestSecond, secondReaderEnabled } from '../ai/caseReads';
 import { app, guarded, useApp } from '../app/core';
 import { caseVerdict, classes, missingVerdictFields, type CaseRead, type CaseRecord, type ReasonClass } from '../data/cases';
 import { Button, t } from '../ui/parts';
@@ -108,7 +108,7 @@ export function VerdictSheet({ record }: { record: CaseRecord }) {
       {record.chosen_class && <p class="flush">{t('verdict.your_choice', { reason: reasonWords(record.chosen_class) })}</p>}
     </div> : read ? <Read read={read} /> : <p class="flush">{reason
       ? reason === 'not_stated' ? t('verdict.no_reason') : t('verdict.your_choice', { reason: reasonWords(reason) })
-      : record.notice_text ? t(cannotReadHere() ? 'verdict.no_model' : 'verdict.cannot_tell') : t('verdict.no_reason')}</p>}
+      : record.notice_text ? t(cannotReadHere() ? cannotReadKey() : 'verdict.cannot_tell') : t('verdict.no_reason')}</p>}
     {pick && <div class="stack-s" role="group" aria-label={t('verdict.choose')}>
       <strong>{t('verdict.choose')}</strong>
       {picks.map((value) => <Button key={value} onClick={() => void choose(value)}>{t(`verdict.pick_${value}`)}</Button>)}

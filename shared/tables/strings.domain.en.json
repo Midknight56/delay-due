@@ -94,6 +94,7 @@
   "verdict.no_reason": "No reason stated",
   "verdict.cannot_tell": "Cannot tell. Pick the class yourself.",
   "verdict.no_model": "No model on this phone. Pick the class, or turn on Cloud help.",
+  "verdict.cloud_closed": "No model on this phone, and Cloud help cannot run yet. Pick the class, or see why on More.",
   "verdict.class_control": "within the airline's control",
   "verdict.class_safety": "within the airline's control but required for safety",
   "verdict.class_outside": "outside the airline's control",

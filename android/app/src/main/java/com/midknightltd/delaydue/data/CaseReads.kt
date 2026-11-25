@@ -218,3 +218,6 @@ internal fun Core.startSecondReaderRetries() {
 
 /** A notice reason cannot be read here: no on device model and Cloud help closed. */
 internal fun Core.cannotReadHere(): Boolean = !deviceReady && !cloudOpen()
+
+/** Why it cannot be read here: Cloud help off, or on but closed (no settings check yet, offline, not allowed). */
+internal fun Core.cannotReadKey(): String = if (consent.cloudHelpOn) "verdict.cloud_closed" else "verdict.no_model"

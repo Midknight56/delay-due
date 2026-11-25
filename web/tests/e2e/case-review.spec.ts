@@ -301,6 +301,20 @@ test('with no device model and Cloud help on, Confirm and read asks What goes up
   expect(await page.evaluate(() => (window as TestWindow).__shell.demo!.calls.map((call) => call.source))).toEqual(['cloud']);
 });
 
+// Release walk, 25 Nov 2026: Cloud help on but the cloud closed (no settings check yet, as on a first open in airplane
+// mode) said "turn on Cloud help", which was already on.
+test('with no device model and Cloud help on but closed, the Verdict says it cannot run yet and nothing is sent', async ({ page }) => {
+  await start(page, 'unavailable', true);
+  await page.evaluate(() => { (window as TestWindow).__shell.state.freshFetch = false; });
+  await seedFlight(page);
+  await notice(page, quote, [answer('control')]);
+  const verdict = page.getByRole('dialog', { name: 'Verdict', exact: true });
+  await expect(verdict.getByText('No model on this phone, and Cloud help cannot run yet. Pick the class, or see why on More.')).toBeVisible();
+  await expect(page.getByText('turn on Cloud help')).toHaveCount(0);
+  await expect(page.getByRole('dialog', { name: 'What goes up' })).toHaveCount(0);
+  expect(await page.evaluate(() => (window as TestWindow).__shell.demo!.calls.length)).toBe(0);
+});
+
 test('with no device model and Cloud help off, the Verdict says why and nothing is sent', async ({ page }) => {
   await start(page, 'unavailable', false);
   await seedFlight(page);
