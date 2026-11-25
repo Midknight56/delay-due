@@ -103,6 +103,7 @@ targets:
     platform: iOS
     sources:
       - path: DelayDueUITests
+      - path: Kit/UITestSupport/WindowScreenshot.swift
     dependencies:
       - target: DelayDue
       - package: HybridKit

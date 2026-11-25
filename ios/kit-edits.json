@@ -1,9 +1,3 @@
 {
-  "edits": [
-    {
-      "path": "ios/Kit/Sources/HybridKit/PlainAnswer.swift",
-      "sha256": "9c5caf780d08fedf421403e01b97727622c2fdb693c3bfe512c446143cfee888",
-      "why": "Kit file from kit c4e9530, copied in ahead of ios/Kit/KIT_COMMIT. A copy at kit c4e9530 or newer makes this entry unneeded."
-    }
-  ]
+  "edits": []
 }
