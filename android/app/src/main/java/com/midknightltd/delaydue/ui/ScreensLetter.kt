@@ -157,7 +157,7 @@ internal fun LetterContents(
     }
     if (sent != null) {
         Text(S("reminders.sent_on") + " " + displayDay(sent), style = Type.small)
-    } else if (record.caseField("state") != "answered" && verdictMissingLine(record) == null) {
+    } else if (!noAmount && record.caseField("state") != "answered" && verdictMissingLine(record) == null) {
         DateAction("letter-sent-on", "reminders.sent_on", "reminders.mark_sent", core.today()) {
             val saved = core.saveReminder(workspaceId, record.caseField("id"), ReminderEdit.Sent, it)
             error = if (saved) null else "reminders.save_failed"

@@ -78,6 +78,9 @@ test('with no amount on the Verdict the Letter asks for none', async ({ page }) 
   await expect(letter.getByRole('button', { name: 'Write', exact: true })).toHaveCount(0);
   await expect(letter.getByText('Check the amount on Verdict.')).toHaveCount(0);
   await expect(letter.getByText('{{AMOUNT}}')).toHaveCount(0);
+  // No letter, so nothing to mark as sent.
+  await expect(letter.getByRole('button', { name: 'Mark as sent' })).toHaveCount(0);
+  await expect(letter.getByText('Sent on')).toHaveCount(0);
   await page.screenshot({ path: shots + 'letter-no-amount.png' });
   await letter.getByRole('button', { name: 'Open Verdict' }).click();
   await expect(verdict(page)).toBeVisible();

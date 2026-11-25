@@ -117,6 +117,9 @@ class WalkNotesTest {
         rule.onAllNodesWithText("Write").filter(hasClickAction()).assertCountEquals(0)
         rule.onNodeWithText("No amount under section 19").assertExists()
         rule.onNode(hasText("Open Verdict") and hasClickAction()).assertExists()
+        // No letter, so nothing to mark as sent.
+        rule.onAllNodesWithText("Mark as sent").assertCountEquals(0)
+        rule.onAllNodesWithText("Sent on").assertCountEquals(0)
         CaptureKit.save(rule, "walk-notes/letter-no-amount-390-light")
     }
 

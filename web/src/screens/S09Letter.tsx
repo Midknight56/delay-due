@@ -158,7 +158,7 @@ export function LetterSheet({ record, open, written, onWritten }: {
     </>}
     {record.sent_on
       ? <p class="small flush">{t('reminders.sent_on')} <time dateTime={record.sent_on}>{displayDay(record.sent_on)}</time></p>
-      : !flightMissing && record.state !== 'answered' && <DateAction id="letter-sent-on" label={t('reminders.sent_on')}
+      : !flightMissing && !noAmount && record.state !== 'answered' && <DateAction id="letter-sent-on" label={t('reminders.sent_on')}
           action={t('reminders.mark_sent')} initial={todayIso()} busy={saving} save={(day) => void markSent(day)} />}
     {status && <p role="status" class="small flush">{t(status)}</p>}
     {error && <p role="alert">{t(error)}</p>}
