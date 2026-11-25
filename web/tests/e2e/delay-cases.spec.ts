@@ -18,7 +18,7 @@ async function createCase(page: Page) {
   await page.goto('/?fake=1#/home');
   await cases(page).getByRole('button', { name: 'New delay', exact: true }).click();
   await expect(page.locator('[data-screen="S4"]')).toBeVisible();
-  await expect.poll(() => page.evaluate(() => window.__shell.state.account)).toBe('anonymous');
+  await expect.poll(() => page.evaluate(() => window.__shell?.state.account)).toBe('anonymous');
 }
 
 test('Setup saves once and opens the Cases empty state', async ({ page }) => {

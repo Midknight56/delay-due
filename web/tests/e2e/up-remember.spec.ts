@@ -7,7 +7,9 @@ test('the Claim letter preview does not offer Do not ask again', async ({ page }
   await page.goto('/?fake=1&seed=workspace&consent=yes#/home');
   await expect(page.getByRole('heading', { name: 'Cases', exact: true })).toBeVisible();
   await expect.poll(() => page.evaluate(() => {
-    const { consent, freshFetch } = (window as TestWindow).__shell.state;
+    const state = (window as TestWindow).__shell?.state;
+    if (!state) return false; // the page has not made its test hook yet
+    const { consent, freshFetch } = state;
     return freshFetch && consent.cloud_help_on && consent.adult === 'yes' && consent.current_country === 'CA';
   })).toBe(true);
 

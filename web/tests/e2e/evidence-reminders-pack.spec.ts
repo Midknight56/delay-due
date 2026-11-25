@@ -52,7 +52,7 @@ test('receipt moves the deadline across a month end and answering moves the case
   await page.goto('/?fake=1#/home');
   await page.getByRole('button', { name: 'New delay' }).click();
   await expect(page.locator('[data-screen=S4]')).toBeVisible();
-  await expect.poll(() => page.evaluate(() => (window.__shell as unknown as { state: { account: string } }).state.account)).toBe('anonymous');
+  await expect.poll(() => page.evaluate(() => (window.__shell as unknown as { state: { account: string } } | undefined)?.state.account)).toBe('anonymous');
   const caseId = await page.evaluate(async () => {
     const { repo } = window.__shell;
     const { workspace, cases } = repo.snap();
@@ -96,8 +96,8 @@ test('receipt moves the deadline across a month end and answering moves the case
 test('the rule pack lists 12 sourced rows, queues offline and drops unmatched quotes', async ({ page, context }) => {
   await page.goto('/?fake=1&consent=yes#/more');
   await expect(page.getByRole('button', { name: 'Rule pack' })).toBeVisible();
-  await expect.poll(() => page.evaluate(() => (window.__shell as unknown as { state: { freshFetch: boolean } }).state.freshFetch)).toBe(true);
-  await expect.poll(() => page.evaluate(() => (window.__shell as unknown as { state: { account: string } }).state.account)).toBe('anonymous');
+  await expect.poll(() => page.evaluate(() => (window.__shell as unknown as { state: { freshFetch: boolean } } | undefined)?.state.freshFetch)).toBe(true);
+  await expect.poll(() => page.evaluate(() => (window.__shell as unknown as { state: { account: string } } | undefined)?.state.account)).toBe('anonymous');
   await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
   const photoText = 'private-image-bytes';
   await page.evaluate(async (bytes) => {

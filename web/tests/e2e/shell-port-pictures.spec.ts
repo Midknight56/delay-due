@@ -20,7 +20,9 @@ test('picture of What goes up at 320 px and 200% text', async ({ page }, testInf
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto('/?fake=1&seed=workspace&consent=yes#/home');
   await expect.poll(() => page.evaluate(() => {
-    const { consent, freshFetch } = (window as TestWindow).__shell.state;
+    const state = (window as TestWindow).__shell?.state;
+    if (!state) return false; // the page has not made its test hook yet
+    const { consent, freshFetch } = state;
     return freshFetch && consent.cloud_help_on && consent.adult === 'yes' && consent.current_country === 'CA';
   })).toBe(true);
 
