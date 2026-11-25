@@ -43,7 +43,7 @@ private fun Core.readerInput(record: JsonObject): Pair<String, KitPrompt> {
     val limit = env.configValue("notice_max_chars")?.toIntOrNull()?.takeIf { it > 0 } ?: 2000
     val text = scrubNotice(record.caseField("notice_text"), record).take(limit.coerceAtMost(2000)).trim()
     val pack = Shared.json("rules/ca-appr.json")
-    val instructions = Regex("""\{pack\.(control_examples|safety_examples|outside_examples)}""")
+    val instructions = Regex("""\{pack\.(control_examples|safety_examples|outside_examples)\}""")
         .replace(Shared.text("prompts/f1b_reason.txt")) { hit ->
             pack.getValue(hit.groupValues[1]).jsonArray.joinToString("; ") { it.jsonObject.caseField("text") }
         }
