@@ -1,0 +1,40 @@
+{
+  "base": "https://delay-due.web.app",
+  "colors": {
+    "bg": "rgb(244, 247, 251)",
+    "text": "rgb(10, 42, 102)",
+    "accent": "#F26B21"
+  },
+  "thumbnail": [
+    "03.png",
+    "04.png",
+    "16.png"
+  ],
+  "gallery": [
+    {
+      "file": "gallery-01.png",
+      "from": "03.png",
+      "title": "Paste the booking"
+    },
+    {
+      "file": "gallery-02.png",
+      "from": "14.png",
+      "title": "Add the airline's words"
+    },
+    {
+      "file": "gallery-03.png",
+      "from": "04.png",
+      "title": "6 h 20 min late pays $700"
+    },
+    {
+      "file": "gallery-04.png",
+      "from": "16.png",
+      "title": "The claim letter, written"
+    },
+    {
+      "file": "gallery-05.png",
+      "from": "11.png",
+      "title": "The dates that matter"
+    }
+  ]
+}
