@@ -29,6 +29,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -331,32 +333,42 @@ fun ScreenFrame(
     DisposableEffect(me) {
         onDispose { if (head.owner === me) { head.owner = null; head.back = null; head.close = false; head.hasBottom = false } }
     }
-    Column(
+    // With the keyboard up a tall pinned bar can leave the page almost nothing: when less than a quarter of the
+    // screen would stay for the page, the bar is the end of the page and scrolls with it.
+    val quarter = (LocalConfiguration.current.screenHeightDp / 4).dp
+    val density = LocalDensity.current
+    var barHeight by remember { mutableStateOf(0.dp) }
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
             .background(Tokens.p.background)
     ) {
-        Column(modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
-            LocalPageHead.current?.invoke()
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = Tokens.edge)
-                    .padding(top = 4.dp, bottom = Tokens.edge),
-                verticalArrangement = Arrangement.spacedBy(Tokens.gap)
-            ) {
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    itemVerticalAlignment = Alignment.CenterVertically,
+        val barInPage = bottom != null && barHeight > 0.dp && maxHeight - barHeight < quarter
+        val measured = Modifier.onSizeChanged { barHeight = with(density) { it.height.toDp() } }
+        Column(modifier = Modifier.fillMaxSize()) {
+            Column(modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
+                LocalPageHead.current?.invoke()
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = Tokens.edge)
+                        .padding(top = 4.dp, bottom = Tokens.edge),
+                    verticalArrangement = Arrangement.spacedBy(Tokens.gap)
                 ) {
-                    FitTitle(title)
-                    if (actionText != null && onAction != null) QuietButton(text = actionText, onClick = onAction)
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        itemVerticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        FitTitle(title)
+                        if (actionText != null && onAction != null) QuietButton(text = actionText, onClick = onAction)
+                    }
+                    content()
                 }
-                content()
+                if (bottom != null && barInPage) BottomAction(modifier = measured, content = bottom)
             }
+            if (bottom != null && !barInPage) BottomAction(modifier = measured, content = bottom)
         }
-        if (bottom != null) BottomAction(content = bottom)
     }
 }
 

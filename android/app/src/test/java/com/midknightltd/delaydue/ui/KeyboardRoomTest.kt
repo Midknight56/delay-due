@@ -41,7 +41,8 @@ import org.robolectric.annotation.GraphicsMode
 /**
  * A 320 x 568 dp phone at a true 200% text size, with its own bars (24 dp above, 48 dp below), the model download bar
  * and a 260 dp keyboard open: on each form, every text field with focus shows whole inside the part of the screen the
- * keyboard leaves, with nothing pinned on top of it, and the form's main button can be brought there, whole.
+ * keyboard leaves, with nothing pinned on top of it, the page over the keyboard keeps a quarter of the screen, and the
+ * form's main button can be brought there, whole.
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -102,6 +103,11 @@ class KeyboardRoomTest(private val form: String) {
         val r = node.boundsInRoot
         val out = mutableListOf<String>()
         fun dp(v: Float) = (v / d).toInt()
+        // Shown whole: what is on screen is as tall as the thing itself. A box taller than the room over the keyboard
+        // (a long note) cannot be, so a quarter of the screen of it is enough.
+        val tall = node.size.height > shown - 24 * d
+        val whole = if (tall) r.height / d >= 568f / 4f else r.height + 1f >= node.size.height
+        if (!whole) out += "$name shows ${dp(r.height)} of ${dp(node.size.height.toFloat())} dp"
         if (r.bottom > shown + 0.5f) out += "$name ends at ${dp(r.bottom)} dp, under the keyboard (from ${dp(shown)})"
         node.viewport()?.let { v ->
             if (r.top < v.top - 0.5f || r.bottom > v.bottom + 0.5f) {
@@ -153,6 +159,13 @@ class KeyboardRoomTest(private val form: String) {
             faults += covers(node, "field \"$label\"")
             if (i == 0) CaptureKit.save(rule, "keyboard/$form")
         }
+        // The page over the keyboard keeps a quarter of the screen (568 / 4 = 142 dp), as without the keyboard.
+        bars(keyboard = true)
+        val d = rule.density.density
+        rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange), useUnmergedTree = true)
+            .fetchSemanticsNodes().map { it.boundsInRoot.height / d }
+            .also { CaptureKit.save(rule, "keyboard/$form-room") }
+            .filter { it < 568f / 4f }.forEach { faults += "the page over the keyboard is ${it.toInt()} dp (needs 142)" }
         val b = rule.onAllNodes(hasText(button), useUnmergedTree = true)[0]
         if (b.fetchSemanticsNode().viewport() != null) runCatching { b.performScrollTo() }
         rule.waitForIdle()
