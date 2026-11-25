@@ -7,6 +7,7 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
@@ -166,7 +167,8 @@ class KeyboardRoomTest(private val form: String) {
             .fetchSemanticsNodes().map { it.boundsInRoot.height / d }
             .also { CaptureKit.save(rule, "keyboard/$form-room") }
             .filter { it < 568f / 4f }.forEach { faults += "the page over the keyboard is ${it.toInt()} dp (needs 142)" }
-        val b = rule.onAllNodes(hasText(button), useUnmergedTree = true)[0]
+        // The whole button (its frame, not only its words), as one node of the merged tree.
+        val b = rule.onAllNodes(hasText(button) and hasClickAction())[0]
         if (b.fetchSemanticsNode().viewport() != null) runCatching { b.performScrollTo() }
         rule.waitForIdle()
         faults += covers(b.fetchSemanticsNode(), button)
