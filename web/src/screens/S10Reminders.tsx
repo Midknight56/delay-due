@@ -22,7 +22,8 @@ export function reminderMark(record: CaseRecord): 'done' | 'todo' {
 }
 
 function Deadline({ label, day, hint }: { label: string; day: string; hint?: string }) {
-  return <div class="case-block card">
+  // A plain card: its 16 px padding keeps the words off the border (the case row style has none at the sides).
+  return <div class="card deadline">
     <h3>{label}</h3>
     <time dateTime={day}>{displayDay(day)}</time>
     {hint && <p class="small flush">{hint}</p>}

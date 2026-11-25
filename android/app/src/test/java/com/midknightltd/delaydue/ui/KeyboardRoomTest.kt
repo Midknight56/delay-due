@@ -13,6 +13,9 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.test.onLast
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -172,6 +175,12 @@ class KeyboardRoomTest(private val form: String) {
         if (b.fetchSemanticsNode().viewport() != null) runCatching { b.performScrollTo() }
         rule.waitForIdle()
         faults += covers(b.fetchSemanticsNode(), button)
+        // For the picture: the page scrolled to its end, so the button shows with the room below it.
+        b.fetchSemanticsNode().viewport()?.let {
+            rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).onLast()
+                .performTouchInput { swipeUp(startY = bottom * 0.9f, endY = top + 1f, durationMillis = 600) }
+            rule.waitForIdle()
+        }
         CaptureKit.save(rule, "keyboard/$form-button")
         assertEquals(form, emptyList<String>(), faults)
     }
