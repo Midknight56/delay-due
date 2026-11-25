@@ -25,6 +25,8 @@ internal const val BOOKING_PASTE = "booking_paste"
 internal const val NOTICE_PHOTO = "notice_photo"
 
 private const val REASON_SCHEMA = "ai/f1b_reason.schema.json"
+private const val BOOKING_SCHEMA = "ai/f2_booking.schema.json"
+private const val NOTICE_SCHEMA = "ai/f1a_notice.schema.json"
 
 internal fun Core.registerCaseReaders() {
     val models = { config.models("cloud_models_light") }
@@ -53,10 +55,8 @@ private fun Core.readerInput(record: JsonObject): Pair<String, KitPrompt> {
         instructions.replace("{notice_text}", text))
 }
 
-private fun jsonObject(raw: String) = runCatching { Json.parseToJsonElement(raw) as? JsonObject }.getOrNull()
-
 private fun Core.reason(raw: String, text: String): JsonObject? {
-    val answer = jsonObject(raw) ?: return null
+    val answer = guard.shape(REASON_SCHEMA, raw) as? JsonObject ?: return null
     if (!guard.check(REASON_SCHEMA, answer).ok) return null
     val quote = answer.caseField("quote")
     return answer.takeIf { text.contains(quote) && checkRead(answer.caseField("class"), quote, text).ok }
@@ -106,8 +106,8 @@ internal suspend fun Core.readBooking(text: String): JsonObject? {
     val result = router.text(BOOKING_PASTE, KitPrompt(
         "Copy only fields present as JSON: flight_no, date (YYYY-MM-DD), sched_arrival (with offset), booking_ref, names (an array of strings). Leave missing fields empty.\n\n" + text.take(2000),
     ), Side.DEVICE) as? RunResult.Ok ?: return null
-    return jsonObject(result.reply.value)?.takeIf {
-        result.reply.side == Side.DEVICE && guard.check("ai/f2_booking.schema.json", it).ok
+    return (guard.shape(BOOKING_SCHEMA, result.reply.value) as? JsonObject)?.takeIf {
+        result.reply.side == Side.DEVICE && guard.check(BOOKING_SCHEMA, it).ok
     }
 }
 
@@ -116,9 +116,9 @@ internal suspend fun Core.readNoticePhoto(bitmap: Bitmap): String? {
         "Copy the words from this notice into the JSON field \"text\". Use only words in the picture.",
         image = bitmap, imageBytes = bitmap.byteCount,
     ), Side.DEVICE) as? RunResult.Ok ?: return null
-    val answer = jsonObject(result.reply.value) ?: return null
+    val answer = guard.shape(NOTICE_SCHEMA, result.reply.value) as? JsonObject ?: return null
     return answer.caseText("text")?.trim()?.takeIf {
-        it.isNotEmpty() && result.reply.side == Side.DEVICE && guard.check("ai/f1a_notice.schema.json", answer).ok
+        it.isNotEmpty() && result.reply.side == Side.DEVICE && guard.check(NOTICE_SCHEMA, answer).ok
     }
 }
 

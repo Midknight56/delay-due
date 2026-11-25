@@ -1,0 +1,175 @@
+package com.midknightltd.delaydue.data
+
+import android.graphics.Bitmap
+import com.midknightltd.delaydue.debug.DebugWorld
+import com.midknightltd.delaydue.debug.FakeDeviceControl
+import com.midknightltd.delaydue.logic.LetterDraft
+import com.midknightltd.delaydue.logic.TestShared
+import com.midknightltd.delaydue.ui.Seed
+import com.midknightltd.hybridkit.fake.FakeAnswer
+import com.midknightltd.hybridkit.fake.FakeWorld
+import com.midknightltd.hybridkit.gate.DeviceStatus
+import com.midknightltd.hybridkit.preview.Decision
+import com.midknightltd.hybridkit.preview.PreviewPresenter
+import com.midknightltd.hybridkit.queue.JobStatus
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.*
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import kotlin.test.*
+
+@RunWith(RobolectricTestRunner::class)
+class ModelAnswerReadTest {
+    @BeforeTest fun setup() = TestShared.install()
+
+    private fun fenced(json: String, after: String = "\nDone.") = "Here it is:\n```json\n$json\n```$after"
+
+    private fun world(scope: CoroutineScope, feature: String, texts: List<String>, device: Boolean = false, online: Boolean = true) =
+        DebugWorld(scope, signedIn = true, online = online,
+            device = FakeDeviceControl(if (device) DeviceStatus.AVAILABLE else DeviceStatus.UNAVAILABLE),
+            world = FakeWorld(deviceAvailable = device),
+            config = mutableMapOf("cloud_enabled" to "true", "cloud_allowed_countries" to """["US","CA","AU","NZ","JM"]"""),
+            answers = texts.mapIndexed { i, text -> FakeAnswer(feature, text = text, times = if (i == texts.lastIndex) 0 else 1) })
+
+    private fun Core.enableCloud() {
+        answerEligibility(true, "CA")
+        setCloudHelp(true)
+        whatGoesUp.presenter = PreviewPresenter { Decision.SEND }
+    }
+
+    private suspend fun Core.flight(): Pair<String, JsonObject> {
+        Seed.workspace(this)
+        val workspaceId = workspace.value.record!!.id
+        val id = assertNotNull(createCase(workspaceId))
+        val record = assertNotNull(updateCase(workspaceId, id) { current ->
+            JsonObject(current + buildJsonObject {
+                put("flight_no", "ZZ123")
+                put("incident_date", "2026-11-23")
+                put("sched_arrival", "2026-11-23T11:00:00-05:00")
+                put("actual_arrival", "2026-11-23T17:20:00-05:00")
+                put("carrier_size", "large")
+                put("told_days_before", "14_or_less")
+            })
+        })
+        return workspaceId to record
+    }
+
+    @Test fun bookingReadsFencedObjectsAndRefusesInvalidFields() = runTest {
+        val booking = """{"flight_no":"ZZ123","names":["Ada Renter"]}"""
+        val world = world(backgroundScope, BOOKING_PASTE, listOf(
+            fenced(booking), fenced(booking, ""), """{"flight_no":"ZZ123","names":[42]}""",
+        ), device = true)
+        val core = world.core
+        core.start()
+        assertEquals(booking, core.readBooking("ZZ123 Ada Renter")?.toString())
+        assertEquals(booking, core.readBooking("ZZ123 Ada Renter")?.toString())
+        assertNull(core.readBooking("ZZ123 Ada Renter"))
+        assertEquals(3, world.engine.calls.size)
+    }
+
+    @Test fun photoReadsFencedObjectsAndRefusesInvalidFields() = runTest {
+        val notice = """{"text":"Crew scheduling error"}"""
+        val world = world(backgroundScope, NOTICE_PHOTO, listOf(
+            fenced(notice), fenced(notice, ""), """{"text":"Crew scheduling error","extra":true}""", "{}",
+        ), device = true)
+        val core = world.core
+        core.start()
+        val photo = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
+        try {
+            assertEquals("Crew scheduling error", core.readNoticePhoto(photo))
+            assertEquals("Crew scheduling error", core.readNoticePhoto(photo))
+            assertNull(core.readNoticePhoto(photo))
+            assertNull(core.readNoticePhoto(photo))
+            assertEquals(4, world.engine.calls.size)
+        } finally {
+            photo.recycle()
+        }
+    }
+
+    @Test fun deviceReasonReadsFencedObjectsAndRefusesAnUnknownClass() = runTest {
+        checkReasonReads(backgroundScope, NOTICE_REASON, "device_read")
+    }
+
+    @Test fun secondReaderReadsFencedObjectsAndRefusesAnUnknownClass() = runTest {
+        checkReasonReads(backgroundScope, SECOND_READER, "cloud_read")
+    }
+
+    private suspend fun checkReasonReads(scope: CoroutineScope, feature: String, field: String) {
+        val quote = "Crew scheduling error"
+        val answer = """{"class":"control","quote":"$quote"}"""
+        val examples = listOf(fenced(answer) to "control", fenced(answer, "") to "control",
+            """{"class":"unknown","quote":"$quote"}""" to null)
+        for ((reply, expected) in examples) {
+            val world = world(scope, feature, listOf(reply), device = feature == NOTICE_REASON)
+            val core = world.core
+            core.start()
+            val (workspaceId, record) = core.flight()
+            val id = record.caseField("id")
+            fun current() = core.workspace.value.domainRecords.getValue("cases/$id")
+            // Confirm with cloud help closed, then request the second reader directly.
+            assertTrue(core.confirmNotice(workspaceId, id, quote))
+            if (feature == SECOND_READER) {
+                core.enableCloud()
+                core.requestSecond(workspaceId, current())
+            }
+            assertTrue(world.engine.calls.any { it.spec.feature == feature })
+            assertEquals(expected, current().caseRead(field)?.caseText("class"), reply)
+        }
+    }
+
+    @Test fun letterReadsFencedObjectsAndRefusesAMissingField() = runTest {
+        val draft = LetterDraft("Claim for {{BOOKING}}", "I request {{AMOUNT}} under section {{SECTION}}.\n{{NAME}}")
+        val answer = buildJsonObject {
+            put("subject", draft.subject)
+            put("body", draft.body)
+        }
+        val invalid = JsonObject(answer - "body")
+        val world = world(backgroundScope, LETTER_FEATURE, listOf(fenced(answer.toString()), fenced(answer.toString(), ""), invalid.toString()))
+        val core = world.core
+        core.start()
+        core.enableCloud()
+        val (workspaceId, record) = core.flight()
+        assertEquals(WrittenLetter(draft, false), core.writeLetter(workspaceId, record))
+        assertEquals(WrittenLetter(draft, false), core.writeLetter(workspaceId, record))
+        assertEquals(WrittenLetter(null, true), core.writeLetter(workspaceId, record))
+        assertEquals(3, world.engine.calls.size)
+    }
+
+    @Test fun tariffWrapsBareAndFencedListsAndStillChecksTheCardSchema() = runTest {
+        val quote = "Keep the receipt."
+        val list = """[{"topic":"Receipts","quote":"$quote","page":null}]"""
+        val broken = """[{"topic":"Receipts","quote":"$quote"}]"""
+        val examples = listOf(
+            list to true,
+            fenced(list) to true,
+            fenced("""{"cards":$list}""", "") to true,
+            fenced(broken) to false,
+            """{"cards":$broken}""" to false,
+        )
+        for ((reply, valid) in examples) {
+            val world = world(backgroundScope, TARIFF_FEATURE, listOf(reply), online = false)
+            val core = world.core
+            Seed.workspace(core)
+            core.enableCloud()
+            assertTrue(core.queueTariff(TariffFile(quote, "terms.txt")))
+            assertEquals(JobStatus.WAITING, core.env.jobStore.all().single().status)
+            world.setOnline(true)
+            core.onSignal()
+            val job = core.env.jobStore.all().single()
+            assertEquals(1, world.engine.calls.size)
+            val cards = core.workspace.value.tariffCards()
+            if (valid) {
+                assertEquals(JobStatus.DONE, job.status, reply)
+                assertEquals("1:0", job.result)
+                assertEquals(quote, cards.single().caseField("quote"))
+                assertEquals("Receipts", cards.single().caseField("topic"))
+                assertEquals(JsonNull, cards.single()["page"])
+            } else {
+                assertEquals(JobStatus.FAILED, job.status, reply)
+                assertEquals("bad_output", job.lastError)
+                assertTrue(cards.isEmpty())
+            }
+        }
+    }
+}

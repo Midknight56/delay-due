@@ -8,7 +8,6 @@ import com.midknightltd.hybridkit.ai.RunResult
 import com.midknightltd.hybridkit.base.CloudState
 import com.midknightltd.hybridkit.core.FailureKind
 import com.midknightltd.hybridkit.core.KitFailure
-import com.midknightltd.hybridkit.guard.SchemaGuard
 import com.midknightltd.hybridkit.preview.Decision
 import com.midknightltd.hybridkit.preview.Payload
 import com.midknightltd.hybridkit.preview.PersonalDataLeak
@@ -96,9 +95,9 @@ internal fun Core.registerTariffJobs() {
         }
         val result = router.text(TARIFF_FEATURE, KitPrompt(prompt))
         if (result is RunResult.Failed) return@register HandlerResult.Retry(result.failure)
-        val answer = runCatching { Json.parseToJsonElement((result as RunResult.Ok).reply.value).jsonObject }
-            .getOrNull() ?: return@register HandlerResult.Fail("bad_output")
-        if (!SchemaGuard { Shared.text("schemas/$it") }.check(TARIFF_SCHEMA, answer).ok) {
+        val answer = guard.shape(TARIFF_SCHEMA, (result as RunResult.Ok).reply.value) as? JsonObject
+            ?: return@register HandlerResult.Fail("bad_output")
+        if (!guard.check(TARIFF_SCHEMA, answer).ok) {
             return@register HandlerResult.Fail("bad_output")
         }
         if (workspace.value.record?.id != workspaceId || !cloudOpen()) return@register HandlerResult.Fail("bad_request")

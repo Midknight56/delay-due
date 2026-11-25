@@ -15,14 +15,12 @@ import com.midknightltd.hybridkit.text.plainAnswer
 import java.text.NumberFormat
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 
 internal const val LETTER_FEATURE = "f6_letter"
@@ -67,13 +65,10 @@ internal fun LetterDraft.hasLetterSlots() = (subject + body).any { it == '{' || 
 
 internal fun LetterDraft.canExportLetter() = subject.isNotBlank() && body.isNotBlank() && !hasLetterSlots()
 
-private val openingFence = Regex("""^```(?:json)?\s*""", RegexOption.IGNORE_CASE)
-private val closingFence = Regex("""\s*```$""")
 private val wordDash = Regex("""\p{L}\s*[\u2010-\u2015-]\s*\p{L}""")
 
 private fun Core.checkedLetter(text: String): LetterDraft? {
-    val body = text.trim().replace(openingFence, "").replace(closingFence, "")
-    val row = runCatching { Json.parseToJsonElement(body).jsonObject }.getOrNull() ?: return null
+    val row = guard.shape(LETTER_SCHEMA, text) as? JsonObject ?: return null
     if (!guard.check(LETTER_SCHEMA, row).ok) return null
     // The model writes markdown; the letter is plain text, so its marks go before it is checked, drawn or sent.
     val draft = LetterDraft(plainAnswer(row.caseField("subject")), plainAnswer(row.caseField("body")))
