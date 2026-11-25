@@ -11,7 +11,7 @@ async function start(page: Page, device = 'available', cloud = false) {
   await page.goto('/?fake=1&device=' + device + (cloud ? '&consent=yes' : '') + '#/home');
   await page.getByRole('button', { name: 'New delay', exact: true }).click();
   await expect(page.locator('[data-screen=S4]')).toBeVisible();
-  await expect.poll(() => page.evaluate(() => (window as TestWindow).__shell.state.account)).toBe('anonymous');
+  await expect.poll(() => page.evaluate(() => (window as TestWindow).__shell?.state.account)).toBe('anonymous');
 }
 
 async function open(page: Page, name: string) {

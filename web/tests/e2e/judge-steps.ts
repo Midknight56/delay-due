@@ -63,7 +63,7 @@ export async function activity(page: Page) {
 export async function setOnline(page: Page, context: BrowserContext, online: boolean) {
   await context.setOffline(!online);
   await page.evaluate(on => window.dispatchEvent(new Event(on ? 'online' : 'offline')), online);
-  await expect.poll(() => page.evaluate(() => window.__shell.state.online)).toBe(online);
+  await expect.poll(() => page.evaluate(() => window.__shell?.state.online)).toBe(online);
 }
 
 export async function noSync(page: Page) {
