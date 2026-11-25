@@ -27,6 +27,15 @@ extension AppModel {
     Array(Set(syncTable.storedPersonalValues(appRows().values) + PrivateValues.values(privateStore.records, enumWords: enumWords)))
   }
 
+  /// The airline's words cannot be read here: no on device model and Cloud help closed (web cannotReadHere).
+  var cannotReadHere: Bool { gateState != .ready && !cloudHelpPassesGlobal }
+
+  /// Why, as the Verdict and the Case row say it: Cloud help off, or on but closed (no settings check yet, offline,
+  /// not allowed). Nil when the words can be read here.
+  var cannotReadWords: String? {
+    cannotReadHere ? S.t(consent.cloudHelpOn ? "verdict.cloud_closed" : "verdict.no_model") : nil
+  }
+
   var cloudReason: String? {
     consent.cloudHelpOn ? cloudBlock(text: "") : nil
   }

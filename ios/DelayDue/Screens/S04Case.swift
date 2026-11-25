@@ -90,7 +90,7 @@ struct CaseScreen: View {
     case .verdict:
       if VerdictWords.missingLine(record) == nil,
          VerdictWords.amount(CaseTables.pack.caseVerdict(record.facts)) != nil { return .done }
-      return VerdictWords.status(record) == nil ? .notStarted : .waiting
+      return VerdictWords.status(record, cannotRead: app.cannotReadWords) == nil ? .notStarted : .waiting
     case .flight: return record.flight == nil ? .notStarted : .done
     case .words: return record.noticeText?.isEmpty == false ? .done : .notStarted
     case .evidence: return app.evidence(record.id).isEmpty ? .notStarted : .done
@@ -104,7 +104,7 @@ struct CaseScreen: View {
     switch section {
     case .flight: record.flight
     case .words: record.noticeText?.isEmpty == false ? S.t("words.saved") : nil
-    case .verdict: VerdictWords.status(record)
+    case .verdict: VerdictWords.status(record, cannotRead: app.cannotReadWords)
     case .evidence: app.evidenceSummary(record.id)
     case .reminders: app.reminderSummary(record)
     case .letter: record.sentLine

@@ -55,7 +55,7 @@ final class CaseExtrasWalkTests: XCTestCase {
     words.tap()
     words.typeText("The flight arrived late.")
     tapDown(app, app.buttons["words.confirm"])
-    XCTAssertTrue(app.staticTexts["Cannot tell. Pick the class yourself."].waitForExistence(timeout: 10))
+    XCTAssertTrue(app.staticTexts["No model on this phone. Pick the class, or turn on Cloud help."].waitForExistence(timeout: 10))
     app.buttons["Close"].tap()
 
     tapDown(app, app.buttons["case.letter"])
@@ -72,7 +72,7 @@ final class CaseExtrasWalkTests: XCTestCase {
       XCTAssertFalse(button.isEnabled)
     }
     tapDown(app, app.buttons["letter.open_verdict"])
-    XCTAssertTrue(app.staticTexts["Cannot tell. Pick the class yourself."].waitForExistence(timeout: 5))
+    XCTAssertTrue(app.staticTexts["No model on this phone. Pick the class, or turn on Cloud help."].waitForExistence(timeout: 5))
     XCTAssertEqual(app.staticTexts["sheet.title"].label, "Verdict")
   }
 

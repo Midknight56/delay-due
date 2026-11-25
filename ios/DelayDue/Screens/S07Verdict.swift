@@ -28,14 +28,14 @@ enum VerdictWords {
   }
 
   /// The Case page's Verdict line (web S04Case statuses.verdict).
-  static func status(_ record: DelayCase) -> String? {
+  static func status(_ record: DelayCase, cannotRead: String? = nil) -> String? {
     if let line = missingLine(record) { return line }
     let verdict = CaseTables.pack.caseVerdict(record.facts)
     if let amount = amount(verdict) { return amount }
     if verdict.comparison?.needsPick == true { return S.t("verdict.differ") }
     if verdict.reason == "not_stated" { return S.t("verdict.no_reason") }
     if verdict.reason != nil { return S.t("verdict.flight_needed") }
-    return record.noticeText?.isEmpty == false ? S.t("verdict.cannot_tell") : nil
+    return record.noticeText?.isEmpty == false ? cannotRead ?? S.t("verdict.cannot_tell") : nil
   }
 
   /// The sections the verdict uses: the reason's, the amount's and the claim limit's, once each.
@@ -130,7 +130,7 @@ struct VerdictSheet: View {
     } else {
       Text(verdict.reason.map { $0 == "not_stated" ? S.t("verdict.no_reason")
              : S.t("verdict.your_choice", ["reason": S.t("verdict.class_\($0)")]) }
-           ?? (notice ? S.t("verdict.cannot_tell") : S.t("verdict.no_reason")))
+           ?? (notice ? app.cannotReadWords ?? S.t("verdict.cannot_tell") : S.t("verdict.no_reason")))
         .font(T.body).foregroundStyle(T.p.text).accessibilityIdentifier("verdict.read")
     }
     if pick {
