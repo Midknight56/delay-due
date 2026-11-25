@@ -31,6 +31,12 @@ export async function confirmNotice(id: string, raw: string) {
   if (!latest || latest.notice_text !== saved.notice_text || missingVerdictFields(latest).length) return true;
   const { input, text } = prepare(saved);
   if (!text) return true;
+  // No on device model (most judges' phones, every browser without one): with Cloud help on, the cloud reader starts
+  // now; What goes up asks first.
+  if ((await app.hybrid.gate.check(['text'])).kind !== 'available') {
+    if (cloudOpen() && secondReaderEnabled() && repo === app.repo) await requestSecond(latest);
+    return app.repo === repo;
+  }
   const result = await app.hybrid.router.runChecked<Reason>('notice_reason', input, {
     opts: { mode: 'ONLY_ON_DEVICE' }, check: (answer) => checked(answer, text),
   });
@@ -68,6 +74,9 @@ export async function readPhoto(attachment: Attachment): Promise<string | null> 
   return result.ok && result.sourceReported && result.source === 'device'
     ? result.value?.text.trim().slice(0, 4000) || null : null;
 }
+
+/** A notice reason cannot be read here: no on device model and Cloud help closed. */
+export const cannotReadHere = () => app.state.gate.kind !== 'available' && !cloudOpen();
 
 export const secondReaderEnabled = () => app.hybrid.config.string('second_reader_enabled') !== 'false';
 

@@ -6,6 +6,7 @@ import { Sheet, t } from '../ui/parts';
 import { Icon, ScreenHead } from '../ui/frame';
 import { Home } from './S03Home';
 import { caseVerdict } from '../data/cases';
+import { cannotReadHere } from '../ai/caseReads';
 import { FlightSheet } from './S05Flight';
 import { WordsSheet } from './S06Words';
 import { VerdictSheet, verdictAmount, verdictMissingLine } from './S07Verdict';
@@ -30,7 +31,7 @@ function Case({ id, sheet }: { id: string | undefined; sheet: Section | undefine
     words: record.notice_text ? t('words.saved') : null,
     verdict: verdictMissingLine(record) ?? verdictAmount(record, verdict) ?? (verdict.comparison === 'differ' ? t('verdict.differ')
       : verdict.reason === 'not_stated' ? t('verdict.no_reason') : verdict.reason ? t('verdict.flight_needed')
-      : record.notice_text ? t('verdict.cannot_tell') : null),
+      : record.notice_text ? t(cannotReadHere() ? 'verdict.no_model' : 'verdict.cannot_tell') : null),
     evidence: evidenceSummary(snap.evidence.filter((event) => event.case_id === id).length),
     letter: record.sent_on ? t('reminders.sent_on') + ' ' + displayDay(record.sent_on) : null,
     reminders: reminderSummary(record),

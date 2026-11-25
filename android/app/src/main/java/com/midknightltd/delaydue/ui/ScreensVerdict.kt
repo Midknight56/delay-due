@@ -136,6 +136,7 @@ internal fun VerdictSheet(core: Core, workspace: String, record: JsonObject, req
     } else if (read != null) ReadWords(read)
     else Text(when {
         reason == "not_stated" || !notice && reason == null -> S("verdict.no_reason")
+        reason == null && core.cannotReadHere() -> S("verdict.no_model")
         reason == null -> S("verdict.cannot_tell")
         else -> S("verdict.your_choice", "reason" to classWords(reason))
     }, style = Type.body)

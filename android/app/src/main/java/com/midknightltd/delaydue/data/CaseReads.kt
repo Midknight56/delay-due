@@ -77,6 +77,12 @@ internal suspend fun Core.confirmNotice(workspace: String, id: String, raw: Stri
     if (latest == null || latest["notice_text"] != saved["notice_text"] || latest.missingVerdictFields().isNotEmpty()) return true
     val (text, prompt) = readerInput(saved)
     if (text.isBlank()) return true
+    // No on device model (most judges' phones): with Cloud help on, the cloud reader starts now; What goes up asks first.
+    // It runs in the app's scope: the Words screen closes when the sheet opens, and its own scope would cancel the ask.
+    if (!deviceReady) {
+        if (cloudOpen() && secondReaderEnabled()) env.scope.launch { requestSecond(workspace, latest) }
+        return true
+    }
     val answer = router.checked(NOTICE_REASON, prompt,
         call = { input, _ -> router.text(NOTICE_REASON, input, Side.DEVICE) },
         check = { rawAnswer -> if (reason(rawAnswer, text) == null) "Use one listed class and copy the quote exactly." else null },
@@ -207,3 +213,6 @@ internal fun Core.startSecondReaderRetries() {
         }
     }
 }
+
+/** A notice reason cannot be read here: no on device model and Cloud help closed. */
+internal fun Core.cannotReadHere(): Boolean = !deviceReady && !cloudOpen()

@@ -283,3 +283,30 @@ test('an offline review waits to show the preview and send', async ({ page }) =>
   await preview.getByRole('button', { name: 'Send', exact: true }).click();
   await expect(verdict.getByText('Readers agree')).toBeVisible();
 });
+
+// Pixel walk, 24 Nov 2026: with no on device model, Confirm and read made no model call. Most judges' phones and every
+// browser have none, so with Cloud help on the cloud reader starts by itself; What goes up still asks first.
+test('with no device model and Cloud help on, Confirm and read asks What goes up and the cloud reads the reason', async ({ page }) => {
+  await start(page, 'unavailable', true);
+  await seedFlight(page);
+  await notice(page, person + '\n' + booking + '\n' + quote, [answer('control')]);
+  const preview = page.getByRole('dialog', { name: 'What goes up' });
+  await expect(preview).toContainText(quote);
+  const shown = await preview.locator('[data-payload]').innerText();
+  expect(shown.includes(person) || shown.includes(booking)).toBe(false);
+  await preview.getByRole('button', { name: 'Send', exact: true }).click();
+  const verdict = page.getByRole('dialog', { name: 'Verdict', exact: true });
+  await expect(verdict).toContainText('Under section 19 this pays $700.');
+  await expect(verdict.getByText('Cannot tell. Pick the class yourself.')).toHaveCount(0);
+  expect(await page.evaluate(() => (window as TestWindow).__shell.demo!.calls.map((call) => call.source))).toEqual(['cloud']);
+});
+
+test('with no device model and Cloud help off, the Verdict says why and nothing is sent', async ({ page }) => {
+  await start(page, 'unavailable', false);
+  await seedFlight(page);
+  await notice(page, quote, [answer('control')]);
+  const verdict = page.getByRole('dialog', { name: 'Verdict', exact: true });
+  await expect(verdict.getByText('No model on this phone. Pick the class, or turn on Cloud help.')).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'What goes up' })).toHaveCount(0);
+  expect(await page.evaluate(() => (window as TestWindow).__shell.demo!.calls.length)).toBe(0);
+});
