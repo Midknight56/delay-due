@@ -1,5 +1,6 @@
 import CoreText
 import DelayLogic
+import HybridKit
 import SwiftUI
 import UIKit
 
@@ -27,7 +28,8 @@ private struct LetterForm: View {
   @Binding var written: WrittenLetter?
   @State private var preview: AppModel.SendRequest?
   @State private var approved: AppModel.SendRequest?
-  @State private var edited: LetterDraft?
+  @State private var editedSubject: String?
+  @State private var editedBody: String?
   @State private var editing = false
   @State private var copied = false
   @State private var error: String?
@@ -39,11 +41,11 @@ private struct LetterForm: View {
     "AMOUNT": "letter.missing_amount", "SECTION": "letter.missing_section",
   ]
 
-  /// The filled letter and the words on screen (the edit, or the filled draft), once a letter is written.
+  /// The original filled draft and the letter with any user edits applied.
   private var current: (filled: FilledLetter, letter: LetterDraft)? {
     guard let written else { return nil }
     let filled = fillCaseLetter(row, written.draft)
-    return (filled, edited ?? LetterDraft(subject: filled.subject, body: filled.body))
+    return (filled, LetterDraft(subject: editedSubject ?? filled.subject, body: editedBody ?? filled.body))
   }
 
   var body: some View {
@@ -62,7 +64,7 @@ private struct LetterForm: View {
         }
       }
       if let current {
-        fields(current.letter)
+        fields(current.filled)
         fixes(current.filled, current.letter)
         actions(current.filled, current.letter)
           .disabled(approved != nil)
@@ -128,30 +130,33 @@ private struct LetterForm: View {
     }
   }
 
-  @ViewBuilder private func fields(_ letter: LetterDraft) -> some View {
+  @ViewBuilder private func fields(_ filled: FilledLetter) -> some View {
+    let generated = written?.draft != nil
+    let shownSubject = generated ? plainAnswer(filled.subject) : filled.subject
+    let shownBody = generated ? plainAnswer(filled.body) : filled.body
     let subject = S.t("letter.subject")
     let body = S.t("letter.body")
     FieldBox(label: subject) {
       if editing {
-        TextField(subject, text: Binding(get: { letter.subject }, set: {
-          edited = LetterDraft(subject: $0, body: (edited ?? letter).body)
+        TextField(subject, text: Binding(get: { editedSubject ?? shownSubject }, set: {
+          editedSubject = $0 == shownSubject ? nil : $0
         }), axis: .vertical)
         .accessibilityIdentifier("letter.subject")
       } else {
-        Text(letter.subject).padding(.vertical, T.space.snug).accessibilityIdentifier("letter.subject")
+        Text(editedSubject ?? shownSubject).padding(.vertical, T.space.snug).accessibilityIdentifier("letter.subject")
       }
     }
     FieldBox(label: body) {
       if editing {
-        TextEditor(text: Binding(get: { letter.body }, set: {
-          edited = LetterDraft(subject: (edited ?? letter).subject, body: $0)
+        TextEditor(text: Binding(get: { editedBody ?? shownBody }, set: {
+          editedBody = $0 == shownBody ? nil : $0
         }))
         .frame(minHeight: T.size.field * 4)
         .scrollContentBackground(.hidden)
         .accessibilityLabel(body)
         .accessibilityIdentifier("letter.body")
       } else {
-        Text(letter.body).padding(.vertical, T.space.snug).accessibilityIdentifier("letter.body")
+        Text(editedBody ?? shownBody).padding(.vertical, T.space.snug).accessibilityIdentifier("letter.body")
       }
     }
   }
@@ -234,7 +239,8 @@ private struct LetterForm: View {
   }
 
   private func finish(_ letter: WrittenLetter) {
-    edited = nil
+    editedSubject = nil
+    editedBody = nil
     written = letter
   }
 

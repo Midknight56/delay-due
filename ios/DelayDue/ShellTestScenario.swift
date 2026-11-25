@@ -6,7 +6,7 @@ import SwiftUI
 /// Launch fixtures for XCUITest. Screens and controls still use the app's views and model actions.
 enum ShellTestScenario: String {
   case savedWorkspace, finishTour, cancelledLink, blockedLink, clashCard, accountWorkspace
-  case unknownSource, deviceSource, cloudSource, topBars, imageSend, tabLayout, letterCase
+  case unknownSource, deviceSource, cloudSource, markedAnswer, topBars, imageSend, tabLayout, letterCase
   /// The letter case with its reason picked, for the redesign pictures of Verdict and Letter.
   case pictureCase
   /// The letter case with the airline's words read on the device, for the Verdict picture on the reader path.
@@ -37,6 +37,9 @@ enum ShellTestScenario: String {
       backend?.push(.answer("A short answer from the model.",
                             source: self == .deviceSource ? .onDevice : .inCloud,
                             model: self == .unknownSource ? "" : nil))
+    case .markedAnswer:
+      app.ai.autoScript = false
+      (app.ai.backend as? FakeBackend)?.push(.answer("1. **Circle**", source: .onDevice))
     case .imageSend:
       // Cloud help on, so the image tick is the only thing that holds Send.
       app.setSync(true)
