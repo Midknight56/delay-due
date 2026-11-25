@@ -8,6 +8,7 @@ import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.dp
 import com.midknightltd.delaydue.data.createCase
@@ -69,6 +70,31 @@ class ContrastCheckTest {
         val ratio = com.midknightltd.hybridkit.a11y.Contrast.ratio(p.deviceChip.toArgb(), p.surface.toArgb())
         // Only a pale fill is a trap; a palette whose chip fill reads as words passes either way.
         if (ratio < 4.5) assertTrue(CaptureKit.contrastProblems(rule).any { "Ready to send." in it }, "fill at $ratio to 1 was not named")
+    }
+
+    /** Words in a dialog are measured in the dialog's own picture, not the screen behind it. */
+    @Test fun aPaleTextInADialogIsNamed() {
+        rule.setContent {
+            ProvideAppPalette {
+                Column(Modifier.background(Tokens.p.background).padding(16.dp)) { Text("Behind words", color = Tokens.p.text) }
+                ThemedDialog(
+                    onDismissRequest = {},
+                    title = { Text("Dialog title", color = Tokens.p.text) },
+                    text = { Text("Pale in the dialog", color = Tokens.p.surface) },
+                    confirmButton = { Text("Dialog button", color = Tokens.p.text) },
+                )
+            }
+        }
+        rule.waitForIdle()
+        val dialog = rule.onNode(isDialog(), useUnmergedTree = true)
+        // Measured in the dialog node's picture and in the picture its own view draws: an app's test phone pictured the
+        // dialog node as the screen behind it, and only its own view showed the dialog.
+        val named = CaptureKit.contrastProblems(rule, dialog)
+        assertEquals(named, CaptureKit.contrastProblems(rule, dialog, ownView = true), "both pictures name the same words")
+        CaptureKit.dir.resolve("contrast").apply { mkdirs() }.resolve("dialog.png").outputStream().use {
+            CaptureKit.drawn(rule, dialog.fetchSemanticsNode()).compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+        }
+        assertTrue(named.size == 1 && "Pale in the dialog" in named[0], "only the pale words are named: $named")
     }
 
     private fun parts() {

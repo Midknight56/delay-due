@@ -115,7 +115,8 @@ test('the rule pack lists 12 sourced rows, queues offline and drops unmatched qu
   await page.evaluate(() => {
     const { demo } = window.__shell as unknown as { demo: { scripts: { match: string; steps: { text: string }[] }[] } };
     demo.scripts.push({ match: 'Keep the receipt.', steps: [{ text: JSON.stringify({ cards: [
-      { topic: 'Receipts', quote: 'Keep the receipt.', page: 1 },
+      // A model's markdown marks go from the topic it names (the quote stays the tariff's own words).
+      { topic: '**Receipts**', quote: 'Keep the receipt.', page: 1 },
       { topic: 'Fees', quote: 'Pay a fee.', page: 2 },
       { topic: 'Heading', quote: '[Page 2]', page: 2 },
       { topic: '', quote: '', page: null },
@@ -150,7 +151,7 @@ test('the rule pack lists 12 sourced rows, queues offline and drops unmatched qu
   expect((await calls())[0]?.prompt).not.toContain('photo_local_id');
   expect((await calls())[0]?.prompt).not.toContain(photoText);
   await expect(pack.getByRole('link', { name: 'Fees' })).toHaveCount(0);
-  await pack.getByRole('link', { name: 'Receipts' }).click();
+  await pack.getByRole('link', { name: 'Receipts', exact: true }).click();
   const card = page.locator('[data-screen=S12]');
   await expect(card.getByText('Keep the receipt.', { exact: true })).toBeVisible();
   await expect(card.getByText('Page 2', { exact: true })).toBeVisible();

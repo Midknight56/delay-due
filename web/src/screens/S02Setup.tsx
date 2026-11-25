@@ -5,7 +5,7 @@ import { app } from '../app/core';
 import { act } from '../app/act';
 import { go } from '../app/route';
 import { WorkspaceExistsError, type Repo } from '../data/repo';
-import { Field, t } from '../ui/parts';
+import { Field, t, Select } from '../ui/parts';
 
 export async function saveSetup(repo: Repo): Promise<boolean> {
   try {
@@ -45,15 +45,15 @@ export function Setup() {
       <h1 class="title">{t('delay_setup.title')}</h1>
       <form class="stack" onSubmit={(e) => { e.preventDefault(); void start(); }}>
         <Field id="rule-pack" label={t('delay_setup.pack')}>
-          <select id="rule-pack" class="input" aria-describedby="rule-pack-name">
+          <Select id="rule-pack" aria-describedby="rule-pack-name">
             <option value={defaults.draft.pack}>{t('delay_setup.canada')}</option>
-          </select>
+          </Select>
           <span id="rule-pack-name" class="small">{t('delay_setup.pack_name')}</span>
         </Field>
         <Field id="case-currency" label={t('delay_setup.currency')}>
-          <select id="case-currency" class="input mono">
+          <Select id="case-currency">
             <option value={defaults.currency}>{t('delay_setup.cad')}</option>
-          </select>
+          </Select>
         </Field>
         <button type="submit" class="btn main" disabled={busy}>{t('delay_setup.start')}</button>
       </form>

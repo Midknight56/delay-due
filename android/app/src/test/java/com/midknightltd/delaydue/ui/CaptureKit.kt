@@ -3,10 +3,12 @@ package com.midknightltd.delaydue.ui
 import android.graphics.Bitmap
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.onRoot
@@ -163,10 +165,19 @@ object CaptureKit {
      * colour there, seen on 3 pixels or more (any pixel when none is), that stands out most. Not measured: a control that is off, a text cut by a
      * scroll edge, and the screen behind an open sheet (a node tagged "...-sheet"). A palette test cannot catch a text
      * drawn in a colour no pair lists: "Ready to send." in a chip's fill on a white card was 1.05 to 1.
+     * A dialog is its own window: pass its node as [window] (rule.onNode(isDialog(), useUnmergedTree = true)). With the
+     * default window and a dialog open there are two roots, and the check stops. [ownView] draws the window from its own
+     * view: an app's test phone pictured its dialog as the screen behind it. Here both pictures are the same.
      */
-    fun contrastProblems(rule: ComposeContentTestRule): List<String> {
-        val root = rule.onRoot(useUnmergedTree = true).fetchSemanticsNode()
-        val picture = rule.onRoot().captureToImage().asAndroidBitmap()
+    fun contrastProblems(
+        rule: ComposeContentTestRule,
+        window: SemanticsNodeInteraction = rule.onRoot(useUnmergedTree = true),
+        ownView: Boolean = false,
+    ): List<String> {
+        val root = window.fetchSemanticsNode()
+        val picture = if (ownView) drawn(rule, root) else window.captureToImage().asAndroidBitmap()
+        // The picture starts at the window's own corner.
+        val corner = root.boundsInRoot.topLeft
         fun all(n: SemanticsNode): List<SemanticsNode> = listOf(n) + n.children.flatMap { all(it) }
         val nodes = all(root)
         val sheet = nodes.lastOrNull { it.config.getOrNull(SemanticsProperties.TestTag)?.endsWith("-sheet") == true }
@@ -178,8 +189,8 @@ object CaptureKit {
             val layout = layouts.firstOrNull() ?: continue
             val words = layout.layoutInput.text.text
             if (words.isBlank() || off(n)) continue
-            val box = n.boundsInRoot
-            if (box.height + 1 < n.size.height || box.width + 1 < n.size.width) continue
+            if (n.boundsInRoot.height + 1 < n.size.height || n.boundsInRoot.width + 1 < n.size.width) continue
+            val box = n.boundsInRoot.translate(-corner.x, -corner.y)
             val x0 = box.left.toInt().coerceAtLeast(0)
             val x1 = box.right.toInt().coerceAtMost(picture.width)
             val y0 = box.top.toInt().coerceAtLeast(0)
@@ -201,6 +212,14 @@ object CaptureKit {
         }
         return out
     }
+
+    /** [node]'s window as its own view draws it. */
+    fun drawn(rule: ComposeContentTestRule, node: SemanticsNode): Bitmap = rule.runOnIdle {
+        val view = viewOf(node)
+        Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888).also { view.draw(android.graphics.Canvas(it)) }
+    }
+
+    private fun viewOf(node: SemanticsNode): android.view.View = (checkNotNull(node.root) as ViewRootForTest).view
 
     /** True inside a row that scrolls sideways, where a control may run past the edge on purpose. */
     private fun inSideScroll(n: SemanticsNode): Boolean {

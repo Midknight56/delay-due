@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { t, Button, Sheet, Field, WholeWords } from '../ui/parts';
+import { t, Button, Sheet, Field } from '../ui/parts';
 import { ScreenHead } from '../ui/frame';
 import { app, useApp, saveConsent, closedReason, kickSync, guarded, toast } from '../app/core';
 import { act } from '../app/act';
@@ -138,6 +138,7 @@ function Switch({ on, label, onChange, disabled, id }: { on: boolean; label: str
 }
 
 export function More({ sheet }: { sheet: string | null }) {
+  // A model name is never broken: its type steps down until the longest one fits the card.
   const s = useApp();
   const [syncAsk, setSyncAsk] = useState(false);
   const archived = s.consent.owner_key.startsWith('copies/');
@@ -161,7 +162,7 @@ export function More({ sheet }: { sheet: string | null }) {
           {(closed === 'country_missing' || closed === 'age') && <Button small onClick={() => go('up?ask=1')}>{t('up.continue')}</Button>}
           <span class="small">{t(s.consent.sync_on ? 'more.cloud_off' : 'up.sync_off')}</span>
           {s.consent.text_features.length > 0 && <Button small onClick={() => saveConsent({ text_features: [] })}>{t('more.ask_again')}</Button>}
-          <span class="small mono model-list"><WholeWords text={app.hybrid.config.modelList('cloud_models_light').join(', ')} /></span>
+          <span class="small mono model-list">{app.hybrid.config.modelList('cloud_models_light').map((name) => <span class="model-name">{name}</span>)}</span>
           <button class="linkline small" onClick={() => go('up?tab=model')}>{t('up.title')}</button>
         </div>
         <div class="card">

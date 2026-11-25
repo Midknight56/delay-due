@@ -1,3 +1,4 @@
+import { plainAnswer } from '@kit';
 import { fillLetter, type LetterDraft } from '@shared/logic/letter';
 import { checkRead } from '@shared/logic/quote';
 import prompt from '@shared/prompts/f6_letter.txt?raw';
@@ -60,10 +61,12 @@ export async function writeLetter(record: CaseRecord, signal?: AbortSignal): Pro
       mode: 'ONLY_IN_CLOUD', consentGiven: true, stepDown: false, ...(signal ? { signal } : {}),
     });
     if (!canSend() || answer.source !== 'cloud' || !answer.value) return short;
-    const checked = fillLetter(answer.value, { NAME: 'Name', BOOKING: 'Booking', AMOUNT: 'Amount', SECTION: 'Section' });
+    // The letter is shown and sent as written: a model's markdown marks go, so what is drawn is what is sent.
+    const value: LetterDraft = { subject: plainAnswer(answer.value.subject), body: plainAnswer(answer.value.body) };
+    const checked = fillLetter(value, { NAME: 'Name', BOOKING: 'Booking', AMOUNT: 'Amount', SECTION: 'Section' });
     if (!checked.canExport || !letterExportable(checked) ||
       /\p{L}\s*[\u2010-\u2015-]\s*\p{L}/u.test(checked.subject + '\n' + checked.body)) return short;
-    return { draft: answer.value, short: false };
+    return { draft: value, short: false };
   } catch {
     return short;
   }

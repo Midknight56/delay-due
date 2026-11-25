@@ -1,4 +1,4 @@
-import { HybridError, type JobHandler } from '@kit';
+import { HybridError, plainAnswer, type JobHandler } from '@kit';
 import { checkTariffCards, type TariffCard } from '@shared/logic/quote';
 import prompt from '@shared/prompts/f5_cards.txt?raw';
 import { app, askUp, cloudOpen, closedReason } from '../app/core';
@@ -51,7 +51,9 @@ export const readTariffJob: JobHandler = async (job, { payload, modelIndex }) =>
     throw new HybridError('bad_request', 'Workspace or consent changed');
   }
   if (!answer.value) throw new HybridError('bad_output', 'Missing tariff cards');
-  const { cards, dropped } = checkTariffCards(text, answer.value.cards, paged);
+  // The topic is the model's own words, shown as a label: its markdown marks go. The quote must stay the tariff's words.
+  const rows = answer.value.cards.map((card) => ({ ...card, topic: typeof card.topic === 'string' ? plainAnswer(card.topic) : card.topic }));
+  const { cards, dropped } = checkTariffCards(text, rows, paged);
   await repo.saveTariffCards(workspace, cards.map((card, i) => ({ ...card, id: `${job.id}-${i}`, source_name: sourceName })));
   return { kept: cards.length, dropped };
 };

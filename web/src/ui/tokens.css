@@ -133,7 +133,10 @@ textarea.input { min-height: 96px; resize: vertical; }
 .table, .table-stack, .table th, .table td { word-break: normal; overflow-wrap: normal; }
 .table td.num, .table th.num { width: 1%; text-align: right; font-family: var(--mono); white-space: nowrap; }
 .whole-word { white-space: nowrap; }
-.model-list { overflow-x: auto; }
+/* Each cloud model name on its own line, at the size the person set; a name too wide breaks only where the line rules
+   allow inside it, right after a hyphen, never mid letters (layout_gate allows that one case). Its next lines sit 2ch in. */
+.model-list { display: block; overflow-x: auto; }
+.model-name { display: block; white-space: normal; overflow-wrap: normal; word-break: normal; padding-inline-start: 2ch; text-indent: -2ch; }
 .table-measure { position: absolute; inset: 0 auto auto 0; visibility: hidden; }
 .table-stack { overflow-x: auto; font-size: 15px; }
 .table-record { margin: 0; padding: 8px 6px; border-bottom: 1px solid var(--line); }
@@ -151,7 +154,8 @@ body:has(.scrim) .toast { top: calc(8px + env(safe-area-inset-top)); bottom: aut
 
 /* Layout helpers used by the screens */
 .stack { display: flex; flex-direction: column; gap: var(--gap); }
-.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: var(--gap); }
+/* 8.25em is 140 px at the normal 17 px text; at large text the columns need room for their words, or it is one column. */
+.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.25em), 1fr)); gap: var(--gap); }
 .row-line { display: flex; align-items: center; gap: var(--gap); min-width: 0; }
 .row-line.wrap { flex-wrap: wrap; }
 .row-line .grow, .grow { flex: 1; min-width: 0; }
@@ -214,9 +218,11 @@ a { color: var(--text); }
 /* An icon is 11 + 11 x the text size: it carries its own 22 px text size, so a phone's larger text grows it by half as much as words (22, then 33 at 200%). */
 .icon { display: inline-block; font-size: 22px; width: calc(11px + 0.5em); height: calc(11px + 0.5em); flex: 0 0 auto; vertical-align: middle; }
 /* A select draws the kit's down arrow in place of the browser's. */
-.select-wrap { position: relative; display: block; }
-.select-wrap > select { appearance: none; padding-right: 48px; }
-.select-wrap > .icon { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); pointer-events: none; }
+.select-wrap { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); }
+.select-wrap > select { appearance: none; padding-right: 48px; grid-area: 1 / 1; }
+.select-wrap > .icon { grid-area: 1 / 1 / 2 / 2; position: absolute; right: 12px; top: 50%; transform: translateY(-50%); pointer-events: none; }
+/* The whole of a choice too long for its box. */
+.select-whole[data-select-whole] { grid-area: 2 / 1; overflow-wrap: anywhere; }
 .chip-hit { display: inline-flex; align-items: center; min-height: 44px; padding: 0; border: 0; background: transparent; color: inherit; }
 button.chip-hit { cursor: pointer; }
 button.chip-hit:focus-visible { outline: 0; }

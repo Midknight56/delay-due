@@ -30,6 +30,48 @@ class CaseReviewTest {
         assertEquals(Mode.ONLY_IN_CLOUD, core.router.feature("second_reader").mode)
     }
 
+    @Test fun claimLetterDropsTheMarkdownMarks() = runTest {
+        val draft = buildJsonObject {
+            put("subject", "**Claim** for {{BOOKING}}")
+            put("body", "**I request** {{AMOUNT}} under section {{SECTION}}.\n* Delay: *long*\n{{NAME}}")
+        }
+        val world = DebugWorld(backgroundScope, signedIn = true, answers = listOf(
+            FakeAnswer("f6_letter", text = draft.toString(), times = 1),
+            FakeAnswer("f6_letter", text = JsonObject(draft + ("extra" to JsonPrimitive(true))).toString()),
+        ))
+        val core = world.core
+        assertEquals(Mode.PREFER_IN_CLOUD, core.router.feature("f6_letter").mode)
+        assertEquals("cloud_models_heavy", core.modelKeyOf("f6_letter"))
+        core.start()
+        core.answerEligibility(true, "CA")
+        core.setCloudHelp(true)
+        Seed.workspace(core)
+        val workspaceId = core.workspace.value.record!!.id
+        val id = core.createCase(workspaceId)!!
+        val path = "cases/$id"
+        val flight = flight()
+        val read = JsonObject(flight.getValue("device_read").jsonObject + buildJsonObject {
+            put("model", "example")
+            put("at", core.now())
+        })
+        val record = assertNotNull(core.updateCase(workspaceId, id) {
+            JsonObject(it + flight + buildJsonObject {
+                put("device_read", read)
+                put("notice_text", "Crew scheduling error\nBoarding started later.")
+                put("booking_ref", "QXBRTM")
+                put("passenger_names", JsonArray(listOf(JsonPrimitive("Ada Renter"))))
+            })
+        })
+        var shown = ""
+        assertTrue(core.whatGoesUp.deny.findings(Payload("f6_letter", "Call 555-010-2211")).contains("phone"))
+        core.whatGoesUp.presenter = PreviewPresenter { shown = it.text; Decision.SEND }
+        val written = core.writeLetter(workspaceId, record)
+        val letter = fillCaseLetter(record, written.draft)
+        assertEquals("Claim for QXBRTM", letter.subject)
+        assertTrue("I request \$700 under section 19(1).\n• Delay: long\nAda Renter" in letter.body, letter.body)
+        assertFalse('*' in letter.subject + letter.body, letter.subject + letter.body)
+    }
+
     @Test fun claimLetterUsesTheHeavyCloudModels() = runTest {
         val draft = buildJsonObject {
             put("subject", "Claim for {{BOOKING}}")

@@ -29,7 +29,7 @@ class EvidenceRemindersTariffTest {
             feature = TARIFF_FEATURE,
             match = text,
             text = """
-                {"cards":[{"topic":"Receipts","quote":"Keep the receipt.","page":1},
+                {"cards":[{"topic":"**Receipts**","quote":"Keep the receipt.","page":1},
                 {"topic":"Fees","quote":"Pay a fee.","page":2},{"topic":"Heading","quote":"[Page 2]","page":2},
                 {"topic":"","quote":"","page":null}]}
             """.trimIndent(),
@@ -63,6 +63,8 @@ class EvidenceRemindersTariffTest {
         assertEquals("1:3", job.result)
         val card = core.workspace.value.tariffCards().single()
         assertEquals(text, card.caseField("quote"))
+        // A model's markdown marks go from the topic it names; the quote stays the tariff's own words.
+        assertEquals("Receipts", card.caseField("topic"))
         assertEquals("2", card.caseField("page"))
         val call = world.engine.calls.single()
         assertEquals(Mode.ONLY_IN_CLOUD, call.spec.mode)

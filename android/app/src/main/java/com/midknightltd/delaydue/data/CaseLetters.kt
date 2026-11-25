@@ -11,6 +11,7 @@ import com.midknightltd.hybridkit.ai.RunResult
 import com.midknightltd.hybridkit.core.Side
 import com.midknightltd.hybridkit.preview.Decision
 import com.midknightltd.hybridkit.preview.Payload
+import com.midknightltd.hybridkit.text.plainAnswer
 import java.text.NumberFormat
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
@@ -74,7 +75,8 @@ private fun Core.checkedLetter(text: String): LetterDraft? {
     val body = text.trim().replace(openingFence, "").replace(closingFence, "")
     val row = runCatching { Json.parseToJsonElement(body).jsonObject }.getOrNull() ?: return null
     if (!guard.check(LETTER_SCHEMA, row).ok) return null
-    val draft = LetterDraft(row.caseField("subject"), row.caseField("body"))
+    // The model writes markdown; the letter is plain text, so its marks go before it is checked, drawn or sent.
+    val draft = LetterDraft(plainAnswer(row.caseField("subject")), plainAnswer(row.caseField("body")))
     val filled = fillLetter(draft, LetterSlots("Name", "Booking", "Amount", "Section"))
     val checked = LetterDraft(filled.subject, filled.body)
     return draft.takeIf {

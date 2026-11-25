@@ -4,7 +4,7 @@ import { parseDay } from '@shared/logic/calendarDay';
 import { readBooking } from '../ai/caseReads';
 import { app, guarded } from '../app/core';
 import type { CaseRecord } from '../data/cases';
-import { BottomAction, Button, Field, t } from '../ui/parts';
+import { BottomAction, Button, Field, t, Select } from '../ui/parts';
 
 const numberPattern = /^[A-Z0-9]{2,8}$/;
 const times = ['sched_arrival', 'actual_arrival'] as const;
@@ -137,9 +137,9 @@ export function FlightSheet({ record, close }: { record: CaseRecord; close: () =
       <input class="input" id="incident-date" type="date" value={date} onInput={(e) => edit('date', setDate, e.currentTarget.value)} />
     </Field>
     <Field id="incident-type" label={t('flight.type')}>
-      <select class="input" id="incident-type" value={type} onChange={(e) => setType(e.currentTarget.value as typeof type)}>
+      <Select id="incident-type" value={type} onChange={(e) => setType(e.currentTarget.value as typeof type)}>
         <option value="delay">{t('flight.delay')}</option><option value="cancellation">{t('flight.cancellation')}</option>
-      </select>
+      </Select>
     </Field>
     <p class="small flush">{t('flight.destination_time')}</p>
     {times.map((key) => <div class="arrival-fields" key={key}>
@@ -157,14 +157,14 @@ export function FlightSheet({ record, close }: { record: CaseRecord; close: () =
       </Field>
     </div>)}
     <Field id="carrier-size" label={t('flight.size')}>
-      <select class="input" id="carrier-size" value={size} onChange={(e) => setSize(e.currentTarget.value as typeof size)}>
+      <Select id="carrier-size" value={size} onChange={(e) => setSize(e.currentTarget.value as typeof size)}>
         {['unsure', 'large', 'small'].map((value) => <option key={value} value={value}>{t(`flight.${value}`)}</option>)}
-      </select>
+      </Select>
     </Field>
     <Field id="told-before" label={t('flight.told')}>
-      <select class="input" id="told-before" value={told} onChange={(e) => setTold(e.currentTarget.value as typeof told)}>
+      <Select id="told-before" value={told} onChange={(e) => setTold(e.currentTarget.value as typeof told)}>
         {['unsure', '14_or_less', 'over_14'].map((value) => <option key={value} value={value}>{t(`flight.${value}`)}</option>)}
-      </select>
+      </Select>
     </Field>
     <label class="check"><input type="checkbox" checked={refund} onChange={(e) => setRefund(e.currentTarget.checked)} />{t('flight.refund')}</label>
     <Field id="booking-reference" label={t('flight.booking')} hint={hint('booking') || t('flight.private')}>

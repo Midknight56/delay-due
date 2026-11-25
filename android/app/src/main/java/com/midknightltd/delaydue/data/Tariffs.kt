@@ -1,5 +1,6 @@
 package com.midknightltd.delaydue.data
 
+import com.midknightltd.hybridkit.text.plainAnswer
 import com.midknightltd.delaydue.logic.Shared
 import com.midknightltd.delaydue.logic.checkTariffCards
 import com.midknightltd.hybridkit.ai.KitPrompt
@@ -15,10 +16,12 @@ import com.midknightltd.hybridkit.queue.HandlerResult
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
@@ -99,7 +102,13 @@ internal fun Core.registerTariffJobs() {
             return@register HandlerResult.Fail("bad_output")
         }
         if (workspace.value.record?.id != workspaceId || !cloudOpen()) return@register HandlerResult.Fail("bad_request")
-        val (cards, dropped) = checkTariffCards(text, answer, paged)
+        // The topic is the model's own words, shown as a label: its markdown marks go. The quote must stay the tariff's words.
+        val plain = JsonObject(answer + ("cards" to JsonArray(answer.getValue("cards").jsonArray.map { card ->
+            val row = card.jsonObject
+            val topic = row["topic"] as? JsonPrimitive
+            if (topic == null || !topic.isString) row else JsonObject(row + ("topic" to JsonPrimitive(plainAnswer(topic.content))))
+        })))
+        val (cards, dropped) = checkTariffCards(text, plain, paged)
         val rows = cards.mapIndexed { index, card ->
             val id = "${job.id}-$index"
             "cards/$id" to JsonObject(card + mapOf("id" to JsonPrimitive(id), "source_name" to JsonPrimitive(source)))

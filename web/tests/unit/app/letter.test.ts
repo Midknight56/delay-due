@@ -56,6 +56,25 @@ it('sends only the listed facts and fills the claim on this device', async () =>
   }
 });
 
+it('drops the markdown marks from the letter it drafts', async () => {
+  const { app } = core;
+  const asks = answerAsks(core, 'send');
+  app.demo!.scripts.push({ match: 'Write a short, polite claim letter', steps: [{ text: JSON.stringify({
+    subject: '**Claim** for {{BOOKING}}',
+    body: '**I request** {{AMOUNT}} under section {{SECTION}}.\n* Delay: *long*\n{{NAME}}',
+  }) }] });
+  try {
+    const written = await writeLetter(record);
+    expect(written.short).toBe(false);
+    const letter = fillCaseLetter(record, written.draft);
+    expect(letter.subject).toBe('Claim for QXBRTM');
+    expect(letter.body).toContain('I request $700 under section 19(1).\n• Delay: long\nAda Renter');
+    expect(letter.subject + letter.body).not.toContain('*');
+  } finally {
+    asks.stop();
+  }
+});
+
 it('blocks a missing booking code and uses the short letter after a refusal or bad answer', async () => {
   expect(fillCaseLetter({ ...record, booking_ref: null }, null)).toMatchObject({
     canExport: false, unfilledSlots: ['BOOKING'],
