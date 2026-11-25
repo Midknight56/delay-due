@@ -130,7 +130,9 @@ export function createHybrid(o: {
   const guard = schemaGuard;
   const preview = createPreview({
     store: o.kv, ask: o.ask, account: () => o.owner().ownerKey,
-    canRemember: (feature) => feature !== 'second_reader',
+    // The build spec names no "do not ask again" for any feature, and F4 (second reader) is queued: every feature asks
+    // each time, so a saved yes can never send a queued job without the sheet.
+    canRemember: () => false,
     personalCodes, personalValues: o.personalValues,
   });
   const kitLedger = createLedger({ store: createKvLedgerStore(o.kv), now: o.now });
