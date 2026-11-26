@@ -1,7 +1,7 @@
 import { useState } from 'preact/hooks';
 import { delayMinutes } from '@shared/logic/delay';
 import { parseDay } from '@shared/logic/calendarDay';
-import { readBooking } from '../ai/caseReads';
+import { readBookingHere } from '../ai/caseReads';
 import { app, guarded } from '../app/core';
 import type { CaseRecord } from '../data/cases';
 import { BottomAction, Button, Field, t, Select } from '../ui/parts';
@@ -49,11 +49,10 @@ export function FlightSheet({ record, close }: { record: CaseRecord; close: () =
   };
 
   async function usePaste() {
-    const store = app.store;
     setBusy(true);
     try {
-      const value = await readBooking(paste ?? '');
-      if (!value || app.store !== store) return;
+      const value = await readBookingHere(paste ?? '');
+      if (!value) return;
       const fields: string[] = [];
       if (typeof value.flight_no === 'string' && numberPattern.test(value.flight_no)) {
         setFlight(value.flight_no);

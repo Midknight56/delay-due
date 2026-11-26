@@ -68,6 +68,14 @@ export async function readBooking(text: string): Promise<BookingRead | null> {
   return result.ok && result.sourceReported && result.source === 'device' ? result.value ?? null : null;
 }
 
+/** A booking read for the open workspace. A sign up during the read moves the same workspace to the account, so
+ *  only a different workspace drops the answer. */
+export async function readBookingHere(text: string): Promise<BookingRead | null> {
+  const workspace = app.repo.snap().workspace?.id;
+  const value = await readBooking(text);
+  return value && workspace && app.repo.snap().workspace?.id === workspace ? value : null;
+}
+
 export async function readPhoto(attachment: Attachment): Promise<string | null> {
   const result = await app.hybrid.router.runChecked<{ text: string }>('notice_photo', {
     prompt: 'Copy the words from this notice into the JSON field "text". Use only words in the picture.',
