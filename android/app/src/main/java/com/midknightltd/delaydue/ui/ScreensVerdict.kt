@@ -128,21 +128,22 @@ internal fun VerdictSheet(core: Core, workspace: String, record: JsonObject, req
     if (verdict.comparison == "agree") ChipView(S("verdict.agree"), ChipKind.Device)
     val read = verdict.read
     val notice = record.caseField("notice_text").isNotEmpty()
+    val gate by core.gate.state.collectAsState()
+    val checkFailed = gate is com.midknightltd.hybridkit.gate.GateState.CheckFailed
     if (differs) {
         Text(S("verdict.differ"), style = Type.heading)
         ReadWords(device, S("verdict.device"))
         ReadWords(cloud, S("verdict.cloud"))
         if (chosen != null) Text(S("verdict.your_choice", "reason" to classWords(chosen)), style = Type.body)
     } else if (read != null) ReadWords(read)
-    else Text(when {
+    else if (!checkFailed || reason != null || !notice) Text(when {
         reason == "not_stated" || !notice && reason == null -> S("verdict.no_reason")
         reason == null && core.cannotReadHere() -> S(core.cannotReadKey())
         reason == null -> S("verdict.cannot_tell")
         else -> S("verdict.your_choice", "reason" to classWords(reason))
     }, style = Type.body)
-    val gate by core.gate.state.collectAsState()
     if (read == null && reason == null && notice &&
-        (gate is com.midknightltd.hybridkit.gate.GateState.CanDownload || gate is com.midknightltd.hybridkit.gate.GateState.DownloadFailed)) {
+        (checkFailed || gate is com.midknightltd.hybridkit.gate.GateState.CanDownload || gate is com.midknightltd.hybridkit.gate.GateState.DownloadFailed)) {
         ReadModelNotice(core, gate)
     }
     val pick = changing || differs && chosen == null || notice && reason == null && !differs

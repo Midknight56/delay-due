@@ -108,7 +108,7 @@ export function VerdictSheet({ record }: { record: CaseRecord }) {
       <Read read={record.device_read!} label={t('verdict.device')} />
       <Read read={record.cloud_read!} label={t('verdict.cloud')} />
       {record.chosen_class && <p class="flush">{t('verdict.your_choice', { reason: reasonWords(record.chosen_class) })}</p>}
-    </div> : read ? <Read read={read} /> : <p class="flush">{reason
+    </div> : read ? <Read read={read} /> : !reason && record.notice_text && gate.kind === 'error' && gate.reason === 'check_failed' ? null : <p class="flush">{reason
       ? reason === 'not_stated' ? t('verdict.no_reason') : t('verdict.your_choice', { reason: reasonWords(reason) })
       : record.notice_text ? t(cannotReadHere() ? cannotReadKey() : 'verdict.cannot_tell') : t('verdict.no_reason')}</p>}
     {!read && !reason && record.notice_text && (gate.kind === 'downloadable' || gate.kind === 'error') &&

@@ -115,7 +115,7 @@ private fun ShellContent(
                 is Screen.Case -> CaseScreen(core, ws, currentScreen, nav)
                 Screen.RulePack -> RulePackScreen(core, nav)
                 is Screen.TariffCard -> TariffCardScreen(ws.domainRecords["cards/${currentScreen.id}"], nav)
-                is Screen.GateScreen -> ScreensModel(core = core, onBack = { nav.back() })
+                is Screen.GateScreen -> ScreensModel(core = core, onType = { nav.to(Screen.Main()) }, onBack = { nav.back() })
                 is Screen.WhatGoesUpScreen -> ScreensWhatGoesUp(core = core, onBack = { nav.back() }, ask = currentScreen.ask)
                 is Screen.LedgerScreen -> ScreensLedger(core = core, onBack = { nav.back() })
                 is Screen.AboutScreen -> ScreensAbout(onBack = { nav.back() })

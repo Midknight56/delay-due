@@ -1,6 +1,6 @@
 // The "model missing" card (3a) and the waiting card for a used up cloud limit.
 import { t, Button } from './parts';
-import { useApp, cloudOpen } from '../app/core';
+import { app, useApp, cloudOpen } from '../app/core';
 import { time } from '../app/format';
 import { waitMessageKey } from './waitMessage';
 
@@ -16,12 +16,14 @@ export function ModelMissing({ onType, onCloud }: { onType?: () => void; onCloud
   const s = useApp();
   // Downloading shows the bar under the top bar instead (3a); manual work stays available.
   if (s.gate.kind === 'available' || s.gate.kind === 'downloading') return null;
+  const checkFailed = s.gate.kind === 'error' && s.gate.reason === 'check_failed';
   const cloud = !!onCloud && s.online && cloudOpen();
   return (
     <div class="card" data-state="model-missing">
-      <strong>{t('gate.missing')}</strong>
-      <span class="small">{gateReason(s.gate.kind)}</span>
-      {(onType || cloud) && <div class="row-btns">
+      <strong>{t(checkFailed ? 'gate.check_failed' : 'gate.missing')}</strong>
+      {!checkFailed && <span class="small">{gateReason(s.gate.kind)}</span>}
+      {(checkFailed || onType || cloud) && <div class="row-btns">
+        {checkFailed && <Button onClick={() => void app.hybrid.gate.refresh()}>{t('gate.check')}</Button>}
         {onType && <Button onClick={onType}>{t('gate.type_it')}</Button>}
         {cloud && <Button onClick={onCloud}>{t('gate.use_cloud')}</Button>}
       </div>}
@@ -44,7 +46,7 @@ export function ReadModelNotice({ gate, onGet }: {
   if (gate.kind === 'available') return null;
   const words = gate.kind === 'downloading'
     ? t('gate.downloading', { pct: Math.round(gate.progress * 100) })
-    : gateReason(gate.kind);
+    : gate.kind === 'error' && gate.reason === 'check_failed' ? t('gate.check_failed') : gateReason(gate.kind);
   return <div class="stack-s">
     <p class="small flush" role="status">{words}</p>
     {gate.kind === 'downloadable' && <Button onClick={onGet}>{t('gate.get')}</Button>}

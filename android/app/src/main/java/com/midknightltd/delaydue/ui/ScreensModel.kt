@@ -36,6 +36,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun ScreensModel(
     core: Core,
+    onType: (() -> Unit)? = null,
     onBack: () -> Unit,
 ) {
     val gate by core.gate.state.collectAsState()
@@ -70,7 +71,7 @@ fun ScreensModel(
 
             when (gate) {
                 is GateState.CanDownload -> ActionButton(text = S("gate.get"), primary = true, onClick = { scope.launch { core.telemetry.log("model_get_start", mapOf("platform" to "android")); core.gate.download(); core.telemetry.log("model_get_end", mapOf("platform" to "android", "ok" to if (core.gate.state.value is GateState.Ready) "1" else "0")) } })
-                is GateState.DownloadFailed, GateState.Missing -> {
+                is GateState.DownloadFailed, is GateState.CheckFailed, GateState.Missing -> {
                     ActionButton(text = S("gate.check"), primary = false, onClick = {
                         stillNone = false
                         scope.launch {
@@ -79,7 +80,8 @@ fun ScreensModel(
                             stillNone = now is GateState.Missing || now is GateState.DownloadFailed
                         }
                     })
-                    if (stillNone) Text(text = S("gate.still_none"), style = AppType.small, color = AppTheme.pal.secondText, modifier = Modifier.testTag("gate-still-none").semantics { liveRegion = LiveRegionMode.Polite })
+                    if (gate is GateState.CheckFailed) ActionButton(S("gate.type_it"), onClick = onType ?: onBack)
+                    if (stillNone && gate !is GateState.CheckFailed) Text(text = S("gate.still_none"), style = AppType.small, color = AppTheme.pal.secondText, modifier = Modifier.testTag("gate-still-none").semantics { liveRegion = LiveRegionMode.Polite })
                 }
                 else -> Unit
             }
@@ -141,5 +143,5 @@ internal fun gateWord(g: GateState): String? = when (g) {
     is GateState.CanDownload -> "downloadable"
     is GateState.Downloading -> "downloading"
     is GateState.Ready -> "available"
-    is GateState.DownloadFailed -> "error"
+    is GateState.DownloadFailed, is GateState.CheckFailed -> "error"
 }

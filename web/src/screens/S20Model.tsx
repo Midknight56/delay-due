@@ -14,6 +14,7 @@ const WORDS: Record<string, string> = { no_api: 'gate.no_api', unavailable: 'gat
 export function ModelScreen() {
   const s = useApp();
   const g = s.gate;
+  const checkFailed = g.kind === 'error' && g.reason === 'check_failed';
   const [help, setHelp] = useState(false);
   const [out, setOut] = useState<{ text: string; side: 'device' | 'cloud' | 'unknown'; ms: number } | { error: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -22,7 +23,7 @@ export function ModelScreen() {
   const checkAgain = async () => {
     setStillNone(false);
     const st = await app.hybrid.gate.refresh();
-    setStillNone(st.kind === 'no_api' || st.kind === 'unavailable' || st.kind === 'error');
+    setStillNone(st.kind === 'no_api' || st.kind === 'unavailable' || (st.kind === 'error' && st.reason !== 'check_failed'));
   };
   useEffect(() => { app.telemetry.log('model_state', { platform: 'web', state: g.kind }); }, [g.kind]);
   const pct = g.kind === 'downloading' ? Math.round(g.progress * 100) : 0;
@@ -48,15 +49,16 @@ export function ModelScreen() {
     <section data-screen="S20" class="stack">
       <ScreenHead title={t('more.model')} back={() => go('more')} />
       <div class="card" data-gate={g.kind}>
-        <strong id="gate-words">{t(WORDS[g.kind] ?? 'gate.error', { pct })}</strong>
+        <strong id="gate-words">{t(checkFailed ? 'gate.check_failed' : WORDS[g.kind] ?? 'gate.error', { pct })}</strong>
         {g.kind === 'downloading' && <div class="bar" role="progressbar" aria-labelledby="gate-words" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><span style={{ '--fill': `${pct}%` }} /></div>}
         {g.kind === 'no_api' && <Button onClick={() => setHelp(true)}>{t('gate.how')}</Button>}
         {g.kind === 'unavailable' && <ModelMissing />}
         {g.kind === 'downloadable' && <Button kind="main" onClick={get}>{t('gate.get')}</Button>}
         {(g.kind === 'no_api' || g.kind === 'unavailable' || g.kind === 'error') && <Button onClick={checkAgain}>{t('gate.check')}</Button>}
+        {checkFailed && <Button onClick={() => go('home')}>{t('gate.type_it')}</Button>}
         {/* Read out by screen readers: the region is always there, so a new line in it is announced. */}
-        <p class="sr-only" role="status" data-live="gate-check">{stillNone && (g.kind === 'no_api' || g.kind === 'unavailable' || g.kind === 'error') ? t('gate.still_none') : ''}</p>
-        {stillNone && (g.kind === 'no_api' || g.kind === 'unavailable' || g.kind === 'error') && <p class="small flush" aria-hidden="true" data-line="still-none">{t('gate.still_none')}</p>}
+        <p class="sr-only" role="status" data-live="gate-check">{stillNone && !checkFailed && (g.kind === 'no_api' || g.kind === 'unavailable' || g.kind === 'error') ? t('gate.still_none') : ''}</p>
+        {stillNone && !checkFailed && (g.kind === 'no_api' || g.kind === 'unavailable' || g.kind === 'error') && <p class="small flush" aria-hidden="true" data-line="still-none">{t('gate.still_none')}</p>}
         {g.kind === 'available' && <Button kind="main" disabled={busy} onClick={() => tryIt()}>{t('gate.try')}</Button>}
         {s.online && cloudOpen() && <Button disabled={busy} onClick={() => tryIt(true)}>{t('gate.try_cloud')}</Button>}
       </div>

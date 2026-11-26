@@ -1,4 +1,5 @@
 {
+  "gate.check_failed": "Could not check the model. Try again.",
   "tab.home": "Home",
   "tab.more": "More",
   "chip.device": "On this device",

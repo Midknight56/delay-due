@@ -99,7 +99,7 @@ internal fun FlightSheet(core: Core, workspace: String, record: JsonObject, onSa
             busy = true
             scope.launch {
                 try {
-                    if (gate is GateState.CanDownload || gate is GateState.Downloading || gate is GateState.DownloadFailed) {
+                    if (gate is GateState.CanDownload || gate is GateState.Downloading || gate is GateState.DownloadFailed || gate is GateState.CheckFailed) {
                         noModel = true
                         return@launch
                     }
