@@ -50,6 +50,11 @@ public struct SchemaGuard: Sendable {
 
   public func isValid(_ value: JSONValue) -> Bool { validate(value).isEmpty }
 
+  public func isValid(json data: Data) -> Bool {
+    guard let value = try? JSONValue(data: data) else { return false }
+    return isValid(value)
+  }
+
   /// Checks a typed answer by turning it into plain JSON first.
   public func validate<T: Generable>(_ value: T) -> [SchemaIssue] {
     do {
@@ -198,9 +203,20 @@ public struct SchemaGuard: Sendable {
         issues.append(SchemaIssue(path: path, message: "does not match \(pattern)"))
       }
     }
-    if let format = s["format"]?.stringValue, format == "date" || format == "date-time",
-       !Self.matchesDateFormat(text, format: format) {
+    if let format = s["format"]?.stringValue, !Self.matchesFormat(text, format: format) {
       issues.append(SchemaIssue(path: path, message: "must be a \(format)"))
+    }
+  }
+
+  private static func matchesFormat(_ text: String, format: String) -> Bool {
+    switch format {
+    case "date", "date-time":
+      return matchesDateFormat(text, format: format)
+    case "uuid":
+      let pattern = #/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}/#
+      return text.wholeMatch(of: pattern) != nil
+    default:
+      return true
     }
   }
 
