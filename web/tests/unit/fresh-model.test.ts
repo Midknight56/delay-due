@@ -17,7 +17,8 @@ afterEach(() => render(null, root));
 it.each([
   ['downloadable', 'Get the model'],
   ['downloading', 'Getting the model'],
-  ['unavailable', 'This computer cannot run the on device model.'],
+  ['unavailable', 'Type or paste the words'],
+  ['no_api', 'Type or paste the words'],
   ['error', 'The on device model did not start.'],
 ])('shows the %s model state when Photo is pressed', async (kind, words) => {
   state.gate.kind = kind!;
@@ -39,5 +40,5 @@ it('explains when the browser model cannot read images', async () => {
   await act(() => render(h(WordsSheet, { record: { notice_text: '' } as CaseRecord, showVerdict: vi.fn() }), root));
   await act(() => [...root.querySelectorAll('button')].find((button) => button.textContent === 'Photo')!.click());
   expect(check).toHaveBeenCalledWith(['text', 'image'], expect.any(AbortSignal));
-  expect(root.textContent).toContain('This computer cannot run the on device model.');
+  expect(root.textContent).toContain('Type or paste the words');
 });

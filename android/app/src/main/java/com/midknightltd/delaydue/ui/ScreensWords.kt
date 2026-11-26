@@ -94,7 +94,11 @@ internal fun WordsSheet(core: Core, workspace: String, record: JsonObject, showV
         QuietButton(S("words.photo"), enabled = !busy, onClick = {
             scope.launch {
                 message = ""
-                noModel = (if (gate == GateState.Checking) core.gate.refresh() else gate) !is GateState.Ready
+                val checked = when (gate) {
+                    GateState.Checking, GateState.Missing, is GateState.Ready -> core.gate.refresh()
+                    else -> gate
+                }
+                noModel = checked !is GateState.Ready
                 if (!noModel && runCatching {
                         photo.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                     }.isFailure) message = "words.no_photo"
@@ -103,12 +107,16 @@ internal fun WordsSheet(core: Core, workspace: String, record: JsonObject, showV
     }
     HintField(S("words.text"), "", words, { if (!busy) words = it.take(4000) }, modifier = Modifier.focusRequester(focus))
     Text(S("words.review"), style = Type.small)
-    if (noModel) ReadModelNotice(core, gate)
+    if (noModel) {
+        if (gate == GateState.Missing) Text(S("words.no_photo"), style = Type.small)
+        else ReadModelNotice(core, gate)
+    }
     if (message.isNotEmpty()) Text(S(message), style = Type.small)
     if (busy) Text(S("common.reading"), style = Type.bodyBold)
     Pinned {
         ActionButton(S("words.confirm"), primary = true, enabled = !busy && (words.isNotBlank() || previous.isNotEmpty()), onClick = {
             busy = true
+            noModel = false
             message = ""
             scope.launch {
                 try {

@@ -40,6 +40,7 @@ export function FlightSheet({ record, close }: { record: CaseRecord; close: () =
   const [names, setNames] = useState((record.passenger_names ?? []).join('\n'));
   const [paste, setPaste] = useState<string | null>(null);
   const { gate } = useApp();
+  const modelNotice = gate.kind === 'downloadable' || gate.kind === 'downloading' || gate.kind === 'error';
   const [showModel, setShowModel] = useState(false);
   const [pasteTimedOut, setPasteTimedOut] = useState(false);
   const [fromPaste, setFromPaste] = useState<string[]>([]);
@@ -52,7 +53,7 @@ export function FlightSheet({ record, close }: { record: CaseRecord; close: () =
   };
 
   async function usePaste() {
-    if (gate.kind !== 'available') {
+    if (modelNotice) {
       setShowModel(true);
       return;
     }
@@ -125,15 +126,16 @@ export function FlightSheet({ record, close }: { record: CaseRecord; close: () =
 
   return <form class="stack" onSubmit={(event) => { event.preventDefault(); void save(); }}>
     <div class="row-btns">
-      <Button disabled={busy} onClick={() => {
+      <Button disabled={busy} onClick={async () => {
         setPasteTimedOut(false);
         // Booking paste is read only on this device (it holds the booking code and names), so with no on device
         // model there is no cloud fallback: say why and leave the fields to type.
-        setShowModel(gate.kind !== 'available');
-        if (gate.kind === 'available') setPaste(paste === null ? '' : null);
+        const checked = modelNotice ? gate : await app.hybrid.gate.refresh();
+        setShowModel(checked.kind !== 'available');
+        if (checked.kind === 'available') setPaste(paste === null ? '' : null);
       }}>{t('flight.paste')}</Button>
     </div>
-    {showModel && (gate.kind === 'unavailable' ? <p class="small flush">{t('flight.no_model')}</p>
+    {showModel && (gate.kind === 'unavailable' || gate.kind === 'no_api' ? <p class="small flush">{t('flight.no_model')}</p>
       : <ReadModelNotice gate={gate} onGet={() => {
         if (gate.kind === 'error') void app.hybrid.gate.refresh();
         else void app.hybrid.gate.get();

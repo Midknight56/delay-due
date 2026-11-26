@@ -79,7 +79,11 @@ internal fun FlightSheet(core: Core, workspace: String, record: JsonObject, onSa
         scope.launch {
             // Booking paste is read only on this device (it holds the booking code and names), so with no on device
             // model there is no cloud fallback: say why and leave the fields to type.
-            val ready = (if (gate == GateState.Checking) core.gate.refresh() else gate) is GateState.Ready
+            val checked = when (gate) {
+                GateState.Checking, GateState.Missing, is GateState.Ready -> core.gate.refresh()
+                else -> gate
+            }
+            val ready = checked is GateState.Ready
             noModel = !ready
             if (ready) paste = if (paste == null) "" else null
         }
@@ -95,7 +99,7 @@ internal fun FlightSheet(core: Core, workspace: String, record: JsonObject, onSa
             busy = true
             scope.launch {
                 try {
-                    if (gate !is GateState.Ready) {
+                    if (gate is GateState.CanDownload || gate is GateState.Downloading || gate is GateState.DownloadFailed) {
                         noModel = true
                         return@launch
                     }

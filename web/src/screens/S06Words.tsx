@@ -6,10 +6,15 @@ import { app, useApp } from '../app/core';
 import type { CaseRecord } from '../data/cases';
 import { BottomAction, Button, Field, Reading, t } from '../ui/parts';
 
+function chromePhoto() {
+  return app.state.fake || /\bChrome\//.test(navigator.userAgent) && !/\b(?:Edg|OPR)\//.test(navigator.userAgent);
+}
+
 export function WordsSheet({ record, showVerdict }: { record: CaseRecord; showVerdict: () => void }) {
   const { gate } = useApp();
   const [checked, setChecked] = useState<GateState>();
   const photoGate = gate.kind === 'available' ? checked : gate;
+  const unavailable = photoGate?.kind === 'unavailable' || photoGate?.kind === 'no_api';
   const [model, setModel] = useState(false);
   const [words, setWords] = useState(record.notice_text);
   const [busy, setBusy] = useState(false);
@@ -66,7 +71,7 @@ export function WordsSheet({ record, showVerdict }: { record: CaseRecord; showVe
         } catch { setMessage(t('words.paste_hint')); }
       }}>{t('words.paste')}</Button>
       <Button disabled={busy} onClick={() => field.current?.focus()}>{t('words.type')}</Button>
-      <>
+      {(!unavailable || chromePhoto()) && <>
         <Button disabled={busy} onClick={() => {
           setMessage('');
           setModel(photoGate?.kind !== 'available');
@@ -78,13 +83,14 @@ export function WordsSheet({ record, showVerdict }: { record: CaseRecord; showVe
           if (file && ['image/jpeg', 'image/png'].includes(file.type) && file.size && file.size <= 10_000_000) void photo(file);
           else if (file) setMessage(t('words.no_photo'));
         }} />
-      </>
+      </>}
     </div>
     <Field id="notice-text" label={t('words.text')} hint={t('words.review')}>
       <textarea ref={field} class="input" id="notice-text" maxLength={4000} value={words} disabled={busy}
         onInput={(e) => setWords(e.currentTarget.value)} />
     </Field>
-    {model && (photoGate ? <ReadModelNotice gate={photoGate} onGet={() => void getModel()} />
+    {model && (unavailable ? <p class="small flush" role="status">{t('words.no_photo')}</p>
+      : photoGate ? <ReadModelNotice gate={photoGate} onGet={() => void getModel()} />
       : <p class="small flush" role="status">{t('gate.bar_start')}</p>)}
     {message && <p class="small flush" role="status">{message}</p>}
     {busy && <Reading />}
