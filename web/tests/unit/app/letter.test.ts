@@ -112,3 +112,19 @@ it('syncs the sent date without any of the filled letter', async () => {
   expect(synced).toMatchObject({ sent_on: '2026-11-24', state: 'sent' });
   expect(JSON.stringify(synced)).not.toMatch(/Ada Renter|QXBRTM|I request|Claim for/);
 });
+
+it.each([
+  ['a clean draft', 'Under the Canada Air Passenger Protection Regulations I request {{AMOUNT}} under section {{SECTION}}.\n{{NAME}}', false],
+  ['a fact name', 'According to the pack_name Canada Air Passenger Protection Regulations I request {{AMOUNT}} under section {{SECTION}}.\n{{NAME}}', true],
+])('letter check with %s', async (_name, body, short) => {
+  // Seen in the 25 Nov film: "According to the pack_name Canada Air Passenger Protection Regulations".
+  const asks = answerAsks(core, 'send');
+  core.app.demo!.scripts.push({ match: 'Write a short, polite claim letter', steps: [{ text: JSON.stringify({
+    subject: 'Claim for {{BOOKING}}', body,
+  }) }] });
+  try {
+    expect((await writeLetter(record)).short).toBe(short);
+  } finally {
+    asks.stop();
+  }
+});

@@ -72,6 +72,40 @@ class CaseReviewTest {
         assertFalse('*' in letter.subject + letter.body, letter.subject + letter.body)
     }
 
+    // Seen in the 25 Nov film: "According to the pack_name Canada Air Passenger Protection Regulations".
+    @Test fun claimLetterThatCopiesAFactNameIsTheShortLetter() = runTest {
+        val draft = buildJsonObject {
+            put("subject", "Claim for {{BOOKING}}")
+            put("body", "According to the pack_name Canada Air Passenger Protection Regulations I request {{AMOUNT}} under section {{SECTION}}.\n{{NAME}}")
+        }
+        val world = DebugWorld(backgroundScope, signedIn = true, answers = listOf(
+            FakeAnswer("f6_letter", text = draft.toString()),
+        ))
+        val core = world.core
+        core.start()
+        core.answerEligibility(true, "CA")
+        core.setCloudHelp(true)
+        Seed.workspace(core)
+        val workspaceId = core.workspace.value.record!!.id
+        val id = core.createCase(workspaceId)!!
+        val flight = flight()
+        val read = JsonObject(flight.getValue("device_read").jsonObject + buildJsonObject {
+            put("model", "example")
+            put("at", core.now())
+        })
+        val record = assertNotNull(core.updateCase(workspaceId, id) {
+            JsonObject(it + flight + buildJsonObject {
+                put("device_read", read)
+                put("notice_text", "Crew scheduling error\nBoarding started later.")
+                put("booking_ref", "QXBRTM")
+                put("passenger_names", JsonArray(listOf(JsonPrimitive("Ada Renter"))))
+            })
+        })
+        core.whatGoesUp.presenter = PreviewPresenter { Decision.SEND }
+        assertEquals(WrittenLetter(null, true), core.writeLetter(workspaceId, record))
+        assertEquals(1, world.engine.calls.size)
+    }
+
     @Test fun claimLetterUsesTheHeavyCloudModels() = runTest {
         val draft = buildJsonObject {
             put("subject", "Claim for {{BOOKING}}")

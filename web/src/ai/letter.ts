@@ -44,7 +44,10 @@ export function letterExportable(letter: LetterDraft) {
   return !!(letter.subject.trim() && letter.body.trim()) && noLetterSlots(letter);
 }
 
-export type WrittenLetter = { draft: LetterDraft | null; short: boolean };
+/** A fact's own name (pack_name, flight_no) copied into the letter. No real letter has a word with an underscore. */
+const factName = /\b[a-z]+_[a-z_]+\b/i;
+
+export type WrittenLetter ={ draft: LetterDraft | null; short: boolean };
 
 export async function writeLetter(record: CaseRecord, signal?: AbortSignal): Promise<WrittenLetter> {
   const { hybrid, store } = app;
@@ -64,8 +67,9 @@ export async function writeLetter(record: CaseRecord, signal?: AbortSignal): Pro
     // The letter is shown and sent as written: a model's markdown marks go, so what is drawn is what is sent.
     const value: LetterDraft = { subject: plainAnswer(answer.value.subject), body: plainAnswer(answer.value.body) };
     const checked = fillLetter(value, { NAME: 'Name', BOOKING: 'Booking', AMOUNT: 'Amount', SECTION: 'Section' });
+    const text = checked.subject + '\n' + checked.body;
     if (!checked.canExport || !letterExportable(checked) ||
-      /\p{L}\s*[\u2010-\u2015-]\s*\p{L}/u.test(checked.subject + '\n' + checked.body)) return short;
+      /\p{L}\s*[\u2010-\u2015-]\s*\p{L}/u.test(text) || factName.test(text)) return short;
     return { draft: value, short: false };
   } catch {
     return short;

@@ -67,6 +67,9 @@ internal fun LetterDraft.canExportLetter() = subject.isNotBlank() && body.isNotB
 
 private val wordDash = Regex("""\p{L}\s*[\u2010-\u2015-]\s*\p{L}""")
 
+// A fact's own name (pack_name, flight_no) copied into the letter. No real letter has a word with an underscore.
+private val factName = Regex("""\b[A-Za-z]+_[A-Za-z_]+\b""")
+
 private fun Core.checkedLetter(text: String): LetterDraft? {
     val row = guard.shape(LETTER_SCHEMA, text) as? JsonObject ?: return null
     if (!guard.check(LETTER_SCHEMA, row).ok) return null
@@ -75,7 +78,8 @@ private fun Core.checkedLetter(text: String): LetterDraft? {
     val filled = fillLetter(draft, LetterSlots("Name", "Booking", "Amount", "Section"))
     val checked = LetterDraft(filled.subject, filled.body)
     return draft.takeIf {
-        filled.canExport && checked.canExportLetter() && !wordDash.containsMatchIn(checked.subject + "\n" + checked.body)
+        val words = checked.subject + "\n" + checked.body
+        filled.canExport && checked.canExportLetter() && !wordDash.containsMatchIn(words) && !factName.containsMatchIn(words)
     }
 }
 
