@@ -14,13 +14,19 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
+import com.midknightltd.delaydue.data.BOOKING_PASTE
 import com.midknightltd.delaydue.debug.DebugWorld
+import com.midknightltd.delaydue.debug.FakeDeviceControl
 import com.midknightltd.delaydue.logic.TestShared
+import com.midknightltd.hybridkit.fake.FakeAnswer
+import com.midknightltd.hybridkit.fake.FakeWorld
+import com.midknightltd.hybridkit.gate.DeviceStatus
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -230,6 +236,23 @@ class DelayCasesTest {
         rule.onNodeWithText("Flight number").assertExists()
     }
 
+    @Test fun bookingTimeoutShowsWhyAndLeavesTheFieldsToType() {
+        val world = DebugWorld(scope, online = false,
+            device = FakeDeviceControl(DeviceStatus.AVAILABLE),
+            world = FakeWorld(deviceAvailable = true),
+            answers = listOf(FakeAnswer(BOOKING_PASTE, error = "timeout")),
+        )
+        openCase(world)
+        rule.onNode(hasText("Flight") and hasClickAction()).performScrollTo().performClick()
+        rule.onNodeWithText("Paste booking").performScrollTo().performClick()
+        rule.onNodeWithContentDescription("Booking text").performScrollTo().performTextReplacement("Flight ZZ456")
+        rule.onNodeWithText("Read paste").performScrollTo().performClick()
+
+        rule.onNodeWithText("This device could not read it. Try again or type it.").assertExists()
+        rule.onNodeWithContentDescription("Flight number").performScrollTo().performTextReplacement("ZZ123")
+        rule.onNodeWithText("ZZ123").assertExists()
+    }
+
     // A chosen chip shows a drawn check mark, not a letter in its words; the screen reader hears "Delay, selected".
     @Test fun aChosenChipShowsACheckMarkNotALetter() {
         openCase()
@@ -243,8 +266,7 @@ class DelayCasesTest {
         assertTrue(rule.onAllNodesWithText("v  ", substring = true).fetchSemanticsNodes().isEmpty())
     }
 
-    private fun openCase(): DebugWorld {
-        val world = DebugWorld(scope, online = false)
+    private fun openCase(world: DebugWorld = DebugWorld(scope, online = false)): DebugWorld {
         Seed.workspace(world.core)
         rule.setContent { DelayDueApp(world.core) }
         rule.onNodeWithText("New delay").performClick()

@@ -70,7 +70,9 @@ internal fun FlightSheet(core: Core, workspace: String, record: JsonObject, onSa
     }
 
     var noModel by rememberSaveable { mutableStateOf(false) }
+    var pasteTimedOut by rememberSaveable { mutableStateOf(false) }
     QuietButton(S("flight.paste"), enabled = !busy, onClick = {
+        pasteTimedOut = false
         scope.launch {
             // Booking paste is read only on this device (it holds the booking code and names), so with no on device
             // model there is no cloud fallback: say why and leave the fields to type.
@@ -80,13 +82,14 @@ internal fun FlightSheet(core: Core, workspace: String, record: JsonObject, onSa
         }
     })
     if (noModel) Text(S("flight.no_model"), style = Type.small)
+    if (pasteTimedOut) ErrorLine(S("flight.read_timeout"))
     paste?.let { text ->
         HintField(S("flight.paste_label"), "", text, { paste = it.take(2000) })
         ActionButton(S("flight.read_paste"), primary = false, enabled = !busy && text.isNotBlank(), onClick = {
             busy = true
             scope.launch {
                 try {
-                    core.readBooking(text)?.let { fields ->
+                    core.readBooking(text, onTimeout = { pasteTimedOut = true })?.let { fields ->
                         fields.caseText("flight_no")?.takeIf(numberPattern::matches)?.let { flight = it; source("number") }
                         fields.caseText("date")?.takeIf { parseDay(it) != null }
                             ?.let { date = it; source("date") }

@@ -39,6 +39,7 @@ export function FlightSheet({ record, close }: { record: CaseRecord; close: () =
   const [names, setNames] = useState((record.passenger_names ?? []).join('\n'));
   const [paste, setPaste] = useState<string | null>(null);
   const [noModel, setNoModel] = useState(false);
+  const [pasteTimedOut, setPasteTimedOut] = useState(false);
   const [fromPaste, setFromPaste] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -52,6 +53,10 @@ export function FlightSheet({ record, close }: { record: CaseRecord; close: () =
     setBusy(true);
     try {
       const value = await readBookingHere(paste ?? '');
+      if (value === 'timeout') {
+        setPasteTimedOut(true);
+        return;
+      }
       if (!value) return;
       const fields: string[] = [];
       if (typeof value.flight_no === 'string' && numberPattern.test(value.flight_no)) {
@@ -115,6 +120,7 @@ export function FlightSheet({ record, close }: { record: CaseRecord; close: () =
   return <form class="stack" onSubmit={(event) => { event.preventDefault(); void save(); }}>
     <div class="row-btns">
       <Button disabled={busy} onClick={async () => {
+        setPasteTimedOut(false);
         // Booking paste is read only on this device (it holds the booking code and names), so with no on device
         // model there is no cloud fallback: say why and leave the fields to type.
         const ready = await app.hybrid.gate.check(['text']);
@@ -123,6 +129,7 @@ export function FlightSheet({ record, close }: { record: CaseRecord; close: () =
       }}>{t('flight.paste')}</Button>
     </div>
     {noModel && <p class="small flush">{t('flight.no_model')}</p>}
+    {pasteTimedOut && <p class="err" role="alert">{t('flight.read_timeout')}</p>}
     {paste !== null && <>
       <Field id="booking-paste" label={t('flight.paste_label')}>
         <textarea class="input" id="booking-paste" maxLength={2000} value={paste} onInput={(e) => setPaste(e.currentTarget.value)} />

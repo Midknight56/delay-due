@@ -57,17 +57,18 @@ export interface BookingRead {
   names?: unknown;
 }
 
-export async function readBooking(text: string): Promise<BookingRead | null> {
+async function readBooking(text: string): Promise<BookingRead | 'timeout' | null> {
   const result = await app.hybrid.router.runChecked<BookingRead>('booking_paste', {
     prompt: 'Copy only fields present as JSON: flight_no, date (YYYY-MM-DD), sched_arrival (with offset), booking_ref, names (an array of strings). Leave missing fields empty.\n\n' + text.slice(0, 2000),
   }, { check: (value) => value && typeof value === 'object' && !Array.isArray(value)
     ? { ok: true } : { ok: false, reason: 'Expected booking fields.' } });
-  return result.ok && result.sourceReported && result.source === 'device' ? result.value ?? null : null;
+  if (!result.ok) return result.failure === 'timeout' ? 'timeout' : null;
+  return result.sourceReported && result.source === 'device' ? result.value ?? null : null;
 }
 
 /** A booking read for the open workspace. A sign up during the read moves the same workspace to the account, so
  *  only a different workspace drops the answer. */
-export async function readBookingHere(text: string): Promise<BookingRead | null> {
+export async function readBookingHere(text: string): Promise<BookingRead | 'timeout' | null> {
   const workspace = app.repo.snap().workspace?.id;
   const value = await readBooking(text);
   return value && workspace && app.repo.snap().workspace?.id === workspace ? value : null;

@@ -2,6 +2,7 @@
 import { t, Button } from './parts';
 import { useApp, cloudOpen } from '../app/core';
 import { time } from '../app/format';
+import { waitMessageKey } from './waitMessage';
 
 export function gateReason(kind: string): string {
   if (kind === 'no_api') return t('gate.no_api');
@@ -30,7 +31,8 @@ export function ModelMissing({ onType, onCloud }: { onType?: () => void; onCloud
 
 export function WaitCard({ next, saved }: { next?: number; saved?: boolean }) {
   const s = useApp();
-  if (!s.online) return <div class="card wait" data-state="no-signal">{t('wait.signal')}</div>;
+  const wait = waitMessageKey(s.online, s.account !== 'none');
+  if (wait) return <div class="card wait" data-state="no-signal">{t(wait)}</div>;
   const at = time(next ?? Date.now() + 3_600_000);
   return <div class="card wait" data-state="wait-cloud">{saved ? t('wait.cloud_saved', { time: at }) : t('wait.cloud', { time: at })}</div>;
 }

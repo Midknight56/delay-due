@@ -40,6 +40,7 @@
   "flight.paste_label": "Booking text",
   "flight.paste_source": "Read from your paste",
   "flight.read_paste": "Read paste",
+  "flight.read_timeout": "This device could not read it. Try again or type it.",
   "flight.number": "Flight number",
   "flight.date": "Incident date",
   "flight.type": "Incident type",

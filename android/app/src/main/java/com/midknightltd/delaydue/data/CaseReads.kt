@@ -101,10 +101,12 @@ internal suspend fun Core.confirmNotice(workspace: String, id: String, raw: Stri
     return true
 }
 
-internal suspend fun Core.readBooking(text: String): JsonObject? {
+internal suspend fun Core.readBooking(text: String, onTimeout: () -> Unit = {}): JsonObject? {
     val result = router.text(BOOKING_PASTE, KitPrompt(
         "Copy only fields present as JSON: flight_no, date (YYYY-MM-DD), sched_arrival (with offset), booking_ref, names (an array of strings). Leave missing fields empty.\n\n" + text.take(2000),
-    ), Side.DEVICE) as? RunResult.Ok ?: return null
+    ), Side.DEVICE)
+    if (result is RunResult.Failed && result.failure.kind == FailureKind.TIMEOUT) onTimeout()
+    if (result !is RunResult.Ok) return null
     return (guard.shape(BOOKING_SCHEMA, result.reply.value) as? JsonObject)?.takeIf {
         result.reply.side == Side.DEVICE && guard.check(BOOKING_SCHEMA, it).ok
     }
