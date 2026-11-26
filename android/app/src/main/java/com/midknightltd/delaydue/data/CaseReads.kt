@@ -7,6 +7,7 @@ import com.midknightltd.hybridkit.core.FailureKind
 import com.midknightltd.hybridkit.core.KitFailure
 import com.midknightltd.hybridkit.core.Mode
 import com.midknightltd.hybridkit.core.Side
+import com.midknightltd.hybridkit.guard.SalvageResult
 import com.midknightltd.hybridkit.preview.Decision
 import com.midknightltd.hybridkit.preview.Payload
 import com.midknightltd.hybridkit.preview.PersonalDataLeak
@@ -29,8 +30,8 @@ private const val NOTICE_SCHEMA = "ai/f1a_notice.schema.json"
 
 internal fun Core.registerCaseReaders() {
     val models = { config.models("cloud_models_light") }
-    router.register(Feature(NOTICE_REASON, Mode.PREFER_ON_DEVICE, models, deviceAnswerTokens = 256))
-    router.register(Feature(BOOKING_PASTE, Mode.ONLY_ON_DEVICE, models, deviceAnswerTokens = 256))
+    router.register(Feature(NOTICE_REASON, Mode.PREFER_ON_DEVICE, models, deviceAnswerTokens = 256, deviceSalvage = true))
+    router.register(Feature(BOOKING_PASTE, Mode.ONLY_ON_DEVICE, models, deviceAnswerTokens = 256, deviceSalvage = true))
     router.register(Feature(NOTICE_PHOTO, Mode.ONLY_ON_DEVICE, models, deviceAnswerTokens = 1024))
     router.register(Feature(SECOND_READER, Mode.ONLY_IN_CLOUD, models, stepDownOnQuota = false))
     // The build spec names no "do not ask again" for any feature, and F4 (second reader) is queued: every feature asks
@@ -54,11 +55,16 @@ private fun Core.readerInput(record: JsonObject): Pair<String, KitPrompt> {
         instructions.replace("{notice_text}", text))
 }
 
-private fun Core.reason(raw: String, text: String): JsonObject? {
-    val answer = guard.shape(REASON_SCHEMA, raw) as? JsonObject ?: return null
-    if (!guard.check(REASON_SCHEMA, answer).ok) return null
-    val quote = answer.caseField("quote")
-    return answer.takeIf { quoteFits(answer.caseField("class"), quote, text) }
+private fun Core.reason(raw: String, text: String, originalNotice: String? = null): JsonObject? {
+    val parsed = guard.shape(REASON_SCHEMA, raw) ?: return null
+    val answer = if (originalNotice != null && router.feature(NOTICE_REASON).deviceSalvage) {
+        (guard.salvageDeviceAnswer(REASON_SCHEMA, parsed) as? SalvageResult.Ok)?.value as? JsonObject
+    } else (parsed as? JsonObject)?.takeIf { guard.check(REASON_SCHEMA, it).ok }
+    if (answer == null) return null
+    val suppliedQuote = answer.caseField("quote")
+    val quote = if (originalNotice != null) restoreNoticeQuote(suppliedQuote, text, originalNotice) else suppliedQuote
+    return JsonObject(answer + ("quote" to JsonPrimitive(quote)))
+        .takeIf { quoteFits(it.caseField("class"), quote, text) }
 }
 
 private fun Core.stampedRead(answer: JsonObject, reply: ModelReply<String>) = JsonObject(answer + mapOf(
@@ -89,10 +95,11 @@ internal suspend fun Core.confirmNotice(workspace: String, id: String, raw: Stri
     }
     val answer = router.checked(NOTICE_REASON, prompt,
         call = { input, _ -> router.text(NOTICE_REASON, input, Side.DEVICE) },
-        check = { rawAnswer -> if (reason(rawAnswer, text) == null) "Use one listed class and copy the quote exactly." else null },
+        check = { rawAnswer -> if (reason(rawAnswer, text, raw.take(4000)) == null) "Use one listed class and copy the quote exactly." else null },
     )
     val reply = answer.reply ?: return true
-    val read = reason(reply.value, text)?.takeIf { reply.side == Side.DEVICE } ?: return true
+    if (reply.side != Side.DEVICE) return true
+    val read = reason(reply.value, text, raw.take(4000)) ?: return true
     updateCase(workspace, id) { latest ->
         if (latest["notice_text"] != saved["notice_text"] || latest.caseRead("device_read") != null ||
             latest.missingVerdictFields().isNotEmpty()) null
@@ -101,20 +108,28 @@ internal suspend fun Core.confirmNotice(workspace: String, id: String, raw: Stri
     return true
 }
 
-internal suspend fun Core.readBooking(text: String, onTimeout: () -> Unit = {}): JsonObject? {
+internal suspend fun Core.readBooking(
+    text: String,
+    onTimeout: () -> Unit = {},
+    onOmitted: (List<String>) -> Unit = {},
+): JsonObject? {
+    val source = text.take(2000)
     val result = router.text(BOOKING_PASTE, KitPrompt(
-        "Copy only fields present as JSON: flight_no, date (YYYY-MM-DD), sched_arrival (with offset), booking_ref, names (an array of strings). Leave missing fields empty.\n\n" + text.take(2000),
+        "Copy only fields present as JSON: flight_no, date (departure date, YYYY-MM-DD), sched_arrival (with offset), booking_ref, names (an array of strings). Leave missing fields empty.\n\n" + source,
     ), Side.DEVICE)
     if (result is RunResult.Failed && result.failure.kind == FailureKind.TIMEOUT) onTimeout()
-    if (result !is RunResult.Ok) return null
-    return (guard.shape(BOOKING_SCHEMA, result.reply.value) as? JsonObject)?.takeIf {
-        result.reply.side == Side.DEVICE && guard.check(BOOKING_SCHEMA, it).ok
-    }
+    if (result !is RunResult.Ok || result.reply.side != Side.DEVICE) return null
+    val parsed = guard.shape(BOOKING_SCHEMA, result.reply.value) ?: return null
+    val repaired = guard.salvageDeviceAnswer(BOOKING_SCHEMA, parsed) as? SalvageResult.Ok ?: return null
+    val answer = repaired.value as? JsonObject ?: return null
+    val checked = checkBookingFields(answer, source, repaired.leftOut.map { it.path.substringAfter('/').substringBefore('/') })
+    onOmitted(checked.leftOut)
+    return checked.fields.takeIf { it.isNotEmpty() }
 }
 
 internal suspend fun Core.readNoticePhoto(bitmap: Bitmap): String? {
     val result = router.text(NOTICE_PHOTO, KitPrompt(
-        "Copy the words from this notice into the JSON field \"text\". Use only words in the picture.",
+        "Copy the visible text in the notice into the JSON field \"text\", character for character and in reading order. Preserve case, punctuation, spelling mistakes, and line breaks. Check look-alike characters against the image: keep O and 0 distinct, and keep lowercase l, uppercase I, and 1 distinct. Keep those distinctions even in flight numbers, gate numbers, and times. Do not correct, normalize, or guess. Omit unreadable characters. Add nothing.",
         image = bitmap, imageBytes = bitmap.byteCount,
     ), Side.DEVICE) as? RunResult.Ok ?: return null
     val answer = guard.shape(NOTICE_SCHEMA, result.reply.value) as? JsonObject ?: return null

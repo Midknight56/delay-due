@@ -85,7 +85,7 @@ const codeRules = personalCodes.map(({ pattern, allow }) => ({
 // can be 6 capital letters, so here a 6 letter word in capitals counts as a code unless it is a common capital word.
 const capsCode = /\b[A-Z]{6}\b/gu;
 const capsWords = new Set<string>(capsTable);
-const nameLine =/^\p{Lu}[\p{Ll}'’-]+(?: +\p{Lu}[\p{Ll}'’-]+)+(?:[,.])?$/u;
+const nameLine =/^\p{Lu}[\p{Ll}'â€™-]+(?: +\p{Lu}[\p{Ll}'â€™-]+)+(?:[,.])?$/u;
 const normalize = (value: string) => value.normalize('NFKC').replace(/\s+/gu, ' ').trim();
 
 const lineKept = (scan: string) => !personalHit(scan, []) && !privateLabel.test(scan) &&
@@ -120,6 +120,17 @@ export function scrubNotice(text: string, record: Pick<CaseRecord, 'booking_ref'
 /** A reader's answer counts only if its quote is the raw notice words, then passes the shared check. */
 export function checkReasonRead(answer: Reason, text: string) {
   return text.includes(answer.quote) ? checkRead(answer, text) : { ok: false as const, reason: 'Quote was not copied exactly.' };
+}
+
+/** Restore line breaks only when the same words identify one original span. */
+export function restoreNoticeQuote(answer: Reason, text: string, originalNotice: string): Reason {
+  if (!answer.quote.trim() || text.includes(answer.quote)) return answer;
+  const words = answer.quote.trim().split(/[ \t\r\n]+/);
+  const escaped = words.map(word => word.replace(/[.*+?^\${}()|[\]\\]/g, '\\$&'));
+  const source = originalNotice.replace(/\r\n|[\r\u0085\u2028\u2029]/g, '\n');
+  const matches = [...source.matchAll(new RegExp('(?=(' + escaped.join('[ \\t\\r\\n]+') + '))', 'g'))];
+  const quote = matches.length === 1 ? matches[0]?.[1] : undefined;
+  return quote && quote.includes('\n') && text.includes(quote) ? { ...answer, quote } : answer;
 }
 
 /** Recheck old notices whenever a case is saved or prepared for sync. */

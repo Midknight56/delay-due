@@ -1,0 +1,230 @@
+[
+  {
+    "id": "booking_paste-01",
+    "input": "PNR: q7 m2xz ; traveller Nemi Quoll\narrive 31 Oct 2026 7.05 pm local (UTC-04:00)\nflight zx 204",
+    "raw": "```json\n{\n  \"flight_no\": \"zx204\",\n  \"date\": \"2026-10-31\",\n  \"sched_arrival\": \"19:05 (UTC-04:00)\",\n  \"booking_ref\": \"\",\n  \"names\": [\n    \"Nemi Quoll\"\n  ]\n}\n```",
+    "expected": {
+      "flight_no": "ZX204",
+      "sched_arrival": "2026-10-31T19:05:00-04:00",
+      "booking_ref": "Q7M2XZ",
+      "names": [
+        "Nemi Quoll"
+      ]
+    },
+    "leftOut": [
+      "date"
+    ]
+  },
+  {
+    "id": "booking_paste-02",
+    "input": "BOOKING: K7P3ZQ | Flight ZX781 | 31/10/2026 | arr 22:15 -04:00 | Pavo Thim / Vela Brin",
+    "raw": "flight_no: K7P3ZQ\ndate: 2026-10-31\nsched_arrival: 22:15 -04:00\nbooking_ref: N/A\nnames: [\"Pavo Thim\", \"Vela Brin\"]",
+    "expected": null
+  },
+  {
+    "id": "booking_paste-03",
+    "input": "Flight zx95, Saturday Oct 31, ETA 9pm local. PNR ML2Q8T.",
+    "raw": "```json\n{\n  \"flight_no\": \"zx95\",\n  \"date\": \"2023-10-31\",\n  \"sched_arrival\": \"21:00\",\n  \"booking_ref\": \"ML2Q8T\",\n  \"names\": []\n}\n```",
+    "expected": {
+      "flight_no": "ZX95",
+      "booking_ref": "ML2Q8T"
+    },
+    "leftOut": [
+      "date",
+      "sched_arrival"
+    ]
+  },
+  {
+    "id": "booking_paste-04",
+    "input": "Booking window Oct 1 to Oct 31, 2026. Flight ZX44 dep Oct 30, lands Oct 31 at 00:25 UTC. Ref 6Q8R3V.",
+    "raw": "```json\n{\n  \"flight_no\": \"ZX44\",\n  \"date\": \"2026-10-31\",\n  \"sched_arrival\": \"00:25 UTC\",\n  \"booking_ref\": \"6Q8R3V\",\n  \"names\": []\n}\n```",
+    "expected": {
+      "flight_no": "ZX44",
+      "date": "2026-10-30",
+      "sched_arrival": "2026-10-31T00:25:00Z",
+      "booking_ref": "6Q8R3V"
+    }
+  },
+  {
+    "id": "booking_paste-05",
+    "input": "Itin. $1,249.99 paid (tax 95). ZX44, 10/31/2026. Actual arrival 18:10 -04:00. Scheduled arrival not shown.",
+    "raw": "flight_no: ZX44\ndate: 2026-10-31\nsched_arrival: 18:10-04:00\nbooking_ref:\nnames: []",
+    "expected": null
+  },
+  {
+    "id": "booking_paste-06",
+    "input": "BOOKlNG REFERENCE\nQ8V\n4TM\nFLlGHT\nZX 2O4 (corrected ZX204)\nDate 2026.10.31",
+    "raw": "```json\n{\n  \"flight_no\": \"ZX204\",\n  \"date\": \"2026-10-31\",\n  \"sched_arrival\": null,\n  \"booking_ref\": \"Q8V\",\n  \"names\": []\n}\n```",
+    "expected": {
+      "flight_no": "ZX204",
+      "date": "2026-10-31",
+      "booking_ref": "Q8V4TM"
+    }
+  },
+  {
+    "id": "booking_paste-07",
+    "input": "Confirmation W7ZT9M | 03/04/2026 | flight ZX090 | passenger Flint Dapple",
+    "raw": "flight_no: ZX090\ndate: 2026-03-04\nsched_arrival: null\nbooking_ref: W7ZT9M\nnames: [\"Flint Dapple\"]",
+    "expected": null
+  },
+  {
+    "id": "booking_paste-08",
+    "input": "arrives 01 Nov 2026 00:35 +01:00; leaving Oct 31 at 23:15\nflight ZX700\npassenger Kest Mottle",
+    "raw": "```json\n{\n  \"flight_no\": \"ZX700\",\n  \"date\": \"2026-11-01\",\n  \"sched_arrival\": \"00:35 +01:00\",\n  \"booking_ref\": \"\",\n  \"names\": [\n    \"Kest Mottle\"\n  ]\n}\n```",
+    "expected": {
+      "flight_no": "ZX700",
+      "date": "2026-10-31",
+      "sched_arrival": "2026-11-01T00:35:00+01:00",
+      "names": [
+        "Kest Mottle"
+      ]
+    }
+  },
+  {
+    "id": "booking_paste-09",
+    "input": "CXL flight ZX611 / 31 Feb 2026 / arrive 25:10 UTC+00:00 / PNR 4V8K3Z",
+    "raw": "```json\n{\n  \"flight_no\": \"ZX611\",\n  \"date\": \"2026-02-31\",\n  \"sched_arrival\": \"25:10 UTC+00:00\",\n  \"booking_ref\": \"4V8K3Z\",\n  \"names\": []\n}\n```",
+    "expected": {
+      "flight_no": "ZX611",
+      "booking_ref": "4V8K3Z"
+    },
+    "leftOut": [
+      "date",
+      "sched_arrival"
+    ]
+  },
+  {
+    "id": "notice_reason-03",
+    "input": "AIR TRAFFIC\nCONTROL ordered us to hold. $15 meal credit may follow.",
+    "raw": "```json\n{\n  \"class\": \"outside\",\n  \"quote\": \"AIR TRAFFIC CONTROL ordered us to hold.\"\n}\n```",
+    "expected": {
+      "class": "outside",
+      "quote": "AIR TRAFFIC\nCONTROL ordered us to hold."
+    }
+  },
+  {
+    "id": "booking_wording-labelled",
+    "input": "Record locator: b4 R9ZK | Flight ry 82 | Arrival: 14 Feb 2027 8.40 am GMT+02:00",
+    "expected": {
+      "flight_no": "RY82",
+      "booking_ref": "B4R9ZK",
+      "sched_arrival": "2027-02-14T08:40:00+02:00"
+    },
+    "raw": "{\"date\": \"2027-02-14\", \"names\": [\"False Name\"]}",
+    "leftOut": [
+      "names",
+      "date"
+    ]
+  },
+  {
+    "id": "booking_wording-no-year",
+    "input": "Flight QX113 on Saturday 10 April. Ticket sold in 2027.",
+    "expected": {
+      "flight_no": "QX113"
+    },
+    "raw": "{\"flight_no\": \"QX113\", \"date\": \"2027-04-10\"}",
+    "leftOut": [
+      "date"
+    ]
+  },
+  {
+    "id": "booking_wording-departure",
+    "input": "Landing 01 Jan 2027 01:30 +01:00; departing 31 Dec at 23:50. Flight QX113.",
+    "expected": {
+      "flight_no": "QX113",
+      "sched_arrival": "2027-01-01T01:30:00+01:00"
+    },
+    "raw": "{\"flight_no\": \"QX113\", \"date\": \"2027-01-01\", \"sched_arrival\": \"01:30 +01:00\"}",
+    "leftOut": [
+      "date"
+    ]
+  },
+  {
+    "id": "booking_wording-null",
+    "input": "Flight KZ712 on 27.02.2027.",
+    "expected": {
+      "flight_no": "KZ712",
+      "date": "2027-02-27"
+    },
+    "raw": "```json\n{\"flight_no\": \"KZ712\", \"date\": \"2027-02-27\", \"booking_ref\": null}\n```"
+  },
+  {
+    "id": "booking_wording-ambiguous",
+    "input": "Flight KZ712 | 06/07/2027 | Actual arrival 18:10 -04:00.",
+    "expected": {
+      "flight_no": "KZ712"
+    },
+    "raw": "{\"flight_no\": \"KZ712\", \"date\": \"2027-06-07\", \"sched_arrival\": \"2027-06-07T18:10:00-04:00\"}",
+    "leftOut": [
+      "date",
+      "sched_arrival"
+    ]
+  },
+  {
+    "id": "booking_wording-key-value",
+    "input": "Flight KZ712 on 27 February 2027.",
+    "expected": null,
+    "raw": "flight_no: KZ712\ndate: 2027-02-27"
+  },
+  {
+    "id": "notice_wording-break",
+    "input": "We held for runway\n  snow removal.",
+    "expected": {
+      "class": "outside",
+      "quote": "runway\n  snow removal"
+    },
+    "raw": "{\"class\": \"outside\", \"quote\": \"runway snow removal\"}"
+  },
+  {
+    "id": "notice_wording-changed",
+    "input": "We held for runway\nsnow removal.",
+    "expected": null,
+    "raw": "{\"class\": \"outside\", \"quote\": \"runway snow arrivals\"}"
+  },
+  {
+    "id": "booking_wording-apostrophe",
+    "input": "Flight ZX82 | passenger Iona O\u2019Rell",
+    "raw": "{\"flight_no\": \"ZX82\", \"names\": [\"Iona O\\u2019Rell\", \"Iona Rell\"]}",
+    "expected": {
+      "flight_no": "ZX82",
+      "names": [
+        "Iona O\u2019Rell"
+      ]
+    },
+    "leftOut": [
+      "names"
+    ]
+  },
+  {
+    "id": "notice_wording-no-join",
+    "input": "AIR TRAFFIC\nBooking reference: W7ZT9M\nCONTROL ordered us to hold.",
+    "raw": "{\"class\": \"outside\", \"quote\": \"AIR TRAFFIC CONTROL ordered us to hold.\"}",
+    "expected": null
+  },
+  {
+    "id": "booking_wording-lines",
+    "input": "ZX34\n2027-02-27\n2027-02-28T02:45:00-05:00\nMH4B8Z\nJodi Wren",
+    "raw": "{\"flight_no\": \"ZX34\", \"date\": \"2027-02-27\", \"sched_arrival\": \"2027-02-28T02:45:00-05:00\", \"booking_ref\": \"MH4B8Z\", \"names\": [\"Jodi Wren\"]}",
+    "expected": {
+      "flight_no": "ZX34",
+      "date": "2027-02-27",
+      "sched_arrival": "2027-02-28T02:45:00-05:00",
+      "booking_ref": "MH4B8Z",
+      "names": [
+        "Jodi Wren"
+      ]
+    }
+  },
+  {
+    "id": "booking_wording-timestamp-is-not-flight-day",
+    "input": "Flight ZX34\n2027-02-28T02:45:00-05:00",
+    "raw": "{\"flight_no\": \"ZX34\", \"date\": \"2027-02-28\", \"sched_arrival\": \"2027-02-28T02:45:00-05:00\"}",
+    "expected": {
+      "flight_no": "ZX34"
+    },
+    "leftOut": [
+      "date",
+      "sched_arrival"
+    ]
+  }
+]

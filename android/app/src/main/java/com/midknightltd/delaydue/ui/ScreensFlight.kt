@@ -73,6 +73,7 @@ internal fun FlightSheet(core: Core, workspace: String, record: JsonObject, onSa
     }
 
     var noModel by rememberSaveable { mutableStateOf(false) }
+    var omitted by remember { mutableStateOf(emptyList<String>()) }
     var pasteTimedOut by rememberSaveable { mutableStateOf(false) }
     QuietButton(S("flight.paste"), enabled = !busy, onClick = {
         pasteTimedOut = false
@@ -92,18 +93,29 @@ internal fun FlightSheet(core: Core, workspace: String, record: JsonObject, onSa
         if (gate == GateState.Missing) Text(S("flight.no_model"), style = Type.small)
         else ReadModelNotice(core, gate)
     }
+    if (omitted.isNotEmpty()) {
+        val labels = omitted.map { key ->
+            S(when (key) {
+                "flight_no" -> "flight.number"
+                "booking_ref" -> "flight.booking"
+                else -> "flight.$key"
+            })
+        }
+        Text(S("flight.paste_left_out") + ". " + labels.joinToString(", ") + ".", style = Type.small)
+    }
     if (pasteTimedOut) ErrorLine(S("flight.read_timeout"))
     paste?.let { text ->
         HintField(S("flight.paste_label"), "", text, { paste = it.take(2000) })
         ActionButton(S("flight.read_paste"), primary = false, enabled = !busy && text.isNotBlank(), onClick = {
             busy = true
+            omitted = emptyList()
             scope.launch {
                 try {
                     if (gate is GateState.CanDownload || gate is GateState.Downloading || gate is GateState.DownloadFailed || gate is GateState.CheckFailed) {
                         noModel = true
                         return@launch
                     }
-                    core.readBooking(text, onTimeout = { pasteTimedOut = true })?.let { fields ->
+                    core.readBooking(text, onTimeout = { pasteTimedOut = true }, onOmitted = { omitted = it })?.let { fields ->
                         fields.caseText("flight_no")?.takeIf(numberPattern::matches)?.let { flight = it; source("number") }
                         fields.caseText("date")?.takeIf { parseDay(it) != null }
                             ?.let { date = it; source("date") }

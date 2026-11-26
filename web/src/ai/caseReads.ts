@@ -2,7 +2,9 @@ import { HybridError, type Attachment, type JobContext, type Job } from '@kit';
 import prompt from '@shared/prompts/f1b_reason.txt?raw';
 import pack from '@shared/rules/ca-appr.json';
 import { app, cloudOpen, guarded } from '../app/core';
-import { type CaseRead, type CaseRecord, type Reason, checkReasonRead, missingVerdictFields, scrubNotice } from '../data/cases';
+import { type CaseRead, type CaseRecord, type Reason, checkReasonRead, missingVerdictFields, restoreNoticeQuote, scrubNotice } from '../data/cases';
+
+import { checkBookingFields, type BookingKey, type BookingRead } from './bookingFields';
 
 const secondReader = 'second_reader';
 
@@ -37,10 +39,10 @@ export async function confirmNotice(id: string, raw: string) {
     return app.repo === repo;
   }
   const result = await app.hybrid.router.runChecked<Reason>('notice_reason', input, {
-    opts: { mode: 'ONLY_ON_DEVICE' }, check: (answer) => checked(answer, text),
+    opts: { mode: 'ONLY_ON_DEVICE' }, check: (answer) => checked(restoreNoticeQuote(answer, text, raw.slice(0, 4000)), text),
   });
   if (result.ok && result.sourceReported && result.source === 'device' && result.value && repo === app.repo) {
-    const read: CaseRead = { ...result.value, side: 'device', model: result.modelName ?? 'device', at: new Date().toISOString() };
+    const read: CaseRead = { ...restoreNoticeQuote(result.value, text, raw.slice(0, 4000)), side: 'device', model: result.modelName ?? 'device', at: new Date().toISOString() };
     await guarded(() => repo.updateCase(id, (current) => current.notice_text === saved.notice_text &&
       !current.device_read && !missingVerdictFields(current).length
       ? { ...current, device_read: read }
@@ -49,34 +51,29 @@ export async function confirmNotice(id: string, raw: string) {
   return app.repo === repo;
 }
 
-export interface BookingRead {
-  flight_no?: unknown;
-  date?: unknown;
-  sched_arrival?: unknown;
-  booking_ref?: unknown;
-  names?: unknown;
-}
-
-async function readBooking(text: string): Promise<BookingRead | 'timeout' | null> {
+async function readBooking(text: string) {
+  const source = text.slice(0, 2000);
   const result = await app.hybrid.router.runChecked<BookingRead>('booking_paste', {
-    prompt: 'Copy only fields present as JSON: flight_no, date (YYYY-MM-DD), sched_arrival (with offset), booking_ref, names (an array of strings). Leave missing fields empty.\n\n' + text.slice(0, 2000),
-  }, { check: (value) => value && typeof value === 'object' && !Array.isArray(value)
-    ? { ok: true } : { ok: false, reason: 'Expected booking fields.' } });
-  if (!result.ok) return result.failure === 'timeout' ? 'timeout' : null;
-  return result.sourceReported && result.source === 'device' ? result.value ?? null : null;
+    prompt: 'Copy only fields present as JSON: flight_no, date (departure date, YYYY-MM-DD), sched_arrival (with offset), booking_ref, names (an array of strings). Leave missing fields empty.\n\n' + source,
+  });
+  if (!result.ok) return result.failure === 'timeout' ? 'timeout' as const : null;
+  if (!result.sourceReported || result.source !== 'device' || !result.value) return null;
+  return checkBookingFields(result.value, source, (result.leftOut ?? []).map(entry => entry.path.split('/')[1] ?? ''));
 }
 
-/** A booking read for the open workspace. A sign up during the read moves the same workspace to the account, so
- *  only a different workspace drops the answer. */
-export async function readBookingHere(text: string): Promise<BookingRead | 'timeout' | null> {
+/** A sign up may move the same workspace while the booking is read. */
+export async function readBookingHere(text: string, onOmitted?: (fields: BookingKey[]) => void): Promise<BookingRead | 'timeout' | null> {
   const workspace = app.repo.snap().workspace?.id;
   const value = await readBooking(text);
-  return value && workspace && app.repo.snap().workspace?.id === workspace ? value : null;
+  if (!value || !workspace || app.repo.snap().workspace?.id !== workspace) return null;
+  if (value === 'timeout') return value;
+  onOmitted?.(value.leftOut);
+  return Object.keys(value.fields).length ? value.fields : null;
 }
 
 export async function readPhoto(attachment: Attachment): Promise<string | null> {
   const result = await app.hybrid.router.runChecked<{ text: string }>('notice_photo', {
-    prompt: 'Copy the words from this notice into the JSON field "text". Use only words in the picture.',
+    prompt: 'Copy the visible text in the notice into the JSON field "text", character for character and in reading order. Preserve case, punctuation, spelling mistakes, and line breaks. Check look-alike characters against the image: keep O and 0 distinct, and keep lowercase l, uppercase I, and 1 distinct. Keep those distinctions even in flight numbers, gate numbers, and times. Do not correct, normalize, or guess. Omit unreadable characters. Add nothing.',
     attachments: [attachment],
   });
   return result.ok && result.sourceReported && result.source === 'device'

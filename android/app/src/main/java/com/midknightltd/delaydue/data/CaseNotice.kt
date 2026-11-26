@@ -70,6 +70,16 @@ internal fun scrubNotice(text: String, record: JsonObject): String {
 /** A reader's answer counts only if its quote is the raw notice words, then passes the shared check. */
 internal fun quoteFits(reason: String, quote: String, text: String) = text.contains(quote) && checkRead(reason, quote, text).ok
 
+/** Restore line breaks only when the same words identify one original span. */
+internal fun restoreNoticeQuote(quote: String, text: String, originalNotice: String): String {
+    if (quote.isBlank() || text.contains(quote)) return quote
+    val phrase = quote.trim().split(Regex("""[ \t\r\n]+"""))
+        .joinToString("""[ \t\r\n]+""") { Regex.escape(it) }
+    val source = lineBreak.replace(originalNotice, "\n")
+    val span = Regex("(?=($phrase))").findAll(source).singleOrNull()?.groupValues?.get(1)
+    return span?.takeIf { '\n' in it && text.contains(it) } ?: quote
+}
+
 internal fun cleanCaseNotice(record: JsonObject): JsonObject {
     val original = record.caseText("notice_text") ?: return record
     val text = scrubNotice(original, record)

@@ -29,7 +29,7 @@ test('missing arrival keeps the verdict pending without reading the notice', asy
 test('unreadable photo asks for words and preserves the typed text', async ({ page }, info) => {
   const sheet = await openCasePart(page, "Airline's words");
   await field(sheet, 'Notice text').fill(reason);
-  await script(page, 'Copy the words from this notice', { text: '   ' });
+  await script(page, 'Copy the visible text in the notice', { text: '   ' });
   const picker = page.waitForEvent('filechooser');
   await button(sheet, 'Photo').click();
   await (await picker).setFiles(noticeImage);

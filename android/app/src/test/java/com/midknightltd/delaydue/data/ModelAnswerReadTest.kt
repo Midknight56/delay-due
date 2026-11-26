@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import com.midknightltd.delaydue.debug.DebugWorld
 import com.midknightltd.delaydue.debug.FakeDeviceControl
 import com.midknightltd.delaydue.logic.LetterDraft
+import com.midknightltd.delaydue.logic.Shared
 import com.midknightltd.delaydue.logic.TestShared
 import com.midknightltd.delaydue.ui.Seed
 import com.midknightltd.hybridkit.fake.FakeAnswer
@@ -55,7 +56,7 @@ class ModelAnswerReadTest {
         return workspaceId to record
     }
 
-    @Test fun bookingReadsFencedObjectsAndRefusesInvalidFields() = runTest {
+    @Test fun bookingReadsFencedObjectsAndKeepsGoodFields() = runTest {
         val booking = """{"flight_no":"ZZ123","names":["Ada Renter"]}"""
         val world = world(backgroundScope, BOOKING_PASTE, listOf(
             fenced(booking), fenced(booking, ""), """{"flight_no":"ZZ123","names":[42]}""",
@@ -64,12 +65,39 @@ class ModelAnswerReadTest {
         core.start()
         assertEquals(booking, core.readBooking("ZZ123 Ada Renter")?.toString())
         assertEquals(booking, core.readBooking("ZZ123 Ada Renter")?.toString())
-        assertNull(core.readBooking("ZZ123 Ada Renter"))
+        assertEquals("""{"flight_no":"ZZ123"}""", core.readBooking("ZZ123 Ada Renter")?.toString())
         assertEquals(3, world.engine.calls.size)
     }
 
+    @Test fun messyPhoneBookingReads() = runTest {
+        val fixtures = Shared.element("fixtures/messy-reads.json").jsonArray
+        for (row in fixtures.map { it.jsonObject }.filter { it.caseField("id").startsWith("booking") }) {
+            val world = world(backgroundScope, BOOKING_PASTE, listOf(row.caseField("raw")), device = true)
+            world.core.start()
+            var omitted = emptyList<String>()
+            val answer = world.core.readBooking(row.caseField("input"), onOmitted = { omitted = it })
+            assertEquals(row["expected"].takeUnless { it == JsonNull }, answer, row.caseField("id"))
+            assertEquals(row["leftOut"]?.jsonArray.orEmpty().map { it.jsonPrimitive.content }, omitted, row.caseField("id"))
+        }
+    }
+
+    @Test fun messyPhoneNoticeQuotes() = runTest {
+        val fixtures = Shared.element("fixtures/messy-reads.json").jsonArray
+        for (row in fixtures.map { it.jsonObject }.filter { it.caseField("id").startsWith("notice") }) {
+            val world = world(backgroundScope, NOTICE_REASON, listOf(row.caseField("raw")), device = true)
+            val core = world.core
+            core.start()
+            val (workspaceId, record) = core.flight()
+            val id = record.caseField("id")
+            assertTrue(core.confirmNotice(workspaceId, id, row.caseField("input")))
+            val answer = core.workspace.value.domainRecords.getValue("cases/$id").caseRead("device_read")
+            assertEquals(row["expected"].takeUnless { it == JsonNull },
+                answer?.let { JsonObject(it.filterKeys { key -> key == "class" || key == "quote" }) }, row.caseField("id"))
+        }
+    }
+
     @Test fun photoReadsFencedObjectsAndRefusesInvalidFields() = runTest {
-        val notice = """{"text":"Crew scheduling error"}"""
+        val notice = """{"text":"FLlGHT ZX2O4\nArrive 2O:15"}"""
         val world = world(backgroundScope, NOTICE_PHOTO, listOf(
             fenced(notice), fenced(notice, ""), """{"text":"Crew scheduling error","extra":true}""", "{}",
         ), device = true)
@@ -77,11 +105,15 @@ class ModelAnswerReadTest {
         core.start()
         val photo = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
         try {
-            assertEquals("Crew scheduling error", core.readNoticePhoto(photo))
-            assertEquals("Crew scheduling error", core.readNoticePhoto(photo))
+            assertEquals("FLlGHT ZX2O4\nArrive 2O:15", core.readNoticePhoto(photo))
+            assertEquals("FLlGHT ZX2O4\nArrive 2O:15", core.readNoticePhoto(photo))
             assertNull(core.readNoticePhoto(photo))
             assertNull(core.readNoticePhoto(photo))
             assertEquals(4, world.engine.calls.size)
+            world.engine.calls.forEach { call ->
+                assertTrue(call.prompt.contains("character for character"), call.prompt)
+                assertTrue(call.prompt.contains("keep O and 0 distinct"), call.prompt)
+            }
         } finally {
             photo.recycle()
         }

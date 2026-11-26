@@ -1,0 +1,136 @@
+import { date as readDate, time as readTime } from '@kit';
+import { delayMinutes } from '@shared/logic/delay';
+
+const month = '(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)';
+const namedDay = '(?:' + month + String.raw`\.?[ \t]+\d{1,2}|\d{1,2}[ \t]+` + month + String.raw`\.?)`;
+const dates = String.raw`(?<![\w/.-])(?:\d{4}[-/.]\d{1,2}[-/.]\d{1,2}|\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4}|` +
+  namedDay + String.raw`(?:,?[ \t]+\d{4})?)(?=T\d{2}:|[^\w/]|$)`;
+const event = /\b(?:(?<departure>dep(?:art(?:ure|s|ing|ed)?)?|leav(?:e|es|ing)|takeoff)|(?<arrival>(?:(?:actual|scheduled|planned|estimated)\s+)?(?:arr(?:ive[sd]?|ival|iving)?|lands?|landed|landing|ETA)))\b/gi;
+const flightNumber = String.raw`(?:[A-Z][A-Z0-9]|[0-9][A-Z])[ \t]*\d{1,4}[A-Z]?`;
+const codeLabel = String.raw`(?:PNR|BOOK[I1L]NG[ \t]+(?:REF(?:ERENCE)?|CODE)|BOOK[I1L]NG(?=[ \t]*:)|RECORD[ \t]+LOCATOR|CONFIRMATION(?:[ \t]+(?:CODE|NUMBER))?|REF(?:ERENCE)?)`;
+const ref = new RegExp(String.raw`\b` + codeLabel +
+  String.raw`\b[ \t]*:?[ \t]*(?:\r?\n[ \t]*)?([A-Z0-9]{6}|[A-Z0-9]{2,4}(?:[ \t]+|\r?\n[ \t]*)[A-Z0-9]{2,4})(?![A-Z0-9])`, 'gi');
+const clock = /(?:(?<=\d)T|(?<![\w.:/]))(\d{1,2}(?:[:.]\d{2}(?::\d{2})?)?[ \t]*[ap]m|\d{1,2}[:.]\d{2}(?::\d{2})?)[ \t]*(?:local[ \t]*)?\(?[ \t]*(?:(?:UTC|GMT)[ \t]*)?([+-]\d{2}:\d{2}|Z|UTC|GMT)(?![\w:+-])/gi;
+
+export const bookingKeys = ['flight_no', 'date', 'sched_arrival', 'booking_ref', 'names'] as const;
+export type BookingKey = (typeof bookingKeys)[number];
+export type BookingRead = Partial<Record<Exclude<BookingKey, 'names'>, string>> & { names?: string[] };
+type Candidate = Partial<Record<BookingKey, unknown>>;
+
+function unique<T>(items: Iterable<T>): T | undefined {
+  const all = new Set(items);
+  return all.size === 1 ? all.values().next().value : undefined;
+}
+
+const compact = (value: string) => value.replace(/[ \t\r\n]/g, '').toUpperCase();
+const escaped = (value: string) => value.replace(/[.*+?^\${}()|[\]\\]/g, '\\$&');
+const sourceHas = (source: string, value: string) =>
+  new RegExp('(?<![\\p{L}\\p{N}])' + escaped(value) + '(?![\\p{L}\\p{N}])', 'u').test(source);
+const matches = (text: string, pattern: string) => [...text.matchAll(new RegExp(pattern, 'gi'))].map(match => match[0]);
+const flight = (value: unknown) =>
+  typeof value === 'string' && new RegExp('^' + flightNumber + '$', 'i').test(value.trim()) ? compact(value.trim()) : undefined;
+const hasYear = (value: string) => /(?:^\d{4}[-/.]|\d{4}$)/.test(value);
+const readWrittenDay = (value: string) => readDate(value, '');
+
+function sectionDate(section: string, impliedYear?: string) {
+  const written = unique(matches(section, dates));
+  if (written) {
+    if (hasYear(written)) return readWrittenDay(written);
+    if (impliedYear && new RegExp('^' + namedDay + '$', 'i').test(written)) {
+      return readWrittenDay(written + ' ' + impliedYear);
+    }
+  }
+}
+
+function bookingDates(source: string, reported: unknown, reportedArrival: unknown) {
+  const markers = [...source.matchAll(event)];
+  const sections = markers.map((match, index) => ({
+    label: match[0],
+    departure: !!match.groups?.departure,
+    text: source.slice(match.index! + match[0].length, markers[index + 1]?.index)
+      .split(/[;|\r\n]/, 1)[0]!.trim().replace(/^[: ]+/, ''),
+  }));
+  const departures = sections.filter(section => section.departure);
+  const arrivals = sections.filter(section => !section.departure && !/^actual\b/i.test(section.label));
+  const arrivalSection = arrivals.length === 1 ? arrivals[0]?.text : undefined;
+  // A named booking window supplies the year only to a date within its bounds.
+  const window = new RegExp('\\b(?:booking|travel)[ \\t]+window[ \\t:]+(' + dates + ')[ \\t]+to[ \\t]+(' + dates + ')', 'i').exec(source);
+  const end = window && readWrittenDay(window[2]!);
+  const year = end && end.slice(0, 4);
+  const start = year && window && sectionDate(window[1]!, year);
+  const withinWindow = (section: string) => {
+    const candidate = year && sectionDate(section, year);
+    return start && end && candidate && candidate >= start && candidate <= end ? candidate : undefined;
+  };
+  const writtenArrivalDay = arrivalSection && (sectionDate(arrivalSection) ?? withinWindow(arrivalSection));
+  const departure = departures.length === 1 ? departures[0]?.text : undefined;
+  let date = departure ? sectionDate(departure) ?? withinWindow(departure) : undefined;
+  if (departure && !date) {
+    // Adjacent travel dates can share the one written year. A year boundary stays open.
+    if (writtenArrivalDay) {
+      const candidate = sectionDate(departure, writtenArrivalDay.slice(0, 4));
+      const days = candidate && (Date.parse(writtenArrivalDay) - Date.parse(candidate)) / 86400000;
+      if (candidate && typeof days === 'number' && days >= 0 && days <= 2) date = candidate;
+    }
+  } else if (!departures.length && typeof reported === 'string') {
+    // A standalone booking date can be copied if there is exactly one written date outside the arrival section.
+    const segment = source.split(/[;|\r\n]/).filter(part =>
+      !/\b(?:ticket sold|booking window|travel window|(?:actual )?arr(?:ival|ive[sd]?|iving)?|landing|landed|lands?|ETA)\b/i.test(part));
+    const written = unique(segment.flatMap(part => matches(part.replace(/\b\d{4}-\d{2}-\d{2}T(?=\d{2}:\d{2})/gi, ' '), dates)));
+    const normalized = written && readWrittenDay(written);
+    if (normalized && normalized === readDate(reported, '')) date = normalized;
+  }
+
+  const timeMatch = arrivalSection && [...arrivalSection.matchAll(clock)];
+  let arrival: string | undefined;
+  if (writtenArrivalDay && timeMatch && timeMatch.length === 1) {
+    const [, written, zone] = timeMatch[0]!;
+    const seconds = /:\d{2}:([0-5]\d)$/.exec(written!)?.[1];
+    const time = readTime(written!.trim().replace('.', ':').replace(/(:\d{2}):[0-5]\d$/, '$1'));
+    const offset = /^(?:UTC|GMT|Z)$/i.test(zone!) ? 'Z' : zone!;
+    const stamp = time && writtenArrivalDay + 'T' + time + ':' + (seconds ?? '00') + offset;
+    if (stamp && !written!.startsWith('24:') && delayMinutes(stamp, stamp) === 0) arrival = stamp;
+  }
+  // In the plain row layout, a separate day and one complete time can be copied as written.
+  if (!sections.length && date && typeof reportedArrival === 'string' && !/\bactual\b/i.test(source)) {
+    const written = unique(source.split(/\r\n|[\r\n]/).map(line => line.trim()).filter(line => delayMinutes(line, line) === 0));
+    if (written && written === reportedArrival.trim()) arrival = written;
+  }
+  return { date, arrival };
+}
+
+export function checkBookingFields(candidate: Candidate, source: string, repaired: readonly string[]) {
+  const fields: BookingRead = {};
+  const leftOut = new Set<BookingKey>(bookingKeys.filter(key => repaired.includes(key)));
+  const references = [...source.matchAll(ref)].map(match => compact(match[1]!)).filter(code =>
+    /^[A-Z0-9]{6}$/.test(code) && /[A-Z]/.test(code) && /\d/.test(code));
+  const labelledFlight = [...source.matchAll(new RegExp(String.raw`\bflight(?:[ \t]+(?:no\.?|number))?[ \t:#]*((?:` +
+    flightNumber + String.raw`))(?![\w/-])`, 'gi'))].map(match => compact(match[1]!));
+  const proposedFlight = flight(candidate.flight_no);
+  const tokens = matches(source.replace(ref, ''), '(?<![\\w/-])' + flightNumber + '(?![\\w/-])').map(compact);
+  const copiedFlight = proposedFlight && tokens.includes(proposedFlight) && !references.includes(proposedFlight) ? proposedFlight : undefined;
+  const flightNo = labelledFlight.length ? unique(labelledFlight) : copiedFlight;
+  if (flightNo) fields.flight_no = flightNo;
+
+  const { date, arrival } = bookingDates(source, candidate.date, candidate.sched_arrival);
+  if (date) fields.date = date;
+  if (arrival) fields.sched_arrival = arrival;
+
+  const proposedRef = typeof candidate.booking_ref === 'string' ? candidate.booking_ref.trim() : '';
+  const booking = references.length ? unique(references)
+    : /^[A-Z0-9]{6}$/i.test(proposedRef) && !tokens.includes(compact(proposedRef)) && sourceHas(source, proposedRef)
+      ? proposedRef : undefined;
+  if (booking) fields.booking_ref = booking;
+
+  const names = Array.isArray(candidate.names) ? candidate.names : [];
+  const copiedNames = names.filter((name): name is string => typeof name === 'string' &&
+    /^[\p{L}\p{M}][\p{L}\p{M}.'\u2019 -]*\p{L}$/u.test(name) && sourceHas(source, name));
+  if (copiedNames.length) fields.names = copiedNames;
+  if (copiedNames.length !== names.length) leftOut.add('names');
+  for (const key of bookingKeys) {
+    if (key === 'names') continue;
+    if (fields[key]) leftOut.delete(key);
+    else if (typeof candidate[key] === 'string' && candidate[key].trim()) leftOut.add(key);
+  }
+  return { fields, leftOut: [...leftOut] };
+}

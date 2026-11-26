@@ -39,6 +39,7 @@
   "flight.no_model": "Reading a paste needs an on device model. Type the fields below.",
   "flight.paste_label": "Booking text",
   "flight.paste_source": "Read from your paste",
+  "flight.paste_left_out": "Check these fields",
   "flight.read_paste": "Read paste",
   "flight.read_timeout": "This device could not read it. Try again or type it.",
   "flight.number": "Flight number",

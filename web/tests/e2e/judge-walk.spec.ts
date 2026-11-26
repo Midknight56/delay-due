@@ -42,7 +42,7 @@ test('judge opens a case offline, checks it online and closes it after an answer
   });
 
   await test.step('4. Read the notice picture and check the verdict', async () => {
-    await script(page, 'Copy the words from this notice', { text: [name, code, reason].join('\n') });
+    await script(page, 'Copy the visible text in the notice', { text: [name, code, reason].join('\n') });
     await script(page, reason, reasonAnswer, reasonAnswer);
     const notice = await openCasePart(page, "Airline's words");
     const picker = page.waitForEvent('filechooser');

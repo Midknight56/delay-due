@@ -3,6 +3,7 @@ import { delayMinutes } from '@shared/logic/delay';
 import { parseDay } from '@shared/logic/calendarDay';
 import { ReadModelNotice } from '../ui/modelCard';
 import { readBookingHere } from '../ai/caseReads';
+import type { BookingKey } from '../ai/bookingFields';
 import { app, guarded, useApp } from '../app/core';
 import type { CaseRecord } from '../data/cases';
 import { BottomAction, Button, Field, t, Select } from '../ui/parts';
@@ -10,6 +11,10 @@ import { BottomAction, Button, Field, t, Select } from '../ui/parts';
 const numberPattern = /^[A-Z0-9]{2,8}$/;
 const times = ['sched_arrival', 'actual_arrival'] as const;
 const inputHint = 'flight.paste_source';
+const bookingLabels: Record<BookingKey, string> = {
+  flight_no: 'flight.number', date: 'flight.date', sched_arrival: 'flight.sched_arrival',
+  booking_ref: 'flight.booking', names: 'flight.names',
+};
 
 function splitTime(value: string | null) {
   const match = /^(.*?)(Z|[+-]\d{2}:\d{2})$/i.exec(value ?? '');
@@ -43,6 +48,7 @@ export function FlightSheet({ record, close }: { record: CaseRecord; close: () =
   const modelNotice = gate.kind === 'downloadable' || gate.kind === 'downloading' || gate.kind === 'error';
   const [showModel, setShowModel] = useState(false);
   const [pasteTimedOut, setPasteTimedOut] = useState(false);
+  const [omitted, setOmitted] = useState<BookingKey[]>([]);
   const [fromPaste, setFromPaste] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -58,8 +64,9 @@ export function FlightSheet({ record, close }: { record: CaseRecord; close: () =
       return;
     }
     setBusy(true);
+    setOmitted([]);
     try {
-      const value = await readBookingHere(paste ?? '');
+      const value = await readBookingHere(paste ?? '', setOmitted);
       if (value === 'timeout') {
         setPasteTimedOut(true);
         return;
@@ -140,6 +147,7 @@ export function FlightSheet({ record, close }: { record: CaseRecord; close: () =
         if (gate.kind === 'error') void app.hybrid.gate.refresh();
         else void app.hybrid.gate.get();
       }} />)}
+    {!!omitted.length && <p role="status">{t('flight.paste_left_out')}. {omitted.map(key => t(bookingLabels[key])).join(', ')}.</p>}
     {pasteTimedOut && <p class="err" role="alert">{t('flight.read_timeout')}</p>}
     {paste !== null && <>
       <Field id="booking-paste" label={t('flight.paste_label')}>
