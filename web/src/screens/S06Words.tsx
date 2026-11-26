@@ -10,6 +10,12 @@ function chromePhoto() {
   return app.state.fake || /\bChrome\//.test(navigator.userAgent) && !/\b(?:Edg|OPR)\//.test(navigator.userAgent);
 }
 
+
+export function noticePhotoDigitWords(text: string): string[] {
+  const tokens = text.match(/(?:[$£€](?=\p{Nd}))?[\p{L}\p{M}\p{N}]+(?:[-:/_\u2019][\p{L}\p{M}\p{N}]+|(?<=\p{Nd})[,.](?=\p{Nd})[\p{L}\p{M}\p{N}]+)*/gu) ?? [];
+  return [...new Set(tokens.filter(token => /\p{Nd}/u.test(token)))];
+}
+
 export function WordsSheet({ record, showVerdict }: { record: CaseRecord; showVerdict: () => void }) {
   const { gate } = useApp();
   const [checked, setChecked] = useState<GateState>();
@@ -55,8 +61,7 @@ export function WordsSheet({ record, showVerdict }: { record: CaseRecord; showVe
       const text = await readPhoto({ mimeType: file.type, bytes: file.size, base64: result.slice(result.indexOf(',') + 1) });
       if (text && owner === app.store) {
         setWords(text);
-        const tokens = text.match(/[\p{L}\p{M}\p{N}]+(?:[-:./_'’][\p{L}\p{M}\p{N}]+)*/gu) ?? [];
-        setPhotoDigits([...new Set(tokens.filter(token => /\p{Nd}/u.test(token)))]);
+        setPhotoDigits(noticePhotoDigitWords(text));
       } else setMessage(t('words.no_photo'));
     } catch {
       setMessage(t('words.no_photo'));

@@ -4,7 +4,7 @@ import { act } from 'preact/test-utils';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { app, start } from '../../../src/app/core';
 import * as reads from '../../../src/ai/caseReads';
-import { WordsSheet } from '../../../src/screens/S06Words';
+import { noticePhotoDigitWords, WordsSheet } from '../../../src/screens/S06Words';
 
 const root = document.createElement('main');
 const check = 'Check these words against the photo.';
@@ -56,6 +56,12 @@ async function click(label: string) {
   await act(async () => { button.click(); });
 }
 
+it('keeps a right quote inside a digit word and never returns mojibake', () => {
+  const words = noticePhotoDigitWords("L\u20198x");
+  expect(words).toEqual(["L\u20198x"]);
+  expect(words.join('')).not.toMatch(/[\u00e2\u20ac\u2122]/u);
+});
+
 it('shows unique digit words in photo order and keeps them while the text is corrected', async () => {
   await photo(photoText);
   expect(field().value).toBe(photoText);
@@ -67,6 +73,11 @@ it('shows unique digit words in photo order and keeps them while the text is cor
   await edit('');
   await edit('Typed ZX987');
   expect(root.textContent).not.toContain(check);
+});
+
+it('keeps money and grouped numbers whole in the photo check', async () => {
+  await photo('$1,250.00 1,250 4, 5 Total 12.');
+  expect(root.textContent).toContain('Words with digits: $1,250.00, 1,250, 4, 5, 12');
 });
 
 it('shows the check without a digit list and clears it when pasted over', async () => {

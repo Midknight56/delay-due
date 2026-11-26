@@ -9,7 +9,7 @@ internal fun noticePhotoAfter(previous: String?, change: NoticeWordsChange, text
         NoticeWordsChange.Paste, NoticeWordsChange.Confirm -> null
     }
 
-private val noticeWord = Regex("""[\p{L}\p{M}\p{N}]+(?:[-:./_'’][\p{L}\p{M}\p{N}]+)*""")
+private val noticeWord = Regex("""(?:[$\u00a3\u20ac](?=\p{Nd}))?[\p{L}\p{M}\p{N}]+(?:[-:/_'\u2019][\p{L}\p{M}\p{N}]+|(?<=\p{Nd})[,.](?=\p{Nd})[\p{L}\p{M}\p{N}]+)*""")
 private val noticeDigit = Regex("""\p{Nd}""")
 
 internal fun noticePhotoDigitWords(photo: String?): List<String>? = photo?.let {

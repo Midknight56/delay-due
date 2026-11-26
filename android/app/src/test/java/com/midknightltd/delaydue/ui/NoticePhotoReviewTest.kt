@@ -1,6 +1,7 @@
 package com.midknightltd.delaydue.ui
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -9,6 +10,16 @@ class NoticePhotoReviewTest {
 
     @Test fun picksUniqueDigitWordsInReadingOrder() {
         assertEquals(listOf("ZX204", "20:15", "04:00"), noticePhotoDigitWords(photo))
+    }
+
+    @Test fun numericPunctuationAndCurrencyStayInDigitWords() {
+        assertEquals(listOf("$1,250.00", "1,250", "4", "5", "12"), noticePhotoDigitWords("$1,250.00 1,250 4, 5 Total 12."))
+    }
+
+    @Test fun keepsRightQuoteInsideDigitWordAndNeverReturnsMojibake() {
+        val words = noticePhotoDigitWords("L\u20198x")
+        assertEquals(listOf("L\u20198x"), words)
+        assertFalse(words.orEmpty().any { word -> word.any { it == '\u00e2' || it == '\u20ac' || it == '\u2122' } })
     }
 
     @Test fun distinguishesNoCheckFromACheckWithoutDigits() {
