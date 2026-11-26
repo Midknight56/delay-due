@@ -15,6 +15,7 @@ private val dates = Regex(DATE_TOKEN, RegexOption.IGNORE_CASE)
 private val event = Regex("""\b(?:(dep(?:art(?:ure|s|ing|ed)?)?|leav(?:e|es|ing)|takeoff)|((?:(?:actual|scheduled|planned|estimated)\s+)?(?:arr(?:ive[sd]?|ival|iving)?|lands?|landed|landing|ETA)))\b""", RegexOption.IGNORE_CASE)
 private val actual = Regex("""^actual\b""", RegexOption.IGNORE_CASE)
 private val segmentBreak = Regex("""[;|\r\n]""")
+private val dateSegmentBreak = Regex("""[;|\r\n]|[.!?](?=[ \t]+[A-Z])""", RegexOption.IGNORE_CASE)
 private val unrelatedDate = Regex("""\b(?:ticket sold|booking window|travel window|(?:actual )?arr(?:ival|ive[sd]?|iving)?|landing|landed|lands?|ETA)\b""", RegexOption.IGNORE_CASE)
 private val yearToken = Regex("""(?:^\d{4}[-/.]|\d{4}$)""")
 private val namedDay = Regex(NAMED_DAY, RegexOption.IGNORE_CASE)
@@ -72,7 +73,7 @@ private fun bookingDates(source: String, reported: String?, reportedArrival: Str
             if (days != null && days in 0L..2L) date = candidate
         }
     } else if (departures.isEmpty() && reported != null) {
-        val written = source.split(segmentBreak).asSequence().filterNot(unrelatedDate::containsMatchIn)
+        val written = source.split(dateSegmentBreak).asSequence().filterNot(unrelatedDate::containsMatchIn)
             .flatMap { part -> dates.findAll(part.replace(Regex("\\b\\d{4}-\\d{2}-\\d{2}T(?=\\d{2}:\\d{2})", RegexOption.IGNORE_CASE), " "))
                 .map { it.value } }.distinct().singleOrNull()
         val normalized = written?.let { ValueReaders.date(it, "") }

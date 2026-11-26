@@ -71,14 +71,41 @@ class ModelAnswerReadTest {
 
     @Test fun messyPhoneBookingReads() = runTest {
         val fixtures = Shared.element("fixtures/messy-reads.json").jsonArray
-        for (row in fixtures.map { it.jsonObject }.filter { it.caseField("id").startsWith("booking") }) {
-            val world = world(backgroundScope, BOOKING_PASTE, listOf(row.caseField("raw")), device = true)
-            world.core.start()
-            var omitted = emptyList<String>()
-            val answer = world.core.readBooking(row.caseField("input"), onOmitted = { omitted = it })
-            assertEquals(row["expected"].takeUnless { it == JsonNull }, answer, row.caseField("id"))
-            assertEquals(row["leftOut"]?.jsonArray.orEmpty().map { it.jsonPrimitive.content }, omitted, row.caseField("id"))
+        for (row in fixtures.map { it.jsonObject }.filter {
+            it.caseField("id").startsWith("booking") && it.caseField("id") !in lineReplyIds
+        }) {
+            checkBookingReply(backgroundScope, row)
         }
+    }
+
+    private val lineReplyIds = listOf("booking_paste-02", "booking_paste-05", "booking_paste-07")
+
+    @Test fun bookingLinesUseTheFlightPrintedOnTheBooking() = runTest {
+        checkBookingReply(backgroundScope, "booking_paste-02")
+    }
+
+    @Test fun bookingLinesKeepTheDateAndDropActualArrival() = runTest {
+        checkBookingReply(backgroundScope, "booking_paste-05")
+    }
+
+    @Test fun bookingLinesDropAnUnclearDate() = runTest {
+        checkBookingReply(backgroundScope, "booking_paste-07")
+    }
+
+    private suspend fun checkBookingReply(scope: CoroutineScope, id: String) {
+        val row = Shared.element("fixtures/messy-reads.json").jsonArray
+            .map { it.jsonObject }.single { it.caseField("id") == id }
+        checkBookingReply(scope, row)
+    }
+
+    private suspend fun checkBookingReply(scope: CoroutineScope, row: JsonObject) {
+        val id = row.caseField("id")
+        val world = world(scope, BOOKING_PASTE, listOf(row.caseField("raw")), device = true)
+        world.core.start()
+        var omitted = emptyList<String>()
+        val answer = world.core.readBooking(row.caseField("input"), onOmitted = { omitted = it })
+        assertEquals(row["expected"].takeUnless { it == JsonNull }, answer, id)
+        assertEquals(row["leftOut"]?.jsonArray.orEmpty().map { it.jsonPrimitive.content }, omitted, id)
     }
 
     @Test fun messyPhoneNoticeQuotes() = runTest {

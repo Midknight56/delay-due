@@ -74,7 +74,7 @@ function bookingDates(source: string, reported: unknown, reportedArrival: unknow
     }
   } else if (!departures.length && typeof reported === 'string') {
     // A standalone booking date can be copied if there is exactly one written date outside the arrival section.
-    const segment = source.split(/[;|\r\n]/).filter(part =>
+    const segment = source.split(/[;|\r\n]|[.!?](?=[ \t]+[A-Z])/i).filter(part =>
       !/\b(?:ticket sold|booking window|travel window|(?:actual )?arr(?:ival|ive[sd]?|iving)?|landing|landed|lands?|ETA)\b/i.test(part));
     const written = unique(segment.flatMap(part => matches(part.replace(/\b\d{4}-\d{2}-\d{2}T(?=\d{2}:\d{2})/gi, ' '), dates)));
     const normalized = written && readWrittenDay(written);

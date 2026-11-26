@@ -17,7 +17,7 @@ export const features: FeatureSpec[] = [
   { id: 'notice_photo', mode: 'ONLY_ON_DEVICE', deviceOnly: true, modelListKey: 'cloud_models_light', output: 'json',
     schemaId: 'ai/f1a_notice.schema.json', expectedInputs: ['text', 'image'], payloadKind: 'photo' },
   { id: 'booking_paste', mode: 'ONLY_ON_DEVICE', deviceOnly: true, modelListKey: 'cloud_models_light', output: 'json',
-    schemaId: 'ai/f2_booking.schema.json', deviceSalvage: true },
+    schemaId: 'ai/f2_booking.schema.json', deviceSalvage: true, deviceLineLabels: {} },
   tariff,
   letter,
 ];

@@ -119,8 +119,8 @@ internal suspend fun Core.readBooking(
     ), Side.DEVICE)
     if (result is RunResult.Failed && result.failure.kind == FailureKind.TIMEOUT) onTimeout()
     if (result !is RunResult.Ok || result.reply.side != Side.DEVICE) return null
-    val parsed = guard.shape(BOOKING_SCHEMA, result.reply.value) ?: return null
-    val repaired = guard.salvageDeviceAnswer(BOOKING_SCHEMA, parsed) as? SalvageResult.Ok ?: return null
+    val repaired = guard.salvageDeviceText(BOOKING_SCHEMA, result.reply.value, lineLabels = emptyMap())
+        as? SalvageResult.Ok ?: return null
     val answer = repaired.value as? JsonObject ?: return null
     val checked = checkBookingFields(answer, source, repaired.leftOut.map { it.path.substringAfter('/').substringBefore('/') })
     onOmitted(checked.leftOut)

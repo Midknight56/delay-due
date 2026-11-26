@@ -19,7 +19,14 @@
     "id": "booking_paste-02",
     "input": "BOOKING: K7P3ZQ | Flight ZX781 | 31/10/2026 | arr 22:15 -04:00 | Pavo Thim / Vela Brin",
     "raw": "flight_no: K7P3ZQ\ndate: 2026-10-31\nsched_arrival: 22:15 -04:00\nbooking_ref: N/A\nnames: [\"Pavo Thim\", \"Vela Brin\"]",
-    "expected": null
+    "expected": {
+      "flight_no": "ZX781",
+      "date": "2026-10-31",
+      "booking_ref": "K7P3ZQ"
+    },
+    "leftOut": [
+      "sched_arrival"
+    ]
   },
   {
     "id": "booking_paste-03",
@@ -49,7 +56,13 @@
     "id": "booking_paste-05",
     "input": "Itin. $1,249.99 paid (tax 95). ZX44, 10/31/2026. Actual arrival 18:10 -04:00. Scheduled arrival not shown.",
     "raw": "flight_no: ZX44\ndate: 2026-10-31\nsched_arrival: 18:10-04:00\nbooking_ref:\nnames: []",
-    "expected": null
+    "expected": {
+      "flight_no": "ZX44",
+      "date": "2026-10-31"
+    },
+    "leftOut": [
+      "sched_arrival"
+    ]
   },
   {
     "id": "booking_paste-06",
@@ -65,7 +78,13 @@
     "id": "booking_paste-07",
     "input": "Confirmation W7ZT9M | 03/04/2026 | flight ZX090 | passenger Flint Dapple",
     "raw": "flight_no: ZX090\ndate: 2026-03-04\nsched_arrival: null\nbooking_ref: W7ZT9M\nnames: [\"Flint Dapple\"]",
-    "expected": null
+    "expected": {
+      "flight_no": "ZX090",
+      "booking_ref": "W7ZT9M"
+    },
+    "leftOut": [
+      "date"
+    ]
   },
   {
     "id": "booking_paste-08",
@@ -163,7 +182,10 @@
   {
     "id": "booking_wording-key-value",
     "input": "Flight KZ712 on 27 February 2027.",
-    "expected": null,
+    "expected": {
+      "flight_no": "KZ712",
+      "date": "2027-02-27"
+    },
     "raw": "flight_no: KZ712\ndate: 2027-02-27"
   },
   {
