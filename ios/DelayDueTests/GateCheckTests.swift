@@ -19,7 +19,7 @@ struct GateCheckTests {
     let start = ContinuousClock.now
     await app.refreshGate()
     let took = start.duration(to: .now)
-    #expect(app.gateState == .missing(.unknown))
+    #expect(app.gateState == .checkFailed(timedOut: true))
     #expect(took < .seconds(7), "\(took)")
     backend.stall(.availability, on: false)
     await app.refreshGate()
