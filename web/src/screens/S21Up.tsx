@@ -57,8 +57,14 @@ export function WhatGoesUp({ req }: { req: AskRequest }) {
     req.resolve(r);
   };
   const isOff = why === 'off';
+  const footer = !needQ && !blocked && !isOff && (
+    <div class="row-btns">
+      <Button kind="main" disabled={kind === 'photo' && !ticked} onClick={() => answer('send')}>{t(req.allowOffline && !s.online ? 'pack.send_when_online' : 'up.send')}</Button>
+      <Button onClick={() => answer('not_now')}>{t('up.not_now')}</Button>
+    </div>
+  );
   return (
-    <Sheet title={t('up.title')} onClose={() => answer('not_now')}>
+    <Sheet title={t('up.title')} onClose={() => answer('not_now')} footer={footer}>
       {needQ ? <Questions onDone={() => { /* the sheet re-renders with the gate open or a reason */ }} /> : blocked || isOff ? (
         <div class="stack"><p data-blocked={blocked ?? 'off'}>{t('up.blocked', { why: t(CLOSED_WORDS[blocked ?? 'off']) })}</p>
           {isOff && <Button onClick={() => saveConsent({ cloud_help_on: true })}>{t('more.cloud')}</Button>}
@@ -77,10 +83,6 @@ export function WhatGoesUp({ req }: { req: AskRequest }) {
           <p class="small">{t('up.free_line')}</p>
           {kind === 'photo' && <label class="check"><input type="checkbox" checked={ticked} onChange={(e) => setTicked(e.currentTarget.checked)} /> {t('up.image_tick')}</label>}
           {isText && d.canRemember !== false && <label class="check"><input type="checkbox" checked={dontAsk} onChange={(e) => setDontAsk(e.currentTarget.checked)} /> {t('up.dont_ask')}</label>}
-          <div class="row-btns">
-            <Button kind="main" disabled={kind === 'photo' && !ticked} onClick={() => answer('send')}>{t(req.allowOffline && !s.online ? 'pack.send_when_online' : 'up.send')}</Button>
-            <Button onClick={() => answer('not_now')}>{t('up.not_now')}</Button>
-          </div>
         </div>
       )}
     </Sheet>
