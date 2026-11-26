@@ -35,7 +35,7 @@ afterAll(() => {
 function builtCss(output: string) {
   mkdirSync(join(copy, 'web', output));
   execFileSync(process.execPath, [vite, 'build', '--configLoader', 'runner', '--mode', 'e2e', '--outDir', output], {
-    cwd: join(copy, 'web'), encoding: 'utf8', windowsHide: true,
+    cwd: join(copy, 'web'), encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true,
   });
   const assets = join(copy, 'web', output, 'assets');
   return readdirSync(assets).filter(name => name.endsWith('.css'))
