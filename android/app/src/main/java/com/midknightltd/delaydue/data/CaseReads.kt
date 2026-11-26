@@ -2,7 +2,6 @@ package com.midknightltd.delaydue.data
 
 import android.graphics.Bitmap
 import com.midknightltd.delaydue.logic.Shared
-import com.midknightltd.delaydue.logic.checkRead
 import com.midknightltd.hybridkit.ai.*
 import com.midknightltd.hybridkit.core.FailureKind
 import com.midknightltd.hybridkit.core.KitFailure
@@ -59,7 +58,7 @@ private fun Core.reason(raw: String, text: String): JsonObject? {
     val answer = guard.shape(REASON_SCHEMA, raw) as? JsonObject ?: return null
     if (!guard.check(REASON_SCHEMA, answer).ok) return null
     val quote = answer.caseField("quote")
-    return answer.takeIf { text.contains(quote) && checkRead(answer.caseField("class"), quote, text).ok }
+    return answer.takeIf { quoteFits(answer.caseField("class"), quote, text) }
 }
 
 private fun Core.stampedRead(answer: JsonObject, reply: ModelReply<String>) = JsonObject(answer + mapOf(

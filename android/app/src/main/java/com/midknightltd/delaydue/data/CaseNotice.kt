@@ -31,20 +31,44 @@ private val lineBreak =Regex("""\r\n|[\n\r\u0085\u2028\u2029]""")
 internal val whitespace = Regex("""[\s\u000B\u0085\p{Z}]+""")
 private fun normalized(text: String) = Normalizer.normalize(text, Normalizer.Form.NFKC).replace(whitespace, " ").trim()
 
+private val lineDeny = DenyList(privateRules)
+private fun lineKept(scan: String) = lineDeny.findings(Payload("notice_reason", scan)).isEmpty() &&
+    capsCode.findAll(scan).all { it.value in capsWords } && codeRules.none { (pattern, allow) ->
+    pattern.findAll(scan).any { match -> allow.none { it.matches(match.value) } }
+}
+private val hasWord = Regex("""[\p{L}\p{N}]""")
+// Separators left at the edge of a piece by a cut ("Mira Venn - Crew"); full stops and quote marks stay.
+private val edgeMarks = Regex("""^[\s,;:|/‐-―-]+|[\s,;:|/‐-―-]+$""")
+
 internal fun scrubNotice(text: String, record: JsonObject): String {
-    val names = (record["passenger_names"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
-    val values = (names + listOfNotNull(record.caseText("booking_ref"))).map(::normalized).filter(String::isNotEmpty)
-    val lookup = (values + values.flatMap { it.split(' ').filter { word -> word.length >= 2 } }).distinct()
-    val deny = DenyList(privateRules + lookup.map { DenyRule("private field", Regex(Regex.escape(it), RegexOption.IGNORE_CASE)) })
-    return text.split(lineBreak).filter { line ->
+    val code = normalized(record.caseText("booking_ref").orEmpty())
+    val names = (record["passenger_names"] as? JsonArray).orEmpty()
+        .mapNotNull { (it as? JsonPrimitive)?.contentOrNull }.map(::normalized).filter(String::isNotEmpty)
+    val own = (listOf(code) + names + names.flatMap { it.split(' ').filter { word -> word.length >= 2 } })
+        .filter(String::isNotEmpty).distinct().sortedByDescending { it.length }
+    // The case's own code and name words are cut out at word ends only (a name "Al" leaves "Alpha"), and the line is
+    // split at each cut. A photo copy can put the whole notice on one line; before, that line was dropped whole and
+    // the reason went with it. A cut is a line break, and both readers' quotes must match the raw text (quoteFits),
+    // so a quote cannot join words from both sides of a cut.
+    val cut = own.takeIf { it.isNotEmpty() }?.let { words ->
+        Regex("""(?<![\p{L}\p{N}])(?:""" + words.joinToString("|") { Regex.escape(it).replace(" ", """\E\s+\Q""") } +
+            """)(?![\p{L}\p{N}])""", RegexOption.IGNORE_CASE)
+    }
+    return text.split(lineBreak).flatMap { line ->
         val scan = normalized(line)
-        deny.findings(Payload("notice_reason", scan)).isEmpty() &&
-            capsCode.findAll(scan).all { it.value in capsWords } && codeRules.none { (pattern, allow) ->
-            pattern.findAll(scan).any { match -> allow.none { it.matches(match.value) } }
+        val pieces = cut?.split(scan)?.map { it.replace(edgeMarks, "") }?.filter { hasWord.containsMatchIn(it) } ?: listOf(scan)
+        // The code inside a longer word is never cut: that line is dropped whole, as every line with it was before.
+        when {
+            code.isNotEmpty() && pieces.any { it.contains(code, ignoreCase = true) } -> emptyList()
+            pieces == listOf(scan) -> if (lineKept(scan)) listOf(line) else emptyList()
+            else -> pieces.filter(::lineKept)
         }
     }
         .joinToString("\n").trim()
 }
+
+/** A reader's answer counts only if its quote is the raw notice words, then passes the shared check. */
+internal fun quoteFits(reason: String, quote: String, text: String) = text.contains(quote) && checkRead(reason, quote, text).ok
 
 internal fun cleanCaseNotice(record: JsonObject): JsonObject {
     val original = record.caseText("notice_text") ?: return record

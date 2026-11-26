@@ -88,16 +88,38 @@ const capsWords = new Set<string>(capsTable);
 const nameLine =/^\p{Lu}[\p{Ll}'’-]+(?: +\p{Lu}[\p{Ll}'’-]+)+(?:[,.])?$/u;
 const normalize = (value: string) => value.normalize('NFKC').replace(/\s+/gu, ' ').trim();
 
+const lineKept = (scan: string) => !personalHit(scan, []) && !privateLabel.test(scan) &&
+  !nameLine.test(scan) && ![...scan.matchAll(capsCode)].some(([word]) => !capsWords.has(word)) &&
+  !codeRules.some(({ pattern, allow }) =>
+    [...scan.matchAll(pattern)].some(([value]) => !allow.some((safe) => safe.test(value))));
+const escapeRegex = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const hasWord = /[\p{L}\p{N}]/u;
+// Separators left at the edge of a piece by a cut ("Mira Venn - Crew"); full stops and quote marks stay.
+const edgeMarks = /^[\s,;:|/\u2010-\u2015-]+|[\s,;:|/\u2010-\u2015-]+$/gu;
+
 export function scrubNotice(text: string, record: Pick<CaseRecord, 'booking_ref' | 'passenger_names'>): string {
-  const values = [record.booking_ref ?? '', ...(record.passenger_names ?? [])].map(normalize).filter(Boolean);
-  const words = values.flatMap((value) => value.split(' ').filter((word) => word.length >= 2));
-  return text.split(/\r\n|[\n\r\u0085\u2028\u2029]/u).filter((line) => {
+  const code = normalize(record.booking_ref ?? '');
+  const names = (record.passenger_names ?? []).map(normalize).filter(Boolean);
+  const own = [code, ...names, ...names.flatMap((name) => name.split(' ').filter((word) => word.length >= 2))]
+    .filter(Boolean).sort((a, b) => b.length - a.length);
+  // The case's own code and name words are cut out at word ends only (a name "Al" leaves "Alpha"), and the line is
+  // split at each cut. A photo copy can put the whole notice on one line; before, that line was dropped whole and
+  // the reason went with it. A cut is a line break, and both readers' quotes must match the raw text, so a quote
+  // cannot join words from both sides of a cut.
+  const cut = own.length ? new RegExp(`(?<![\\p{L}\\p{N}])(?:${own.map((v) => escapeRegex(v).replace(/ /g, '\\s+')).join('|')})(?![\\p{L}\\p{N}])`, 'giu') : null;
+  return text.split(/\r\n|[\n\r\u0085\u2028\u2029]/u).flatMap((line) => {
     const scan = normalize(line);
-    return !personalHit(scan, [...values, ...words]) && !privateLabel.test(scan) &&
-      !nameLine.test(scan) && ![...scan.matchAll(capsCode)].some(([word]) => !capsWords.has(word)) &&
-      !codeRules.some(({ pattern, allow }) =>
-        [...scan.matchAll(pattern)].some(([value]) => !allow.some((safe) => safe.test(value))));
+    const pieces = cut ? scan.split(cut).map((piece) => piece.replace(edgeMarks, '')).filter((piece) => hasWord.test(piece)) : [scan];
+    // The code inside a longer word is never cut: that line is dropped whole, as every line with it was before.
+    if (code && pieces.some((piece) => piece.toLowerCase().includes(code.toLowerCase()))) return [];
+    if (pieces.length === 1 && pieces[0] === scan) return lineKept(scan) ? [line] : [];
+    return pieces.filter(lineKept);
   }).join('\n').trim();
+}
+
+/** A reader's answer counts only if its quote is the raw notice words, then passes the shared check. */
+export function checkReasonRead(answer: Reason, text: string) {
+  return text.includes(answer.quote) ? checkRead(answer, text) : { ok: false as const, reason: 'Quote was not copied exactly.' };
 }
 
 /** Recheck old notices whenever a case is saved or prepared for sync. */

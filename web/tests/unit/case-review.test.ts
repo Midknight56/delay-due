@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import * as cases from '../../src/data/cases';
 import * as features from '../../src/ai/features';
 import { fillLetter } from '../../../shared/logic/letter';
@@ -53,4 +53,37 @@ it('removes personal lines before building the input to either reader', () => {
 it('sets both readers up to reject answers outside the reason schema', () => {
   expect(features.features.filter((entry) => entry.schemaId === 'ai/f1b_reason.schema.json')
     .map((entry) => entry.mode)).toEqual(['PREFER_ON_DEVICE', 'ONLY_IN_CLOUD']);
+});
+
+describe('a photo copy that puts the whole notice on one line', () => {
+  const own = { booking_ref: 'Q4H7T2', passenger_names: ['Mira Venn'] };
+  const kept = 'Practice delay notice\n' + quote;
+
+  it('cuts only the case code and name words and keeps the reason as its own line', () => {
+    expect(cases.scrubNotice('Practice delay notice Mira Venn Q4H7T2 ' + quote, own)).toBe(kept);
+  });
+
+  it('cuts the name in surname first order and in other letter cases, and drops pieces left with only marks', () => {
+    expect(cases.scrubNotice('Practice delay notice VENN, mira q4h7t2 ' + quote, own)).toBe(kept);
+    expect(cases.scrubNotice('Mira Venn - Q4H7T2 - ' + quote, own)).toBe(quote);
+  });
+
+  it('cuts a name word only at word ends, never inside another word', () => {
+    const line = 'Alpha weather system closed the runway';
+    expect(cases.scrubNotice(line, { booking_ref: null, passenger_names: ['Al Bo'] })).toBe(line);
+    expect(cases.scrubNotice('Q4H7T2X ' + quote, own)).toBe('');
+  });
+
+  it('never lets a quote join words from both sides of a cut', () => {
+    const text = cases.scrubNotice('Practice delay notice Mira Venn Q4H7T2 ' + quote, own);
+    expect(cases.checkReasonRead({ class: 'control', quote }, text).ok).toBe(true);
+    expect(cases.checkReasonRead({ class: 'control', quote: 'notice ' + quote }, text).ok).toBe(false);
+  });
+
+  it('leaves no notice and no reason when the line holds only the code and the name', () => {
+    const notice = cases.scrubNotice('Mira Venn Q4H7T2', own);
+    expect(notice).toBe('');
+    const verdict = cases.caseVerdict({ ...flight, ...own, notice_text: notice, device_read: null });
+    expect(verdict).toMatchObject({ reason: null, amount: null });
+  });
 });

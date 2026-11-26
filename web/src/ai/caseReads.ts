@@ -1,9 +1,8 @@
 import { HybridError, type Attachment, type JobContext, type Job } from '@kit';
 import prompt from '@shared/prompts/f1b_reason.txt?raw';
 import pack from '@shared/rules/ca-appr.json';
-import { checkRead } from '@shared/logic/quote';
 import { app, cloudOpen, guarded } from '../app/core';
-import { type CaseRead, type CaseRecord, type Reason, missingVerdictFields, scrubNotice } from '../data/cases';
+import { type CaseRead, type CaseRecord, type Reason, checkReasonRead, missingVerdictFields, scrubNotice } from '../data/cases';
 
 const secondReader = 'second_reader';
 
@@ -16,9 +15,7 @@ function prepare(record: CaseRecord) {
     expanded.replace('{notice_text}', () => text) } };
 }
 
-function checked(answer: Reason, text: string) {
-  return text.includes(answer.quote) ? checkRead(answer, text) : { ok: false as const, reason: 'Quote was not copied exactly.' };
-}
+const checked = checkReasonRead;
 
 export async function confirmNotice(id: string, raw: string) {
   const repo = app.repo;
