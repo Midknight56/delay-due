@@ -18,6 +18,7 @@ import { jobHandlers, mirrorJob } from '../ai/jobs';
 import { reviewPendingSeconds } from '../ai/caseReads';
 import { t } from './copy';
 import { logJobChanges, logReject } from './events';
+import { syncLoop } from './syncLoop';
 
 export interface Prefs {
   schema_version: 1; device_id: string; tour_done: boolean; private_device: 'yes' | 'no' | 'unknown';
@@ -176,8 +177,6 @@ export function askUp(desc: PayloadDescription, image?: AskRequest['image'], all
 
 // ---------- sync ----------
 
-let syncing = false;
-let syncAgain = false;
 let switching = false;
 let deleting = false;
 let ownerChange: Promise<unknown> | undefined;
@@ -198,34 +197,27 @@ export async function refreshWaiting() {
   set({ waiting: n + open, conflicts, jobs });
 }
 
-export async function kickSync() {
-  if (syncing) { syncAgain = true; return; }
-  syncing = true;
-  try {
-    do {
-      syncAgain = false;
-      if (deleting || switching || await app.boot.get('deletion')) break;
-      if (app.state.consent.sync_on && app.state.online && app.state.account === 'none' && !app.store.ownerKey.startsWith('copies/')) await signIn();
-      const store = app.store;
-      if (canSync()) {
-        const repo = app.repo;
-        const remote = app.remote;
-        const current = () => store === app.store && canSync();
-        replaying = (async () => {
-          const result = await replay(store, remote, { canSync: current });
-          if (!result.offline && current()) await repo.pullChildren(remote, current);
-        })();
-        await replaying;
-        replaying = undefined;
-      }
-    } while (syncAgain);
-  } catch { /* stays waiting; the next write or signal change tries again */ }
-  finally {
+// One round: replay the waiting writes, then pull. A round that throws leaves its writes waiting (syncLoop).
+export const kickSync = syncLoop(async () => {
+  if (deleting || switching || await app.boot.get('deletion')) return false;
+  if (app.state.consent.sync_on && app.state.online && app.state.account === 'none' && !app.store.ownerKey.startsWith('copies/')) await signIn();
+  const store = app.store;
+  if (canSync()) {
+    const repo = app.repo;
+    const remote = app.remote;
+    const current = () => store === app.store && canSync();
+    replaying = (async () => {
+      const result = await replay(store, remote, { canSync: current });
+      if (!result.offline && current()) await repo.pullChildren(remote, current);
+    })();
+    await replaying;
     replaying = undefined;
-    syncing = false;
-    await refreshWaiting();
   }
-}
+  return true;
+}, async () => {
+  replaying = undefined;
+  await refreshWaiting();
+});
 
 export async function beginDeletion() {
   if (deleting) throw new Error('deletion_in_progress');
