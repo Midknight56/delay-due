@@ -1,6 +1,17 @@
 import HybridKit
 
 extension AppModel {
+  func runCloud(_ spec: FeatureSpec, prompt: String, waitID: String,
+                check: @escaping @Sendable (String) -> CheckResult = { _ in .pass }) async -> RunOutcome<String> {
+    defer { credentialWaitLines.removeValue(forKey: waitID) }
+    return await AIService.$reportCredentialWait.withValue({
+      self.credentialWaitLines[waitID] = self.linker?.currentUID == nil
+        ? S.t("wait.sign_in") : S.t("wait.cloud_pending")
+    }) {
+      await ai.router.run(spec, prompt: prompt, check: check)
+    }
+  }
+
   static func side(_ source: AnswerSource?, reported: Bool) -> SourceChip.Side? {
     guard reported else { return .unknown }
     switch source {

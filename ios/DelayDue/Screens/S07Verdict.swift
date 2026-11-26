@@ -164,7 +164,7 @@ struct VerdictSheet: View {
         .buttonStyle(.sandbagSecond).disabled(busy || app.secondWaiting(id)).accessibilityIdentifier("verdict.second")
     }
     if app.secondWaiting(id) {
-      WaitCard(title: S.t("verdict.waiting")).accessibilityIdentifier("verdict.waiting")
+      WaitCard(title: app.secondCredentialWaitLine(id) ?? S.t("verdict.waiting")).accessibilityIdentifier("verdict.waiting")
     }
     if app.secondFailed(id) {
       Text(S.t("verdict.second_failed")).font(T.small).foregroundStyle(T.p.secondText).accessibilityIdentifier("verdict.second_failed")

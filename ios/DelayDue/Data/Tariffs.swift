@@ -204,7 +204,7 @@ extension AppModel {
     try await jobStore.persist()
     guard tariffCurrent(payload, job: job, prompt: prompt) else { throw HybridError(.cloudOff) }
     let spec = FeatureSpec(id: Self.tariffFeature, mode: .onlyInCloud, cloudModels: [model], cloudTimeout: .seconds(120))
-    let outcome = await ai.router.run(spec, prompt: prompt) { text in
+    let outcome = await runCloud(spec, prompt: prompt, waitID: job.id) { text in
       guard let data = Self.answerJSON(text), let value = try? JSONValue(data: data), schema.validate(value).isEmpty else {
         return .reject(reason: "schema", rule: "Return a JSON object with a cards array.")  // words-ok: model instruction or log reason, never on screen
       }

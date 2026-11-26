@@ -266,6 +266,44 @@ struct CaseReadsTests {
     #expect(rig.backend.requests.count == 2, "another preview needs its own Send")
   }
 
+  @Test(arguments: [false, true])
+  func aLetterShowsTheCredentialWaitUntilItsCallFinishes(_ signedIn: Bool) async throws {
+    let (refreshGate, releaseRefresh) = AsyncStream<Void>.makeStream()
+    defer { releaseRefresh.finish() }
+    let retry: FakeBackend.Step = signedIn ? .fail(.appCheck) : .answer(Self.claim, source: .inCloud)
+    let backend = FakeBackend([.fail(.appCheck), retry], refresh: {
+      for await _ in refreshGate {}
+    })
+    let clock = FakeClock()
+    let fixture = WorkspaceFixture()
+    defer { fixture.cleanUp() }
+    let app = fixture.makeApp(backend: backend, credentialClock: clock)
+    let linker = WorkspaceLinker()
+    linker.currentUID = signedIn ? "test-user" : nil
+    app.linker = linker
+    #expect(app.startTestWorkspace(name: "Studio"))
+    enableCloud(app)
+    let id = try #require(app.newCase())
+    let request = try #require(app.letterRequest(id))
+    #expect(app.recordSend(request))
+    let waitID = request.id.uuidString
+    #expect(app.credentialWaitLines[waitID] == nil)
+
+    let call = Task { await app.writeLetter(id, request) }
+    let deadline = ContinuousClock.now + .seconds(2)
+    while app.credentialWaitLines[waitID] == nil, ContinuousClock.now < deadline {
+      try await Task.sleep(for: .milliseconds(10))
+    }
+    #expect(app.credentialWaitLines[waitID] == (signedIn ? "Waiting for the cloud." : "Still waiting for sign in."))
+    #expect(clock.sleeps == [.seconds(8)])
+
+    releaseRefresh.finish()
+    #expect((await call.value).short == signedIn)
+    #expect(backend.refreshCount == 1)
+    #expect(backend.requests.count == 2)
+    #expect(app.credentialWaitLines[waitID] == nil)
+  }
+
   @Test func invalidLetterAnswersAndLossOfSignalUseTheShortLetter() async throws {
     let rig = Rig()
     defer { rig.fixture.cleanUp() }

@@ -7,6 +7,7 @@ final class WorkspaceLinker: GoogleLinker {
   var answer: LinkOut = .linked
   var other: OtherWorkspace? = OtherWorkspace(count: 3, savedAt: "2026-11-18T14:05:00.000Z")
   var accountWorkspace: JSONValue?
+  var currentUID: String?
   var switchWorks = true
   var onSwitch: (() -> Void)?
   private(set) var isGoogle = false

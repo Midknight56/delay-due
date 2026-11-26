@@ -57,8 +57,8 @@ private struct LetterForm: View {
           write()
         }
         .fixedSize(horizontal: !textSize.isAccessibilitySize, vertical: false)
-        if approved != nil {
-          ReadingMark(word: S.t("letter.writing"))
+        if let approved {
+          ReadingMark(word: app.credentialWaitLines[approved.id.uuidString] ?? S.t("letter.writing"))
         } else if written?.short == true {
           Text(S.t("letter.short")).font(T.small).foregroundStyle(T.p.secondText)
         }

@@ -29,10 +29,11 @@ struct WorkspaceFixture {
 
   func makeApp(steps: [FakeBackend.Step] = [], account: (any AccountRemote)? = nil, online: Bool = true,
                shared: URL? = nil,
-               finishedJobHandlers: [String: (CloudJob, Workspace) -> Workspace?] = [:]) -> AppModel {
+               finishedJobHandlers: [String: (CloudJob, Workspace) -> Workspace?] = [:],
+               backend: FakeBackend? = nil, credentialClock: any HybridKit.Clock = SystemClock()) -> AppModel {
     AppModel(shared: shared, folder: folder, defaults: UserDefaults(suiteName: id)!,
-             backend: FakeBackend(steps), online: online, account: account,
-             now: { "2026-11-22" }, finishedJobHandlers: finishedJobHandlers)
+             backend: backend ?? FakeBackend(steps), online: online, account: account,
+             now: { "2026-11-22" }, finishedJobHandlers: finishedJobHandlers, credentialClock: credentialClock)
   }
 
   /// A copy of the shell's shared folder with an app table (DOMAIN-SYNC): things, bills with the derived field split,

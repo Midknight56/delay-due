@@ -63,7 +63,7 @@ struct RulePackScreen: View {
   @ViewBuilder private var status: some View {
     if let job = app.tariffJob {
       if job.isLive {
-        Text(S.t("pack.queued")).font(T.body).foregroundStyle(T.p.text)
+        Text(app.credentialWaitLines[job.id] ?? S.t("pack.queued")).font(T.body).foregroundStyle(T.p.text)
       } else if job.status == .failed || job.status == .blocked {
         ErrorLine(text: S.t("pack.failed"))
       }

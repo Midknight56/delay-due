@@ -79,7 +79,7 @@ extension AppModel {
                            cloudModels: [request.modelName], cloudTimeout: .seconds(120), deviceAfterCloud: false)
     // Send approved this one cloud model. The short letter handles every fallback on the phone.
     spec.mode = .onlyInCloud
-    let result = await ai.router.run(spec, prompt: request.text)
+    let result = await runCloud(spec, prompt: request.text, waitID: request.id.uuidString)
     await refreshLedger()
     // Check here so a bad answer uses the short letter without sending a changed prompt on the router's retry.
     guard !Task.isCancelled, let current = letterRequest(id), current.text == request.text, current.modelName == request.modelName,

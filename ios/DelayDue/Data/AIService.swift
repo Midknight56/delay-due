@@ -28,6 +28,8 @@ nonisolated final class AIFlags: SignalSource, CloudSwitch, @unchecked Sendable 
 @MainActor
 final class AIService {
   static let probe = "model_probe"
+  // The router is shared. Task-local state keeps the wait on the send that triggered it.
+  @TaskLocal static var reportCredentialWait: (@MainActor @Sendable () -> Void)?
 
   let backend: any ModelBackend
   let ledger = Ledger()
@@ -37,10 +39,11 @@ final class AIService {
   var autoScript = false
   #endif
 
-  init(backend: any ModelBackend, flags: AIFlags, config: KitConfig) {
+  init(backend: any ModelBackend, flags: AIFlags, config: KitConfig, credentialClock: any HybridKit.Clock = SystemClock()) {
     self.backend = backend
     self.config = config
-    router = HybridRouter(backend: backend, signal: flags, cloudSwitch: flags, ledger: ledger)
+    router = HybridRouter(backend: backend, signal: flags, cloudSwitch: flags, ledger: ledger,
+                          credentialClock: credentialClock, onCredentialWait: { _ in await Self.reportCredentialWait?() })
   }
 
   /// The app's feature ids. An event's "feature" value may name one of these (or model_test). An app registers its ids

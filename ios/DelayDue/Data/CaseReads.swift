@@ -324,6 +324,13 @@ extension AppModel {
     jobs.contains { secondCase($0) == id && [.waiting, .waitingQuota, .running, .blocked].contains($0.status) }
   }
 
+  func secondCredentialWaitLine(_ id: String) -> String? {
+    for job in jobs {
+      if let line = credentialWaitLines[job.id], secondCase(job) == id { return line }
+    }
+    return nil
+  }
+
   func secondFailed(_ id: String) -> Bool {
     jobs.last { secondCase($0) == id }?.status == .failed && caseRow(id)?.cloudRead == nil
   }
@@ -367,7 +374,7 @@ extension AppModel {
     }
     #endif
     let spec = FeatureSpec(id: Self.secondReader, mode: .onlyInCloud, cloudModels: [model])
-    let result = await ai.router.run(spec, prompt: input.prompt, check: Self.reasonCheck(input.text))
+    let result = await runCloud(spec, prompt: input.prompt, waitID: job.id, check: Self.reasonCheck(input.text))
     await refreshLedger()
     switch result {
     case let .failed(kind, detail):
