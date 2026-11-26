@@ -123,4 +123,12 @@ struct CaseExtrasTests {
     #expect(tier.quotes.first?.hasPrefix(VerdictWords.money(amount)) == true)
     #expect(used.isSuperset(of: ["control_only", "claim_limit"]))
   }
+
+  @Test func whyShowsSectionOneTwoQuoteAsTwoLines() throws {
+    let rule = try #require(CaseTables.pack.rules.first { $0.section == "1(2)" })
+    let lines = rule.quotes.joined(separator: "\n").split(separator: "\n", omittingEmptySubsequences: false)
+    try #require(lines.count == 2)
+    #expect(lines[0].hasSuffix("calendar years"))
+    #expect(lines[1].hasPrefix("small carrier"))
+  }
 }

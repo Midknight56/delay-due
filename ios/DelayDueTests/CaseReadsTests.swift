@@ -277,4 +277,18 @@ struct CaseReadsTests {
     #expect((await rig.app.writeLetter(id, request)).short)
     #expect(rig.backend.requests.count == invalid.count)
   }
+
+  @Test func claimLetterThatCopiesAFactNameUsesTheShortLetter() async throws {
+    let rig = Rig()
+    defer { rig.fixture.cleanUp() }
+    enableCloud(rig.app)
+    let id = try filledCase(rig)
+    let request = try #require(rig.app.letterRequest(id))
+    let answer = #"{"subject":"Claim for {{BOOKING}}","body":"I request {{AMOUNT}} under section {{SECTION}} of pack_name.\n{{NAME}}"}"#
+    rig.backend.push(.answer(answer, source: .inCloud, model: request.modelName))
+    #expect(rig.app.recordSend(request))
+    let written = await rig.app.writeLetter(id, request)
+    #expect(written.short)
+    #expect(rig.backend.requests.last?.prompt == request.text)
+  }
 }

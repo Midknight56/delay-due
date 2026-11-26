@@ -31,10 +31,16 @@ extension LetterDraft {
             && !body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !hasSlots
     }
 
-    public var isUsableTemplate: Bool {
+    public var isUsableTemplate: Bool { usableTemplateText != nil }
+
+    /// The filled subject and body for validation before real booking details are inserted.
+    public var usableTemplateText: String? {
         let filled = fillLetter(self, slots: Dictionary(uniqueKeysWithValues: requiredSlots.map { ($0, $0) }))
         let text = filled.subject + "\n" + filled.body
-        return filled.canExport && wordDash.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) == nil
+        guard filled.canExport, wordDash.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) == nil else {
+            return nil
+        }
+        return text
     }
 }
 

@@ -88,10 +88,15 @@ extension AppModel {
     return WrittenLetter(draft: draft)
   }
 
+  private static let factName = try! NSRegularExpression(pattern: #"\b[A-Za-z]+_[A-Za-z_]+\b"#)
+
   private static func checkLetter(_ text: String, schema: SchemaGuard) -> LetterDraft? {
     guard let data = answerJSON(text), let json = try? JSONValue(data: data), schema.validate(json).isEmpty,
           let subject = json["subject"]?.stringValue, let body = json["body"]?.stringValue else { return nil }
     let draft = LetterDraft(subject: subject, body: body)
-    return draft.isUsableTemplate ? draft : nil
+    guard let filledText = draft.usableTemplateText,
+          Self.factName.firstMatch(in: filledText, range: NSRange(filledText.startIndex..., in: filledText)) == nil
+    else { return nil }
+    return draft
   }
 }
