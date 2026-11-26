@@ -106,25 +106,21 @@ public struct PersonalCode: Sendable {
     }
 }
 
-/// The notice with every personal line removed (web `scrubNotice`): booking values and names, emails and phones,
-/// labelled booking or name lines, greetings, a line that is only a name, a 6 letter word in capitals that is not a
-/// common capital word, and any code the table names.
+/// Cut the case's booking code and names at word ends, then keep each piece that passes the web notice rules.
 public func scrubNotice(_ text: String, bookingRef: String?, names: [String], codes: [PersonalCode],
                         capsWords: Set<String>) -> String {
-    let values = ([bookingRef ?? ""] + names).map(Scrub.normalize).filter { !$0.isEmpty }
-    let words = values.flatMap { $0.split(separator: " ").map(String.init).filter { $0.count >= 2 } }
-    let deny = (values + words).map { $0.lowercased() }
+    let code = Scrub.normalize(bookingRef ?? "")
+    let lowerCode = code.lowercased()
+    let names = names.map(Scrub.normalize).filter { !$0.isEmpty }
+    let words = names.flatMap { $0.split(separator: " ").filter { $0.utf16.count >= 2 }.map(String.init) }
+    let own = ([code] + names + words).filter { !$0.isEmpty }.sorted { $0.utf16.count > $1.utf16.count }
+    let cut = own.isEmpty ? nil : Scrub.cutPattern(own)
     let rules = codes.compactMap { code -> (NSRegularExpression, [NSRegularExpression])? in
         guard let pattern = try? NSRegularExpression(pattern: code.pattern) else { return nil }
         // An allow entry must match the whole code, as in the kit's send scan, never a part of it.
         return (pattern, code.allow.compactMap { try? NSRegularExpression(pattern: "^(?:\($0))$") })
     }
-    let lines = text.replacingOccurrences(of: "\r\n", with: "\n")
-        .split(omittingEmptySubsequences: false) { "\n\r\u{85}\u{2028}\u{2029}".contains($0) }
-    let kept = lines.map(String.init).filter { line in
-        let scan = Scrub.normalize(line)
-        let lower = scan.lowercased()
-        if deny.contains(where: { lower.contains($0) }) { return false }
+    func lineKept(_ scan: String) -> Bool {
         if [Scrub.email, Scrub.phone, Scrub.label, Scrub.nameLine].contains(where: { Scrub.hits($0, scan) }) {
             return false
         }
@@ -134,6 +130,17 @@ public func scrubNotice(_ text: String, bookingRef: String?, names: [String], co
         return !rules.contains { pattern, allow in
             Scrub.matches(pattern, scan).contains { value in !allow.contains { Scrub.hits($0, value) } }
         }
+    }
+    let lines = text.replacingOccurrences(of: "\r\n", with: "\n")
+        .split(omittingEmptySubsequences: false) { "\n\r\u{85}\u{2028}\u{2029}".contains($0) }
+    let kept = lines.map(String.init).flatMap { line -> [String] in
+        let scan = Scrub.normalize(line)
+        let pieces = cut.map { Scrub.pieces(of: scan, at: $0) } ?? [scan]
+        if !lowerCode.isEmpty && pieces.contains(where: {
+            $0.lowercased().range(of: lowerCode, options: .literal) != nil
+        }) { return [] }
+        if pieces == [scan] { return lineKept(scan) ? [line] : [] }
+        return pieces.filter(lineKept)
     }
     return kept.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
 }
@@ -145,6 +152,33 @@ enum Scrub {
     static let label = regex(#"\b(?:booking|reservation|confirmation)\s*(?:ref(?:erence)?|code|number|id|#)|\b(?:passenger(?:\s+names?)?\s*[:#-]|(?:travell?er|full|given|first|last)\s+name\b|name\s*:|PNR\b)|^\s*(?:dear|hello|hi|greetings|attention|attn)\b"#, [.caseInsensitive])
     static let capsCode = regex(#"\b[A-Z]{6}\b"#)
     static let nameLine = regex(#"^\p{Lu}[\p{Ll}'’-]+(?: +\p{Lu}[\p{Ll}'’-]+)+(?:[,.])?$"#)
+    static let hasWord = regex(#"[\p{L}\p{N}]"#)
+    static let edgeMarks = CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: ",;:|/‐‑‒–—―-"))
+
+    static func cutPattern(_ own: [String]) -> NSRegularExpression {
+        let alternatives = own.map { value in
+            value.unicodeScalars.map { scalar in
+                if scalar == " " { return #"\s+"# }
+                // A surrogate cannot occur as a Swift scalar. Adding the category keeps ICU from treating a
+                // singleton class as a literal that can fold to multiple scalars. Web matches one scalar at a time.
+                return "[\\x{\(String(scalar.value, radix: 16))}\\p{Cs}]"
+            }.joined()
+        }.joined(separator: "|")
+        return regex(#"(?<![\p{L}\p{N}])(?:\#(alternatives))(?![\p{L}\p{N}])"#, [.caseInsensitive])
+    }
+
+    static func pieces(of text: String, at cut: NSRegularExpression) -> [String] {
+        // The regex can cut next to a combining mark. Slice at its UTF-16 offsets to keep that mark in the piece.
+        let source = text as NSString
+        var start = 0
+        var pieces: [String] = []
+        for match in cut.matches(in: text, range: NSRange(location: 0, length: source.length)) {
+            pieces.append(source.substring(with: NSRange(location: start, length: match.range.location - start)))
+            start = NSMaxRange(match.range)
+        }
+        pieces.append(source.substring(from: start))
+        return pieces.map { $0.trimmingCharacters(in: edgeMarks) }.filter { hits(hasWord, $0) }
+    }
 
     static func regex(_ pattern: String, _ options: NSRegularExpression.Options = []) -> NSRegularExpression {
         try! NSRegularExpression(pattern: pattern, options: options)

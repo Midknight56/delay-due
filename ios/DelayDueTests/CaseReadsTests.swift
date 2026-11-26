@@ -126,6 +126,20 @@ struct CaseReadsTests {
     #expect(second.app.store.records["cases/\(other)"]?["device_read"]?["quote"] == .string(Self.quote))
   }
 
+  @Test func aQuoteNeverJoinsWordsFromBothSidesOfACut() {
+    let text = scrubNotice("Practice delay notice Mira Venn Q4H7T2 " + Self.quote,
+                           bookingRef: "Q4H7T2", names: ["Mira Venn"], codes: CaseTables.codes,
+                           capsWords: CaseTables.capsWords)
+    let check = AppModel.reasonCheck(text)
+    #expect(check(Self.read) == .pass)
+    #expect(check(#"{"class":"control","quote":"notice Crew scheduling error"}"#)
+      == .reject(reason: "quote", rule: "Quote was not copied exactly."))
+
+    let decomposed = AppModel.reasonCheck("Cafe\u{301} closed the runway")
+    #expect(decomposed(#"{"class":"control","quote":"Café closed the runway"}"#)
+      == .reject(reason: "quote", rule: "Quote was not copied exactly."))
+  }
+
   @Test func blankFlightFieldsHoldTheReadAndTheVerdict() async throws {
     let rig = Rig(steps: [.answer(Self.read, source: .onDevice)])
     defer { rig.fixture.cleanUp() }

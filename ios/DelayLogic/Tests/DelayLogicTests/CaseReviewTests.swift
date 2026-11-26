@@ -75,4 +75,40 @@ struct CaseReviewTests {
                                bookingRef: nil, names: [], codes: codes, capsWords: caps)
         #expect(kept == "Your flight was late.\nWeather at the airport")
     }
+
+    private func scrub(_ text: String, bookingRef: String? = "Q4H7T2", names: [String] = ["Mira Venn"]) throws -> String {
+        let codes = try PersonalCode.load(shared: Fixtures.shared)
+        let caps = try PersonalCode.capsWords(shared: Fixtures.shared)
+        return scrubNotice(text, bookingRef: bookingRef, names: names, codes: codes, capsWords: caps)
+    }
+
+    @Test func oneLinePhotoCopyKeepsTheReasonAsItsOwnLine() throws {
+        let clean = try scrub("Practice delay notice Mira Venn Q4H7T2 " + Self.quote)
+        #expect(clean == "Practice delay notice\n" + Self.quote)
+    }
+
+    @Test func oneLineCutCoversSurnameFirstOtherCasesAndMarkOnlyPieces() throws {
+        let surnameFirst = try scrub("Practice delay notice VENN, mira q4h7t2 " + Self.quote)
+        #expect(surnameFirst == "Practice delay notice\n" + Self.quote)
+        let marks = try scrub("Mira Venn - Q4H7T2 - " + Self.quote)
+        #expect(marks == Self.quote)
+    }
+
+    @Test func nameWordsAreCutOnlyAtWordEnds() throws {
+        let line = "Alpha weather system closed the runway"
+        let clean = try scrub(line, bookingRef: nil, names: ["Al Bo"])
+        #expect(clean == line)
+        let embeddedCode = try scrub("Q4H7T2X " + Self.quote)
+        #expect(embeddedCode == "")
+    }
+
+    @Test func oneLineWithOnlyTheCodeAndNameLeavesNoReason() throws {
+        let notice = try scrub("Mira Venn Q4H7T2")
+        #expect(notice == "")
+        var flight = Self.flight
+        flight.deviceRead = nil
+        let verdict = pack.caseVerdict(flight)
+        #expect(verdict.reason == nil)
+        #expect(verdict.amount == nil)
+    }
 }

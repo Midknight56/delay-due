@@ -219,7 +219,7 @@ extension AppModel {
             ["control", "safety", "outside", "not_stated"].contains(read.readClass) else {
         return .reject(reason: "schema", rule: "Return a JSON object with class and quote fields.")  // words-ok: model instruction or log reason, never on screen
       }
-      guard read.quote.isEmpty || text.contains(read.quote),
+      guard read.quote.isEmpty || text.range(of: read.quote, options: .literal) != nil,
             CaseTables.pack.checkRead(readClass: read.readClass, quote: read.quote, noticeText: text) == .ok else {
         return .reject(reason: "quote", rule: "Quote was not copied exactly.")  // words-ok: model instruction or log reason, never on screen
       }
