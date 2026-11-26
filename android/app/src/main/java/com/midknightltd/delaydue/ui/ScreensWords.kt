@@ -7,12 +7,20 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.content.TransferableContent
+import androidx.compose.foundation.content.contentReceiver
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import com.midknightltd.hybridkit.gate.GateState
 import androidx.compose.runtime.getValue
@@ -21,11 +29,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import com.midknightltd.delaydue.data.Core
 import com.midknightltd.delaydue.data.caseField
 import com.midknightltd.delaydue.data.confirmNotice
@@ -35,11 +47,13 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
 internal fun WordsSheet(core: Core, workspace: String, record: JsonObject, showVerdict: () -> Unit) {
     val previous = record.caseField("notice_text")
-    var words by rememberSaveable { mutableStateOf(previous) }
+    val words = rememberTextFieldState(previous)
+    var photoText by rememberSaveable { mutableStateOf<String?>(null) }
+    val photoDigits = remember(photoText) { noticePhotoDigitWords(photoText) }
     var busy by remember { mutableStateOf(false) }
     var noModel by rememberSaveable { mutableStateOf(false) }
     var message by rememberSaveable { mutableStateOf("") }
@@ -48,6 +62,11 @@ internal fun WordsSheet(core: Core, workspace: String, record: JsonObject, showV
     val scope = rememberCoroutineScope()
     val gate by core.gate.state.collectAsState()
     val context = LocalContext.current
+    LaunchedEffect(words) {
+        snapshotFlow { words.text.isBlank() }.collect { blank ->
+            if (blank) photoText = noticePhotoAfter(photoText, NoticeWordsChange.Edit)
+        }
+    }
     val photo = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) {
             busy = true
@@ -73,8 +92,10 @@ internal fun WordsSheet(core: Core, workspace: String, record: JsonObject, showV
                 }
                 try {
                     val text = bitmap?.let { core.readNoticePhoto(it) }
-                    if (text != null) words = text
-                    else if (!core.gate.isReady) noModel = true
+                    if (!text.isNullOrBlank()) {
+                        words.setTextAndPlaceCursorAtEnd(text)
+                        photoText = noticePhotoAfter(photoText, NoticeWordsChange.Photo, text)
+                    } else if (!core.gate.isReady) noModel = true
                     else message = "words.no_photo"
                 } finally {
                     bitmap?.recycle()
@@ -87,7 +108,10 @@ internal fun WordsSheet(core: Core, workspace: String, record: JsonObject, showV
     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Tokens.inner), verticalArrangement = Arrangement.spacedBy(Tokens.inner)) {
         QuietButton(S("words.paste"), enabled = !busy, onClick = {
             val text = clipboard.getText()?.text
-            if (!text.isNullOrEmpty()) words = text.take(4000)
+            if (!text.isNullOrEmpty()) {
+                words.setTextAndPlaceCursorAtEnd(text.take(4000))
+                photoText = noticePhotoAfter(photoText, NoticeWordsChange.Paste)
+            }
             focus.requestFocus()
         })
         QuietButton(S("words.type"), enabled = !busy, onClick = { focus.requestFocus() })
@@ -105,8 +129,27 @@ internal fun WordsSheet(core: Core, workspace: String, record: JsonObject, showV
             }
         })
     }
-    HintField(S("words.text"), "", words, { if (!busy) words = it.take(4000) }, modifier = Modifier.focusRequester(focus))
-    Text(S("words.review"), style = Type.small)
+    HintField(
+        label = S("words.text"),
+        state = words,
+        enabled = !busy,
+        inputTransformation = InputTransformation { if (length > 4000) replace(4000, length, "") },
+        modifier = Modifier.focusRequester(focus).contentReceiver { content ->
+            if (content.source == TransferableContent.Source.Clipboard) {
+                val clip = content.clipEntry.clipData
+                if ((0 until clip.itemCount).any { !clip.getItemAt(it).text.isNullOrEmpty() }) {
+                    photoText = noticePhotoAfter(photoText, NoticeWordsChange.Paste)
+                }
+            }
+            content
+        },
+    )
+    if (photoDigits == null) Text(S("words.review"), style = Type.small)
+    else Column(Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
+        Text(S("words.photo_review"), style = Type.smallBold)
+        Text(S("words.photo_lookalikes"), style = Type.small)
+        if (photoDigits.isNotEmpty()) Text(S("words.photo_digits", "words" to photoDigits.joinToString()), style = Type.small)
+    }
     if (noModel) {
         if (gate == GateState.Missing) Text(S("words.no_photo"), style = Type.small)
         else ReadModelNotice(core, gate)
@@ -114,14 +157,16 @@ internal fun WordsSheet(core: Core, workspace: String, record: JsonObject, showV
     if (message.isNotEmpty()) Text(S(message), style = Type.small)
     if (busy) Text(S("common.reading"), style = Type.bodyBold)
     Pinned {
-        ActionButton(S("words.confirm"), primary = true, enabled = !busy && (words.isNotBlank() || previous.isNotEmpty()), onClick = {
+        ActionButton(S("words.confirm"), primary = true, enabled = !busy && (words.text.isNotBlank() || previous.isNotEmpty()), onClick = {
             busy = true
             noModel = false
             message = ""
             scope.launch {
                 try {
-                    if (core.confirmNotice(workspace, record.caseField("id"), words)) showVerdict()
-                    else message = "cases.save_failed"
+                    if (core.confirmNotice(workspace, record.caseField("id"), words.text.toString())) {
+                        photoText = noticePhotoAfter(photoText, NoticeWordsChange.Confirm)
+                        showVerdict()
+                    } else message = "cases.save_failed"
                 } finally {
                     busy = false
                 }

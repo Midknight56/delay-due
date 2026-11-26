@@ -35,6 +35,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -509,20 +511,43 @@ fun HintField(
                 // The label sits above the box, outside the field: TalkBack reads it only from here.
                 .semantics { contentDescription = label },
             decorationBox = { innerTextField ->
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = Tokens.touch)
-                        .padding(horizontal = Tokens.inner, vertical = 12.dp),
-                    contentAlignment = Alignment.CenterStart
-                ) {
-                    if (text.isEmpty()) {
-                        Text(text = hint, style = Type.body, color = Tokens.p.secondText)
-                    }
-                    innerTextField()
-                }
+                HintFieldContent(hint, text.isEmpty(), innerTextField)
             }
         )
+    }
+}
+
+@Composable
+internal fun HintField(
+    label: String,
+    state: TextFieldState,
+    inputTransformation: InputTransformation,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    FieldBox(label = label, error = null) {
+        BasicTextField(
+            state = state,
+            enabled = enabled,
+            inputTransformation = inputTransformation,
+            textStyle = Type.body,
+            cursorBrush = SolidColor(Tokens.p.focus),
+            modifier = modifier.fillMaxWidth().heightIn(min = Tokens.touch)
+                .semantics { contentDescription = label },
+            decorator = { innerTextField -> HintFieldContent("", false, innerTextField) },
+        )
+    }
+}
+
+@Composable
+private fun HintFieldContent(hint: String, showHint: Boolean, innerTextField: @Composable () -> Unit) {
+    Box(
+        modifier = Modifier.fillMaxWidth().heightIn(min = Tokens.touch)
+            .padding(horizontal = Tokens.inner, vertical = 12.dp),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        if (showHint) Text(text = hint, style = Type.body, color = Tokens.p.secondText)
+        innerTextField()
     }
 }
 

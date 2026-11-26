@@ -49,6 +49,9 @@ test('judge opens a case offline, checks it online and closes it after an answer
     await button(notice, 'Photo').click();
     await (await picker).setFiles(readableNotice);
     await expect(field(notice, 'Notice text')).toHaveValue([name, code, reason].join('\n'));
+    await expect(words(notice, 'Check these words against the photo.')).toBeVisible();
+    await expect(words(notice, 'O and 0 often get mixed up. So do capital I, small l and 1.')).toBeVisible();
+    await expect(words(notice, `Words with digits: ${code}`)).toBeVisible();
     await button(notice, 'Confirm and read').click();
     const verdict = dialog(page, 'Verdict');
     const amount = words(verdict, 'Under section 19 this pays $700.');

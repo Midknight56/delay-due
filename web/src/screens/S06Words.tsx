@@ -17,6 +17,7 @@ export function WordsSheet({ record, showVerdict }: { record: CaseRecord; showVe
   const unavailable = photoGate?.kind === 'unavailable' || photoGate?.kind === 'no_api';
   const [model, setModel] = useState(false);
   const [words, setWords] = useState(record.notice_text);
+  const [photoDigits, setPhotoDigits] = useState<string[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const field = useRef<HTMLTextAreaElement>(null);
@@ -52,8 +53,11 @@ export function WordsSheet({ record, showVerdict }: { record: CaseRecord; showVe
       });
       if (owner !== app.store) return;
       const text = await readPhoto({ mimeType: file.type, bytes: file.size, base64: result.slice(result.indexOf(',') + 1) });
-      if (text && owner === app.store) setWords(text);
-      else setMessage(t('words.no_photo'));
+      if (text && owner === app.store) {
+        setWords(text);
+        const tokens = text.match(/[\p{L}\p{M}\p{N}]+(?:[-:./_'’][\p{L}\p{M}\p{N}]+)*/gu) ?? [];
+        setPhotoDigits([...new Set(tokens.filter(token => /\p{Nd}/u.test(token)))]);
+      } else setMessage(t('words.no_photo'));
     } catch {
       setMessage(t('words.no_photo'));
     } finally {
@@ -67,7 +71,10 @@ export function WordsSheet({ record, showVerdict }: { record: CaseRecord; showVe
         field.current?.focus();
         try {
           const text = await navigator.clipboard.readText();
-          if (text) setWords(text.slice(0, 4000));
+          if (text) {
+            setWords(text.slice(0, 4000));
+            setPhotoDigits(null);
+          }
         } catch { setMessage(t('words.paste_hint')); }
       }}>{t('words.paste')}</Button>
       <Button disabled={busy} onClick={() => field.current?.focus()}>{t('words.type')}</Button>
@@ -85,9 +92,21 @@ export function WordsSheet({ record, showVerdict }: { record: CaseRecord; showVe
         }} />
       </>}
     </div>
-    <Field id="notice-text" label={t('words.text')} hint={t('words.review')}>
+    <Field id="notice-text" label={t('words.text')} hint={photoDigits === null ? t('words.review') : undefined}>
       <textarea ref={field} class="input" id="notice-text" maxLength={4000} value={words} disabled={busy}
-        onInput={(e) => setWords(e.currentTarget.value)} />
+        aria-describedby={photoDigits === null ? undefined : 'notice-photo-check'}
+        onInput={(e) => {
+          const text = e.currentTarget.value;
+          setWords(text);
+          if (!text.trim() || (e as InputEvent).inputType === 'insertFromPaste') setPhotoDigits(null);
+        }} />
+      {photoDigits !== null && <div id="notice-photo-check" class="small" role="status">
+        <strong>{t('words.photo_review')}</strong>
+        <div>{t('words.photo_lookalikes')}</div>
+        {photoDigits.length > 0 && <div class="long-word">
+          {t('words.photo_digits', { words: photoDigits.join(', ') })}
+        </div>}
+      </div>}
     </Field>
     {model && (unavailable ? <p class="small flush" role="status">{t('words.no_photo')}</p>
       : photoGate ? <ReadModelNotice gate={photoGate} onGet={() => void getModel()} />
@@ -98,7 +117,10 @@ export function WordsSheet({ record, showVerdict }: { record: CaseRecord; showVe
       <Button kind="main" disabled={busy || (!words.trim() && !record.notice_text)} onClick={async () => {
         setBusy(true);
         try {
-          if (await confirmNotice(record.id, words)) showVerdict();
+          if (await confirmNotice(record.id, words)) {
+            setPhotoDigits(null);
+            showVerdict();
+          }
         } finally {
           setBusy(false);
         }
