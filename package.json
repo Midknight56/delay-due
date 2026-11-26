@@ -5,6 +5,7 @@
   "type": "module",
   "license": "Apache-2.0",
   "scripts": {
+    "test": "npm --prefix web test && npm run test:shared",
     "test:shared": "vitest run",
     "test:rules": "node tools/rules-test/run.mjs",
     "test:typecheck": "node tools/fill-kit.mjs && npm run typecheck && npm --prefix web run typecheck",
