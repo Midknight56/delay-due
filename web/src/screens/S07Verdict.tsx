@@ -1,4 +1,5 @@
 import { useState } from 'preact/hooks';
+import { quoteLines } from '../data/ruleQuote';
 import pack from '@shared/rules/ca-appr.json';
 import { apprRule, compensationArticle } from '@shared/logic/appr';
 import { cannotReadHere, cannotReadKey, requestSecond, secondReaderEnabled } from '../ai/caseReads';
@@ -51,7 +52,7 @@ export function VerdictSheet({ record }: { record: CaseRecord }) {
       return <div key={row.id} class={applies ? 'rule-applies' : undefined} data-applies={applies ? 'true' : undefined}>
         <dt><a class="btn small-btn rule-chip" href={row.source} target="_blank" rel="noreferrer">
           {applies && <Icon name="check_circle" />}{t('verdict.rule', { section: row.section })}</a></dt>
-        <dd>{row.quote}</dd>
+        <dd>{quoteLines(row.quote).map((line) => <p class="flush" key={line}>{line}</p>)}</dd>
       </div>;
     })}
   </dl>;
