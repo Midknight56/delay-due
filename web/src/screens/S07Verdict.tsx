@@ -3,6 +3,7 @@ import { quoteLines } from '../data/ruleQuote';
 import pack from '@shared/rules/ca-appr.json';
 import { apprRule, compensationArticle } from '@shared/logic/appr';
 import { cannotReadHere, cannotReadKey, requestSecond, secondReaderEnabled } from '../ai/caseReads';
+import { ReadModelNotice } from '../ui/modelCard';
 import { app, guarded, useApp } from '../app/core';
 import { caseVerdict, classes, missingVerdictFields, type CaseRead, type CaseRecord, type ReasonClass } from '../data/cases';
 import { Button, t } from '../ui/parts';
@@ -42,7 +43,7 @@ export function VerdictSheet({ record }: { record: CaseRecord }) {
   const [changing, setChanging] = useState(false);
   const [why, setWhy] = useState(false);
   const [busy, setBusy] = useState(false);
-  const { jobs } = useApp();
+  const { jobs, gate } = useApp();
   const whyButton = <Button aria-expanded={why} onClick={() => setWhy(!why)}>{t('verdict.why')}</Button>;
   // The section that pays this case's amount is boxed and ticked; the others stay quiet.
   const paid = (() => { const a = verdictMissingLine(record) ? null : caseVerdict(record).amount; return a?.amounts.length === 1 ? a.amounts[0] : null; })();
@@ -110,6 +111,11 @@ export function VerdictSheet({ record }: { record: CaseRecord }) {
     </div> : read ? <Read read={read} /> : <p class="flush">{reason
       ? reason === 'not_stated' ? t('verdict.no_reason') : t('verdict.your_choice', { reason: reasonWords(reason) })
       : record.notice_text ? t(cannotReadHere() ? cannotReadKey() : 'verdict.cannot_tell') : t('verdict.no_reason')}</p>}
+    {!read && !reason && record.notice_text && (gate.kind === 'downloadable' || gate.kind === 'error') &&
+      <ReadModelNotice gate={gate} onGet={() => {
+        if (gate.kind === 'error') void app.hybrid.gate.refresh();
+        else void app.hybrid.gate.get();
+      }} />}
     {pick && <div class="stack-s" role="group" aria-label={t('verdict.choose')}>
       <strong>{t('verdict.choose')}</strong>
       {picks.map((value) => <Button key={value} onClick={() => void choose(value)}>{t(`verdict.pick_${value}`)}</Button>)}

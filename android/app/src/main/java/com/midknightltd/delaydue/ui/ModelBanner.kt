@@ -11,13 +11,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.midknightltd.hybridkit.gate.GateState
+import kotlinx.coroutines.launch
 
 /** The S20 sentence for a gate state (spec A 11); the card below gives it as the reason. */
 fun gateLine(g: GateState): String = when (g) {
     GateState.Checking -> S("common.reading")
     GateState.Missing -> S("gate.phone_none")
     is GateState.CanDownload -> S("gate.downloadable")
-    is GateState.Downloading -> S("gate.downloading", "pct" to downloadPct(g))
+    is GateState.Downloading -> g.percent?.let { S("gate.downloading", "pct" to it) } ?: S("gate.bar_start")
     is GateState.Ready -> S("gate.available")
     is GateState.DownloadFailed -> S("gate.error")
 }
@@ -51,5 +52,17 @@ fun ModelMissingCard(gate: GateState, cloud: Boolean, onType: () -> Unit, onClou
             ActionButton(text = S("gate.type_it"), onClick = onType, modifier = Modifier.fillMaxWidth().testTag("model-type"))
             if (cloud) ActionButton(text = S("gate.use_cloud"), kind = ActionKind.Second, onClick = onCloud, modifier = Modifier.fillMaxWidth().testTag("model-cloud"))
         }
+    }
+}
+
+@Composable
+internal fun ReadModelNotice(core: com.midknightltd.delaydue.data.Core, gate: GateState) {
+    if (gate is GateState.Ready) return
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    Text(if (gate == GateState.Checking) S("gate.bar_start") else gateLine(gate), style = Type.small)
+    when (gate) {
+        is GateState.CanDownload -> ActionButton(S("gate.get"), onClick = { scope.launch { core.gate.download() } })
+        is GateState.DownloadFailed -> ActionButton(S("gate.check"), onClick = { scope.launch { core.gate.refresh() } })
+        else -> Unit
     }
 }

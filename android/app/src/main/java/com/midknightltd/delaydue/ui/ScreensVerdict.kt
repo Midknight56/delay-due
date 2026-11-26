@@ -140,6 +140,11 @@ internal fun VerdictSheet(core: Core, workspace: String, record: JsonObject, req
         reason == null -> S("verdict.cannot_tell")
         else -> S("verdict.your_choice", "reason" to classWords(reason))
     }, style = Type.body)
+    val gate by core.gate.state.collectAsState()
+    if (read == null && reason == null && notice &&
+        (gate is com.midknightltd.hybridkit.gate.GateState.CanDownload || gate is com.midknightltd.hybridkit.gate.GateState.DownloadFailed)) {
+        ReadModelNotice(core, gate)
+    }
     val pick = changing || differs && chosen == null || notice && reason == null && !differs
     if (pick) {
         Text(S("verdict.choose"), style = Type.bodyBold)

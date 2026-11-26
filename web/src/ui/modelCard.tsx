@@ -36,3 +36,18 @@ export function WaitCard({ next, saved }: { next?: number; saved?: boolean }) {
   const at = time(next ?? Date.now() + 3_600_000);
   return <div class="card wait" data-state="wait-cloud">{saved ? t('wait.cloud_saved', { time: at }) : t('wait.cloud', { time: at })}</div>;
 }
+
+export function ReadModelNotice({ gate, onGet }: {
+  gate: import('@kit').GateState;
+  onGet: () => void;
+}) {
+  if (gate.kind === 'available') return null;
+  const words = gate.kind === 'downloading'
+    ? t('gate.downloading', { pct: Math.round(gate.progress * 100) })
+    : gateReason(gate.kind);
+  return <div class="stack-s">
+    <p class="small flush" role="status">{words}</p>
+    {gate.kind === 'downloadable' && <Button onClick={onGet}>{t('gate.get')}</Button>}
+    {gate.kind === 'error' && <Button onClick={onGet}>{t('gate.check')}</Button>}
+  </div>;
+}

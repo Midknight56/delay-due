@@ -236,6 +236,17 @@ class DelayCasesTest {
         rule.onNodeWithText("Flight number").assertExists()
     }
 
+    @Test fun photoAndBookingOfferTheDownloadWhenTheModelCanBeDownloaded() {
+        openCase(DebugWorld(scope, online = false, device = FakeDeviceControl(DeviceStatus.DOWNLOADABLE)))
+        rule.onNode(hasText("Airline's words") and hasClickAction()).performScrollTo().performClick()
+        rule.onNodeWithText("Photo").performClick()
+        rule.onNodeWithText("Get the model").assertExists()
+        rule.onNodeWithText("Close").performClick()
+        rule.onNode(hasText("Flight") and hasClickAction()).performScrollTo().performClick()
+        rule.onNodeWithText("Paste booking").performClick()
+        rule.onNodeWithText("Get the model").assertExists()
+    }
+
     @Test fun bookingTimeoutShowsWhyAndLeavesTheFieldsToType() {
         val world = DebugWorld(scope, online = false,
             device = FakeDeviceControl(DeviceStatus.AVAILABLE),

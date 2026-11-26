@@ -1,8 +1,9 @@
 import { useState } from 'preact/hooks';
 import { delayMinutes } from '@shared/logic/delay';
 import { parseDay } from '@shared/logic/calendarDay';
+import { ReadModelNotice } from '../ui/modelCard';
 import { readBookingHere } from '../ai/caseReads';
-import { app, guarded } from '../app/core';
+import { app, guarded, useApp } from '../app/core';
 import type { CaseRecord } from '../data/cases';
 import { BottomAction, Button, Field, t, Select } from '../ui/parts';
 
@@ -38,7 +39,8 @@ export function FlightSheet({ record, close }: { record: CaseRecord; close: () =
   const [booking, setBooking] = useState(record.booking_ref ?? '');
   const [names, setNames] = useState((record.passenger_names ?? []).join('\n'));
   const [paste, setPaste] = useState<string | null>(null);
-  const [noModel, setNoModel] = useState(false);
+  const { gate } = useApp();
+  const [showModel, setShowModel] = useState(false);
   const [pasteTimedOut, setPasteTimedOut] = useState(false);
   const [fromPaste, setFromPaste] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
@@ -50,6 +52,10 @@ export function FlightSheet({ record, close }: { record: CaseRecord; close: () =
   };
 
   async function usePaste() {
+    if (gate.kind !== 'available') {
+      setShowModel(true);
+      return;
+    }
     setBusy(true);
     try {
       const value = await readBookingHere(paste ?? '');
@@ -119,16 +125,19 @@ export function FlightSheet({ record, close }: { record: CaseRecord; close: () =
 
   return <form class="stack" onSubmit={(event) => { event.preventDefault(); void save(); }}>
     <div class="row-btns">
-      <Button disabled={busy} onClick={async () => {
+      <Button disabled={busy} onClick={() => {
         setPasteTimedOut(false);
         // Booking paste is read only on this device (it holds the booking code and names), so with no on device
         // model there is no cloud fallback: say why and leave the fields to type.
-        const ready = await app.hybrid.gate.check(['text']);
-        setNoModel(ready.kind !== 'available');
-        if (ready.kind === 'available') setPaste(paste === null ? '' : null);
+        setShowModel(gate.kind !== 'available');
+        if (gate.kind === 'available') setPaste(paste === null ? '' : null);
       }}>{t('flight.paste')}</Button>
     </div>
-    {noModel && <p class="small flush">{t('flight.no_model')}</p>}
+    {showModel && (gate.kind === 'unavailable' ? <p class="small flush">{t('flight.no_model')}</p>
+      : <ReadModelNotice gate={gate} onGet={() => {
+        if (gate.kind === 'error') void app.hybrid.gate.refresh();
+        else void app.hybrid.gate.get();
+      }} />)}
     {pasteTimedOut && <p class="err" role="alert">{t('flight.read_timeout')}</p>}
     {paste !== null && <>
       <Field id="booking-paste" label={t('flight.paste_label')}>

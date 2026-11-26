@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import com.midknightltd.hybridkit.gate.GateState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -60,6 +62,7 @@ internal fun FlightSheet(core: Core, workspace: String, record: JsonObject, onSa
     val context = LocalContext.current
     val dark = Tokens.p.dark
     val scope = rememberCoroutineScope()
+    val gate by core.gate.state.collectAsState()
 
     fun source(field: String) {
         fromPaste = fromPaste + field
@@ -76,12 +79,15 @@ internal fun FlightSheet(core: Core, workspace: String, record: JsonObject, onSa
         scope.launch {
             // Booking paste is read only on this device (it holds the booking code and names), so with no on device
             // model there is no cloud fallback: say why and leave the fields to type.
-            val ready = core.gate.checkReady() == true
+            val ready = (if (gate == GateState.Checking) core.gate.refresh() else gate) is GateState.Ready
             noModel = !ready
             if (ready) paste = if (paste == null) "" else null
         }
     })
-    if (noModel) Text(S("flight.no_model"), style = Type.small)
+    if (noModel) {
+        if (gate == GateState.Missing) Text(S("flight.no_model"), style = Type.small)
+        else ReadModelNotice(core, gate)
+    }
     if (pasteTimedOut) ErrorLine(S("flight.read_timeout"))
     paste?.let { text ->
         HintField(S("flight.paste_label"), "", text, { paste = it.take(2000) })
@@ -89,6 +95,10 @@ internal fun FlightSheet(core: Core, workspace: String, record: JsonObject, onSa
             busy = true
             scope.launch {
                 try {
+                    if (gate !is GateState.Ready) {
+                        noModel = true
+                        return@launch
+                    }
                     core.readBooking(text, onTimeout = { pasteTimedOut = true })?.let { fields ->
                         fields.caseText("flight_no")?.takeIf(numberPattern::matches)?.let { flight = it; source("number") }
                         fields.caseText("date")?.takeIf { parseDay(it) != null }
@@ -102,7 +112,7 @@ internal fun FlightSheet(core: Core, workspace: String, record: JsonObject, onSa
                     }
                 } finally {
                     busy = false
-                    paste = null
+                    if (!noModel) paste = null
                 }
             }
         })

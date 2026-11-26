@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import com.midknightltd.hybridkit.gate.GateState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,10 +41,12 @@ internal fun WordsSheet(core: Core, workspace: String, record: JsonObject, showV
     val previous = record.caseField("notice_text")
     var words by rememberSaveable { mutableStateOf(previous) }
     var busy by remember { mutableStateOf(false) }
+    var noModel by rememberSaveable { mutableStateOf(false) }
     var message by rememberSaveable { mutableStateOf("") }
     val focus = remember { FocusRequester() }
     val clipboard = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
+    val gate by core.gate.state.collectAsState()
     val context = LocalContext.current
     val photo = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) {
@@ -69,7 +73,9 @@ internal fun WordsSheet(core: Core, workspace: String, record: JsonObject, showV
                 }
                 try {
                     val text = bitmap?.let { core.readNoticePhoto(it) }
-                    if (text != null) words = text else message = "words.no_photo"
+                    if (text != null) words = text
+                    else if (!core.gate.isReady) noModel = true
+                    else message = "words.no_photo"
                 } finally {
                     bitmap?.recycle()
                     busy = false
@@ -88,7 +94,8 @@ internal fun WordsSheet(core: Core, workspace: String, record: JsonObject, showV
         QuietButton(S("words.photo"), enabled = !busy, onClick = {
             scope.launch {
                 message = ""
-                if (core.gate.checkReady() != true || runCatching {
+                noModel = (if (gate == GateState.Checking) core.gate.refresh() else gate) !is GateState.Ready
+                if (!noModel && runCatching {
                         photo.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                     }.isFailure) message = "words.no_photo"
             }
@@ -96,6 +103,7 @@ internal fun WordsSheet(core: Core, workspace: String, record: JsonObject, showV
     }
     HintField(S("words.text"), "", words, { if (!busy) words = it.take(4000) }, modifier = Modifier.focusRequester(focus))
     Text(S("words.review"), style = Type.small)
+    if (noModel) ReadModelNotice(core, gate)
     if (message.isNotEmpty()) Text(S(message), style = Type.small)
     if (busy) Text(S("common.reading"), style = Type.bodyBold)
     Pinned {
