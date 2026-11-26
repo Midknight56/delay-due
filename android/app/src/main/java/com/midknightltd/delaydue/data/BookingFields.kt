@@ -12,6 +12,14 @@ private const val MONTH = "(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|M
 private const val NAMED_DAY = """(?:$MONTH\.?[ \t]+\d{1,2}|\d{1,2}[ \t]+$MONTH\.?)"""
 private const val DATE_TOKEN = """(?<![\w/.-])(?:\d{4}[-/.]\d{1,2}[-/.]\d{1,2}|\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4}|$NAMED_DAY(?:,?[ \t]+\d{4})?)(?=T\d{2}:|[^\w/]|$)"""
 private val dates = Regex(DATE_TOKEN, RegexOption.IGNORE_CASE)
+private const val OTHER_EVENT_LABEL = """(?:booked|issued|sent|printed|dated)(?:[ \t]+on)?|(?:booking|issue|sent|print|printed)[ \t]+date|date[ \t]+(?:of[ \t]+(?:booking|issue|sending|printing)|booked|issued|sent|printed)"""
+private const val WEEKDAY = """(?:Mon(?:day)?|Tue(?:s(?:day)?)?|Wed(?:s|nesday)?|Thu(?:r(?:s(?:day)?)?)?|Fri(?:day)?|Sat(?:urday)?|Sun(?:day)?)\.?"""
+private const val CLOCK_TIME = """\d{1,2}(?:[:.]\d{2}(?::\d{2})?)?[ \t]*[ap]m|\d{1,2}[:.]\d{2}(?::\d{2})?"""
+private const val OTHER_EVENT_DETAILS = """(?:(?:on|$WEEKDAY|(?:at[ \t]+)?(?:$CLOCK_TIME))(?:[ \t]*,[ \t]*|[ \t]+)){0,3}"""
+private val otherEventDate = Regex(
+    """(\b(?:$OTHER_EVENT_LABEL)\b[ \t]*(?:[:–—-][ \t]*)?(?:(?:\r\n?|\n)[ \t]*)?)$OTHER_EVENT_DETAILS$DATE_TOKEN""",
+    RegexOption.IGNORE_CASE,
+)
 private val event = Regex("""\b(?:(dep(?:art(?:ure|s|ing|ed)?)?|leav(?:e|es|ing)|takeoff)|((?:(?:actual|scheduled|planned|estimated)\s+)?(?:arr(?:ive[sd]?|ival|iving)?|lands?|landed|landing|ETA)))\b""", RegexOption.IGNORE_CASE)
 private val actual = Regex("""^actual\b""", RegexOption.IGNORE_CASE)
 private val segmentBreak = Regex("""[;|\r\n]""")
@@ -20,7 +28,7 @@ private val unrelatedDate = Regex("""\b(?:ticket sold|booking window|travel wind
 private val yearToken = Regex("""(?:^\d{4}[-/.]|\d{4}$)""")
 private val namedDay = Regex(NAMED_DAY, RegexOption.IGNORE_CASE)
 private val windowLabel = Regex("""\b(?:booking|travel)[ \t]+window[ \t:]+($DATE_TOKEN)[ \t]+to[ \t]+($DATE_TOKEN)""", RegexOption.IGNORE_CASE)
-private val clock = Regex("""(?:(?<=\d)T|(?<![\w.:/]))(\d{1,2}(?:[:.]\d{2}(?::\d{2})?)?[ \t]*[ap]m|\d{1,2}[:.]\d{2}(?::\d{2})?)[ \t]*(?:local[ \t]*)?\(?[ \t]*(?:(?:UTC|GMT)[ \t]*)?([+-]\d{2}:\d{2}|Z|UTC|GMT)(?![\w:+-])""", RegexOption.IGNORE_CASE)
+private val clock = Regex("""(?:(?<=\d)T|(?<![\w.:/]))($CLOCK_TIME)[ \t]*(?:local[ \t]*)?\(?[ \t]*(?:(?:UTC|GMT)[ \t]*)?([+-]\d{2}:\d{2}|Z|UTC|GMT)(?![\w:+-])""", RegexOption.IGNORE_CASE)
 private val secondsPattern = Regex(""":\d{2}:([0-5]\d)$""")
 private const val FLIGHT_NUMBER = """(?:[A-Z][A-Z0-9]|[0-9][A-Z])[ \t]*\d{1,4}[A-Z]?"""
 private val flightShape = Regex(FLIGHT_NUMBER, RegexOption.IGNORE_CASE)
@@ -44,7 +52,8 @@ private fun sectionDate(section: String, impliedYear: String? = null): String? {
 
 private data class EventSection(val label: String, val departure: Boolean, val text: String)
 
-private fun bookingDates(source: String, reported: String?, reportedArrival: String?): Pair<String?, String?> {
+private fun bookingDates(paste: String, reported: String?, reportedArrival: String?): Pair<String?, String?> {
+    val source = paste.replace(otherEventDate, "$1 ")
     val markers = event.findAll(source).toList()
     val sections = markers.mapIndexed { index, match ->
         EventSection(match.value, match.groups[1] != null,

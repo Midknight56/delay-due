@@ -5,12 +5,18 @@ const month = '(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?
 const namedDay = '(?:' + month + String.raw`\.?[ \t]+\d{1,2}|\d{1,2}[ \t]+` + month + String.raw`\.?)`;
 const dates = String.raw`(?<![\w/.-])(?:\d{4}[-/.]\d{1,2}[-/.]\d{1,2}|\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4}|` +
   namedDay + String.raw`(?:,?[ \t]+\d{4})?)(?=T\d{2}:|[^\w/]|$)`;
+const otherEventLabel = String.raw`(?:booked|issued|sent|printed|dated)(?:[ \t]+on)?|(?:booking|issue|sent|print|printed)[ \t]+date|date[ \t]+(?:of[ \t]+(?:booking|issue|sending|printing)|booked|issued|sent|printed)`;
+const weekday = String.raw`(?:Mon(?:day)?|Tue(?:s(?:day)?)?|Wed(?:s|nesday)?|Thu(?:r(?:s(?:day)?)?)?|Fri(?:day)?|Sat(?:urday)?|Sun(?:day)?)\.?`;
+const clockTime = String.raw`\d{1,2}(?:[:.]\d{2}(?::\d{2})?)?[ \t]*[ap]m|\d{1,2}[:.]\d{2}(?::\d{2})?`;
+const otherEventDetails = String.raw`(?:(?:on|${weekday}|(?:at[ \t]+)?(?:${clockTime}))(?:[ \t]*,[ \t]*|[ \t]+)){0,3}`;
+const otherEventDate = new RegExp(String.raw`(\b(?:` + otherEventLabel +
+  String.raw`)\b[ \t]*(?:[:–—-][ \t]*)?(?:(?:\r\n?|\n)[ \t]*)?)` + otherEventDetails + dates, 'gi');
 const event = /\b(?:(?<departure>dep(?:art(?:ure|s|ing|ed)?)?|leav(?:e|es|ing)|takeoff)|(?<arrival>(?:(?:actual|scheduled|planned|estimated)\s+)?(?:arr(?:ive[sd]?|ival|iving)?|lands?|landed|landing|ETA)))\b/gi;
 const flightNumber = String.raw`(?:[A-Z][A-Z0-9]|[0-9][A-Z])[ \t]*\d{1,4}[A-Z]?`;
 const codeLabel = String.raw`(?:PNR|BOOK[I1L]NG[ \t]+(?:REF(?:ERENCE)?|CODE)|BOOK[I1L]NG(?=[ \t]*:)|RECORD[ \t]+LOCATOR|CONFIRMATION(?:[ \t]+(?:CODE|NUMBER))?|REF(?:ERENCE)?)`;
 const ref = new RegExp(String.raw`\b` + codeLabel +
   String.raw`\b[ \t]*:?[ \t]*(?:\r?\n[ \t]*)?([A-Z0-9]{6}|[A-Z0-9]{2,4}(?:[ \t]+|\r?\n[ \t]*)[A-Z0-9]{2,4})(?![A-Z0-9])`, 'gi');
-const clock = /(?:(?<=\d)T|(?<![\w.:/]))(\d{1,2}(?:[:.]\d{2}(?::\d{2})?)?[ \t]*[ap]m|\d{1,2}[:.]\d{2}(?::\d{2})?)[ \t]*(?:local[ \t]*)?\(?[ \t]*(?:(?:UTC|GMT)[ \t]*)?([+-]\d{2}:\d{2}|Z|UTC|GMT)(?![\w:+-])/gi;
+const clock = new RegExp(String.raw`(?:(?<=\d)T|(?<![\w.:/]))(${clockTime})[ \t]*(?:local[ \t]*)?\(?[ \t]*(?:(?:UTC|GMT)[ \t]*)?([+-]\d{2}:\d{2}|Z|UTC|GMT)(?![\w:+-])`, 'gi');
 
 export const bookingKeys = ['flight_no', 'date', 'sched_arrival', 'booking_ref', 'names'] as const;
 export type BookingKey = (typeof bookingKeys)[number];
@@ -42,7 +48,8 @@ function sectionDate(section: string, impliedYear?: string) {
   }
 }
 
-function bookingDates(source: string, reported: unknown, reportedArrival: unknown) {
+function bookingDates(paste: string, reported: unknown, reportedArrival: unknown) {
+  const source = paste.replace(otherEventDate, '$1 ');
   const markers = [...source.matchAll(event)];
   const sections = markers.map((match, index) => ({
     label: match[0],

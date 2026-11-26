@@ -72,13 +72,56 @@ class ModelAnswerReadTest {
     @Test fun messyPhoneBookingReads() = runTest {
         val fixtures = Shared.element("fixtures/messy-reads.json").jsonArray
         for (row in fixtures.map { it.jsonObject }.filter {
-            it.caseField("id").startsWith("booking") && it.caseField("id") !in lineReplyIds
+            it.caseField("id").startsWith("booking") && it.caseField("id") !in separateBookingIds
         }) {
             checkBookingReply(backgroundScope, row)
         }
     }
 
-    private val lineReplyIds = listOf("booking_paste-02", "booking_paste-05", "booking_paste-07")
+    private val separateBookingIds = listOf(
+        "booking_paste-02", "booking_paste-05", "booking_paste-07",
+        "booking_event_date-booked-after-stop", "booking_event_date-booked-on-new-line",
+        "booking_event_date-booked-weekday", "booking_event_date-booked-on-weekday",
+        "booking_event_date-issued-weekday", "booking_event_date-sent-at-time",
+        "booking_event_date-printed-time-and-weekday", "booking_event_date-dated-weekday-and-time",
+        "booking_event_date-booked-by-phone",
+    )
+
+    @Test fun bookingDropsTheBookedDateAfterAFullStop() = runTest {
+        checkBookingReply(backgroundScope, "booking_event_date-booked-after-stop")
+    }
+
+    @Test fun bookingDropsTheBookedDateOnItsOwnLine() = runTest {
+        checkBookingReply(backgroundScope, "booking_event_date-booked-on-new-line")
+    }
+
+    @Test fun bookingDropsTheBookedDateAfterAWeekday() = runTest {
+        checkBookingReply(backgroundScope, "booking_event_date-booked-weekday")
+    }
+
+    @Test fun bookingDropsTheBookedDateAfterOnAndAWeekday() = runTest {
+        checkBookingReply(backgroundScope, "booking_event_date-booked-on-weekday")
+    }
+
+    @Test fun bookingDropsTheIssuedDateAfterAWeekday() = runTest {
+        checkBookingReply(backgroundScope, "booking_event_date-issued-weekday")
+    }
+
+    @Test fun bookingDropsTheSentDateAfterATime() = runTest {
+        checkBookingReply(backgroundScope, "booking_event_date-sent-at-time")
+    }
+
+    @Test fun bookingDropsThePrintedDateAfterATimeAndWeekday() = runTest {
+        checkBookingReply(backgroundScope, "booking_event_date-printed-time-and-weekday")
+    }
+
+    @Test fun bookingDropsTheDatedDateAfterAWeekdayAndTime() = runTest {
+        checkBookingReply(backgroundScope, "booking_event_date-dated-weekday-and-time")
+    }
+
+    @Test fun bookingKeepsTheFlightDateWhenBookedByPhone() = runTest {
+        checkBookingReply(backgroundScope, "booking_event_date-booked-by-phone")
+    }
 
     @Test fun bookingLinesUseTheFlightPrintedOnTheBooking() = runTest {
         checkBookingReply(backgroundScope, "booking_paste-02")

@@ -113,6 +113,196 @@
     ]
   },
   {
+    "id": "booking_event_date-booked-after-stop",
+    "input": "Flight ZX44 arrives 14:00. Booked 3 September 2026.",
+    "raw": "{\"flight_no\":\"ZX44\",\"date\":\"2026-09-03\"}",
+    "expected": {
+      "flight_no": "ZX44"
+    },
+    "leftOut": [
+      "date"
+    ]
+  },
+  {
+    "id": "booking_event_date-booked-on-new-line",
+    "input": "Flight ZX44 arrives 14:00\nBooked 3 September 2026",
+    "raw": "{\"flight_no\":\"ZX44\",\"date\":\"2026-09-03\"}",
+    "expected": {
+      "flight_no": "ZX44"
+    },
+    "leftOut": [
+      "date"
+    ]
+  },
+  {
+    "id": "booking_event_date-issued",
+    "input": "Flight ZX44\nIssued 3 September 2026",
+    "raw": "{\"flight_no\":\"ZX44\",\"date\":\"2026-09-03\"}",
+    "expected": {
+      "flight_no": "ZX44"
+    },
+    "leftOut": [
+      "date"
+    ]
+  },
+  {
+    "id": "booking_event_date-sent",
+    "input": "Flight ZX44\nSent 3 September 2026",
+    "raw": "{\"flight_no\":\"ZX44\",\"date\":\"2026-09-03\"}",
+    "expected": {
+      "flight_no": "ZX44"
+    },
+    "leftOut": [
+      "date"
+    ]
+  },
+  {
+    "id": "booking_event_date-printed",
+    "input": "Flight ZX44\nPrinted 3 September 2026",
+    "raw": "{\"flight_no\":\"ZX44\",\"date\":\"2026-09-03\"}",
+    "expected": {
+      "flight_no": "ZX44"
+    },
+    "leftOut": [
+      "date"
+    ]
+  },
+  {
+    "id": "booking_event_date-dated",
+    "input": "Flight ZX44\nDated 3 September 2026",
+    "raw": "{\"flight_no\":\"ZX44\",\"date\":\"2026-09-03\"}",
+    "expected": {
+      "flight_no": "ZX44"
+    },
+    "leftOut": [
+      "date"
+    ]
+  },
+  {
+    "id": "booking_event_date-label-alone",
+    "input": "Flight ZX44\r\nBooked on:\r\n  3 September 2026",
+    "raw": "{\"flight_no\":\"ZX44\",\"date\":\"2026-09-03\"}",
+    "expected": {
+      "flight_no": "ZX44"
+    },
+    "leftOut": [
+      "date"
+    ]
+  },
+  {
+    "id": "booking_event_date-booking-date",
+    "input": "Flight ZX44. Booking date: 3 September 2026.",
+    "raw": "{\"flight_no\":\"ZX44\",\"date\":\"2026-09-03\"}",
+    "expected": {
+      "flight_no": "ZX44"
+    },
+    "leftOut": [
+      "date"
+    ]
+  },
+  {
+    "id": "booking_event_date-issue-date",
+    "input": "Flight ZX44. Issue date: 3 September 2026.",
+    "raw": "{\"flight_no\":\"ZX44\",\"date\":\"2026-09-03\"}",
+    "expected": {
+      "flight_no": "ZX44"
+    },
+    "leftOut": [
+      "date"
+    ]
+  },
+  {
+    "id": "booking_event_date-date-of-issue",
+    "input": "Flight ZX44. Date of issue: 3 September 2026.",
+    "raw": "{\"flight_no\":\"ZX44\",\"date\":\"2026-09-03\"}",
+    "expected": {
+      "flight_no": "ZX44"
+    },
+    "leftOut": [
+      "date"
+    ]
+  },
+  {
+    "id": "booking_event_date-departure",
+    "input": "Flight ZX44 departs 08:00. Booked 3 September 2026.",
+    "raw": "{\"flight_no\":\"ZX44\",\"date\":\"2026-09-03\"}",
+    "expected": {
+      "flight_no": "ZX44"
+    },
+    "leftOut": [
+      "date"
+    ]
+  },
+  {
+    "id": "booking_event_date-arrival",
+    "input": "Flight ZX44 arrives 14:00 UTC. Issued 3 September 2026.",
+    "raw": "{\"flight_no\":\"ZX44\",\"date\":\"2026-09-03\",\"sched_arrival\":\"2026-09-03T14:00:00Z\"}",
+    "expected": {
+      "flight_no": "ZX44"
+    },
+    "leftOut": [
+      "date",
+      "sched_arrival"
+    ]
+  },
+  {
+    "id": "booking_event_date-flight-day",
+    "input": "Booked 3 September 2026. Flight ZX44 on 31 October 2026.",
+    "raw": "{\"flight_no\":\"ZX44\",\"date\":\"2026-10-31\"}",
+    "expected": {
+      "flight_no": "ZX44",
+      "date": "2026-10-31"
+    }
+  },
+  {
+    "id": "booking_event_date-booked-weekday",
+    "input": "Flight ZX44. Booked Thursday, 3 September 2026",
+    "raw": "{\"flight_no\":\"ZX44\",\"date\":\"2026-09-03\"}",
+    "expected": { "flight_no": "ZX44" },
+    "leftOut": ["date"]
+  },
+  {
+    "id": "booking_event_date-booked-on-weekday",
+    "input": "Flight ZX44. Booked on Thu, 3 September 2026",
+    "raw": "{\"flight_no\":\"ZX44\",\"date\":\"2026-09-03\"}",
+    "expected": { "flight_no": "ZX44" },
+    "leftOut": ["date"]
+  },
+  {
+    "id": "booking_event_date-issued-weekday",
+    "input": "Flight ZX44. Issued: Thursday 3 Sep 2026",
+    "raw": "{\"flight_no\":\"ZX44\",\"date\":\"2026-09-03\"}",
+    "expected": { "flight_no": "ZX44" },
+    "leftOut": ["date"]
+  },
+  {
+    "id": "booking_event_date-sent-at-time",
+    "input": "Flight ZX44. Sent at 10:15 on 3 September 2026",
+    "raw": "{\"flight_no\":\"ZX44\",\"date\":\"2026-09-03\"}",
+    "expected": { "flight_no": "ZX44" },
+    "leftOut": ["date"]
+  },
+  {
+    "id": "booking_event_date-printed-time-and-weekday",
+    "input": "Flight ZX44. Printed 10:15 on Thu. 3 September 2026",
+    "raw": "{\"flight_no\":\"ZX44\",\"date\":\"2026-09-03\"}",
+    "expected": { "flight_no": "ZX44" },
+    "leftOut": ["date"]
+  },
+  {
+    "id": "booking_event_date-dated-weekday-and-time",
+    "input": "Flight ZX44. Dated on Thurs., at 10:15 am, 3 September 2026",
+    "raw": "{\"flight_no\":\"ZX44\",\"date\":\"2026-09-03\"}",
+    "expected": { "flight_no": "ZX44" },
+    "leftOut": ["date"]
+  },
+  {
+    "id": "booking_event_date-booked-by-phone",
+    "input": "Booked by phone, flight ZX44 on 31 October 2026",
+    "raw": "{\"flight_no\":\"ZX44\",\"date\":\"2026-10-31\"}",
+    "expected": { "flight_no": "ZX44", "date": "2026-10-31" }
+  },
+  {
     "id": "notice_reason-03",
     "input": "AIR TRAFFIC\nCONTROL ordered us to hold. $15 meal credit may follow.",
     "raw": "```json\n{\n  \"class\": \"outside\",\n  \"quote\": \"AIR TRAFFIC CONTROL ordered us to hold.\"\n}\n```",
