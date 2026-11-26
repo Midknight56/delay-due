@@ -218,6 +218,44 @@ class CaseReviewTest {
         assertEquals("Crew scheduling error", clean)
     }
 
+    private val ownCase by lazy {
+        JsonObject(flight() + mapOf(
+            "booking_ref" to JsonPrimitive("Q4H7T2"),
+            "passenger_names" to JsonArray(listOf(JsonPrimitive("Mira Venn"))),
+        ))
+    }
+
+    @Test fun oneLinePhotoCopyKeepsTheReasonAsItsOwnLine() {
+        assertEquals("Practice delay notice\nCrew scheduling error",
+            scrubNotice("Practice delay notice Mira Venn Q4H7T2 Crew scheduling error", ownCase))
+    }
+
+    @Test fun oneLineCutCoversSurnameFirstOtherCasesAndMarkOnlyPieces() {
+        assertEquals("Practice delay notice\nCrew scheduling error",
+            scrubNotice("Practice delay notice VENN, mira q4h7t2 Crew scheduling error", ownCase))
+        assertEquals("Crew scheduling error", scrubNotice("Mira Venn - Q4H7T2 - Crew scheduling error", ownCase))
+    }
+
+    @Test fun nameWordsAreCutOnlyAtWordEnds() {
+        val other = JsonObject(flight() + ("passenger_names" to JsonArray(listOf(JsonPrimitive("Al Bo")))))
+        assertEquals("Alpha weather system closed the runway", scrubNotice("Alpha weather system closed the runway", other))
+        assertEquals("", scrubNotice("Q4H7T2X Crew scheduling error", ownCase))
+    }
+
+    @Test fun aQuoteNeverJoinsWordsFromBothSidesOfACut() {
+        val text = scrubNotice("Practice delay notice Mira Venn Q4H7T2 Crew scheduling error", ownCase)
+        assertTrue(quoteFits("control", "Crew scheduling error", text))
+        assertFalse(quoteFits("control", "notice Crew scheduling error", text))
+    }
+
+    @Test fun oneLineWithOnlyTheCodeAndNameLeavesNoReason() {
+        val notice = scrubNotice("Mira Venn Q4H7T2", ownCase)
+        assertEquals("", notice)
+        val verdict = caseVerdict(JsonObject(ownCase + mapOf("notice_text" to JsonPrimitive(notice), "device_read" to JsonNull)))
+        assertNull(verdict.reason)
+        assertNull(verdict.amount)
+    }
+
     @Test fun cloudWriteLeavesOutBookingDetails() = runTest {
         val world = DebugWorld(backgroundScope, signedIn = true)
         Seed.workspace(world.core)
