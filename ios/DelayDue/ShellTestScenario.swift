@@ -11,7 +11,7 @@ enum ShellTestScenario: String {
   /// The letter case with its reason picked, for the redesign pictures of Verdict and Letter.
   case pictureCase, narrowLetter
   /// The letter case with the airline's words read on the device, for the Verdict picture on the reader path.
-  case readerCase
+  case readerCase, offlineReader, ledgerWords
 
   static var launched: Self? {
     guard Launch.fresh else { return nil }
@@ -47,7 +47,7 @@ enum ShellTestScenario: String {
       app.remoteFresh = true
       app.answerEligibility(adult: true, country: app.cloudCountries.first)
       app.setCloudHelp(true)
-    case .letterCase, .pictureCase, .readerCase, .narrowLetter:
+    case .letterCase, .pictureCase, .readerCase, .narrowLetter, .offlineReader:
       guard let id = app.newCase() else { break }
       var flight = FlightForm()
       flight.number = "ZZ123"
@@ -63,10 +63,27 @@ enum ShellTestScenario: String {
       _ = app.saveFlight(id, flight)
       if self == .pictureCase || self == .narrowLetter { _ = app.chooseClass(id, "control"); break }
       if self == .readerCase { app.seedReaderRead(id, words: "Crew scheduling error"); break }
-      if app.online && app.ai.autoScript {
+      if self == .offlineReader { app.seedReaderRead(id, words: "Crew scheduling error") }
+      if (app.online || self == .offlineReader) && app.ai.autoScript {
         app.remoteFresh = true
         app.answerEligibility(adult: true, country: "CA")
         app.setCloudHelp(true)
+      }
+    case .ledgerWords:
+      for feature in ["second_reader", "f6_letter", "f5_cards"] {
+        _ = app.recordSend(.init(feature: feature, title: "", modelName: "", text: "Crew scheduling error"))
+      }
+      Task {
+        for feature in ["second_reader", "f6_letter", "f5_cards", "booking_paste", "notice_reason"] {
+          await app.ai.ledger.record(.init(feature: feature, source: .onDevice, ok: true, at: .now))
+        }
+        for (feature, failure) in [("second_reader", FailureKind.rateLimited), ("f5_cards", .serverBusy)] {
+          var job = CloudJob(id: feature, kind: feature, feature: feature, payload: "{}", deviceId: app.prefs.deviceId, now: .now)
+          job.status = .failed
+          job.lastError = failure
+          try? await app.jobStore.save(job)
+        }
+        await app.refreshJobs()
       }
     case .finishTour, .clashCard, .topBars:
       break
@@ -131,6 +148,10 @@ enum ShellTestScenario: String {
       RootView()
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("test.tabs.viewport")
+    case .offlineReader:
+      VerdictSheet().safeAreaInset(edge: .top) {
+        if !app.online { Button("Reconnect") { app.setOnline(true) }.accessibilityIdentifier("test.reconnect") }
+      }
     case .narrowLetter:
       let paragraph = "I am writing about the delay on my flight and would appreciate a reply. "
       let draft = LetterDraft(subject: "Compensation request for the disruption to booking {{BOOKING}}",

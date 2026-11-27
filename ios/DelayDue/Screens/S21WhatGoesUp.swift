@@ -107,7 +107,7 @@ struct PreviewScreen: View {
         CardBox {
           VStack(alignment: .leading, spacing: T.space.tight) {
             FlowLayout(spacing: T.gap) {
-              Text(payload.feature == AppModel.letterFeature ? S.t("up.feature_f6_letter") : payload.feature).font(T.smallBold)
+              Text(S.featureName(payload.feature)).font(T.smallBold)
               Text(Bytes.text(payload.contentBytes)).font(T.moneyNote)
             }
             Text(payload.at).font(T.moneyFine)

@@ -45,7 +45,9 @@ private struct LetterForm: View {
   private var current: (filled: FilledLetter, letter: LetterDraft)? {
     guard let written else { return nil }
     let filled = fillCaseLetter(row, written.draft)
-    return (filled, LetterDraft(subject: editedSubject ?? filled.subject, body: editedBody ?? filled.body))
+    let subject = editing ? editedSubject : written.editedSubject
+    let body = editing ? editedBody : written.editedBody
+    return (filled, LetterDraft(subject: subject ?? filled.subject, body: body ?? filled.body))
   }
 
   var body: some View {
@@ -64,7 +66,7 @@ private struct LetterForm: View {
         }
       }
       if let current {
-        fields(current.filled)
+        if current.filled.canExport { fields(current.filled) }
         fixes(current.filled, current.letter)
         actions(current.filled, current.letter)
           .disabled(approved != nil)
@@ -144,7 +146,7 @@ private struct LetterForm: View {
         }), axis: .vertical)
         .accessibilityIdentifier("letter.subject")
       } else {
-        Text(editedSubject ?? shownSubject)
+        Text(written?.editedSubject ?? shownSubject)
           .fixedSize(horizontal: false, vertical: true)
           .padding(.vertical, T.space.snug)
           .accessibilityIdentifier("letter.subject")
@@ -160,7 +162,7 @@ private struct LetterForm: View {
         .accessibilityLabel(body)
         .accessibilityIdentifier("letter.body")
       } else {
-        Text(editedBody ?? shownBody)
+        Text(written?.editedBody ?? shownBody)
           .fixedSize(horizontal: false, vertical: true)
           .padding(.vertical, T.space.snug)
           .accessibilityIdentifier("letter.body")
@@ -196,7 +198,17 @@ private struct LetterForm: View {
   }
 
   @ViewBuilder private func actionButtons(_ filled: FilledLetter, _ letter: LetterDraft) -> some View {
-    Button { editing.toggle() } label: {
+    Button {
+      if editing, var saved = written {
+        saved.editedSubject = editedSubject
+        saved.editedBody = editedBody
+        written = saved
+      } else {
+        editedSubject = written?.editedSubject
+        editedBody = written?.editedBody
+      }
+      editing.toggle()
+    } label: {
       HStack(spacing: T.space.snug) {
         SymbolIcon(editing ? T.icon.check : T.icon.edit)
         Text(S.t(editing ? "common.done" : "letter.edit"))

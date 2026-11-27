@@ -49,6 +49,78 @@ final class CaseSheetsTests: XCTestCase {
     shot("S05-flight-no-model")
   }
 
+  @MainActor func testNoticeExplainsThePhoneControls() {
+    let app = launch("-offline", "-seed", "-uiTest", "letterCase", "-openCase", "0", "-openSheet", "words")
+    XCTAssertTrue(app.buttons["words.paste"].waitForExistence(timeout: 5))
+    XCTAssertTrue(app.buttons["words.type"].exists)
+    XCTAssertFalse(app.buttons["Photo"].exists)
+    XCTAssertTrue(app.staticTexts["Type or paste the words"].exists)
+  }
+
+  @MainActor func testSecondReaderWaitsForSignalBeforeAskingToSend() {
+    let app = launch("-offline", "-seed", "-uiTest", "offlineReader", "-openCase", "0", "-openSheet", "verdict")
+    let reader = app.buttons["verdict.second"]
+    XCTAssertTrue(reader.waitForExistence(timeout: 5))
+    tapDown(app, reader)
+    XCTAssertTrue(app.staticTexts["Second reader waiting"].waitForExistence(timeout: 3))
+    XCTAssertFalse(app.buttons["up.send"].exists)
+    app.buttons["test.reconnect"].tap()
+    let send = app.buttons["up.send"]
+    XCTAssertTrue(send.waitForExistence(timeout: 5))
+    XCTAssertTrue(send.isEnabled)
+    app.buttons["Not now"].firstMatch.tap()
+    XCTAssertTrue(send.waitForNonExistence(timeout: 5))
+    XCTAssertFalse(app.staticTexts["Second reader waiting"].exists)
+    XCTAssertTrue(reader.isEnabled)
+  }
+
+  @MainActor func testLetterBodyEditSurvivesClosingTheSheet() {
+    let app = launch("-offline", "-seed", "-uiTest", "pictureCase", "-openCase", "0", "-openSheet", "letter")
+    let write = app.buttons["letter.write"]
+    XCTAssertTrue(write.waitForExistence(timeout: 5))
+    write.tap()
+    let edit = app.buttons["letter.edit"]
+    tapDown(app, edit)
+    let editor = app.textViews["letter.body"]
+    XCTAssertTrue(editor.waitForExistence(timeout: 5))
+    tapDown(app, editor)
+    editor.typeText("\nPlease review my delayed flight.")
+    tapDown(app, edit)
+    let body = app.staticTexts["letter.body"]
+    XCTAssertTrue(body.label.contains("Please review my delayed flight."))
+    app.buttons["Close"].tap()
+    let letter = app.buttons["case.letter"]
+    XCTAssertTrue(letter.waitForExistence(timeout: 5))
+    tapDown(app, letter)
+    XCTAssertTrue(body.waitForExistence(timeout: 5))
+    XCTAssertTrue(body.label.contains("Please review my delayed flight."))
+  }
+
+  @MainActor func testLedgerNamesFeaturesAndExplainsJobErrors() {
+    let app = launch("-seed", "-uiTest", "ledgerWords", "-screen", "S22")
+    let rawOrNamed = NSPredicate(format: "label BEGINSWITH %@ OR label BEGINSWITH %@", "Claim letter:", "f6_letter:")
+    XCTAssertTrue(app.descendants(matching: .any).matching(rawOrNamed).firstMatch.waitForExistence(timeout: 5))
+    continueAfterFailure = true
+    for name in ["Second reader", "Claim letter", "Read tariff", "Paste booking", "Notice reason"] {
+      let row = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "\(name):")).firstMatch
+      XCTAssertTrue(row.exists, name)
+    }
+    XCTAssertTrue(app.staticTexts["Last error: The cloud has reached its limit. Try again later."].waitForExistence(timeout: 5))
+    XCTAssertTrue(app.staticTexts["Last error: The cloud is busy. Try again later."].exists)
+    XCTAssertFalse(app.staticTexts["Last error: rate_limited"].exists)
+    XCTAssertFalse(app.staticTexts["Last error: server_busy"].exists)
+    XCTAssertFalse(app.staticTexts["second_reader"].exists)
+    XCTAssertFalse(app.staticTexts["f5_cards"].exists)
+  }
+
+  @MainActor func testSendHistoryNamesTheFeatures() {
+    let app = launch("-seed", "-uiTest", "ledgerWords", "-screen", "S21")
+    XCTAssertTrue(app.staticTexts["Claim letter"].waitForExistence(timeout: 5))
+    continueAfterFailure = true
+    XCTAssertTrue(app.staticTexts["Second reader"].exists)
+    XCTAssertTrue(app.staticTexts["Read tariff"].exists)
+  }
+
   /// The answered sample case: the notice is read on the device, the Verdict opens on its own with the ticket, Why shows
   /// the rule rows and Change answer offers every class.
   func testConfirmedWordsOpenTheVerdictTicket() {

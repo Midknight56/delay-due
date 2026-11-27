@@ -3,7 +3,7 @@ import Testing
 @testable import DelayDue
 
 /// The shell reads its words from shared/tables/strings.en.json, the same file web and Android read; an app adds its own
-/// strings.domain.en.json, and every key the code asks for must be in the two joined.
+/// strings.domain.en.json and iOS-only copy. Every key the code asks for must be in the joined tables.
 @MainActor
 struct ShellStringsTests {
   private func sharedTable() throws -> [String: String] {
@@ -89,8 +89,12 @@ struct ShellStringsTests {
   @Test func everyKeyAskedForIsInTheJoinedTable() throws {
     let asked = try Self.keysAskedFor()
     #expect(!asked.isEmpty)
-    let missing = Self.missing(from: try Self.joinedTable(shared: AppInfo.sharedURL), in: asked)
-    #expect(missing.isEmpty, "keys in code that neither table has: \(missing)")
+    let shared = try Self.joinedTable(shared: AppInfo.sharedURL)
+    let url = try #require(Bundle.main.url(forResource: "strings.ios.en", withExtension: "json"))
+    let local = try JSONDecoder().decode([String: String].self, from: Data(contentsOf: url))
+    #expect(Set(shared.keys).isDisjoint(with: local.keys))
+    let missing = Self.missing(from: shared.merging(local) { word, _ in word }, in: asked)
+    #expect(missing.isEmpty, "keys in code that no table has: \(missing)")
   }
 
   /// An app's own key is found only in the joined table: checking the shell table alone calls it missing.

@@ -16,6 +16,7 @@ struct WordsSheet: View {
 
   var body: some View {
     CaseSheetFrame(section: .words) {
+      Text(S.t("words.no_photo")).font(T.small).foregroundStyle(T.p.secondText)
       HStack(spacing: T.gap) {
         Button(S.t("words.paste")) {
           typing = true

@@ -73,6 +73,7 @@ struct VerdictSheet: View {
   @State private var changing = false
   @State private var why = Launch.showWhy
   @State private var send: AppModel.SendRequest?
+  @State private var waitingForSignal = false
   @State private var busy = false
 
   var body: some View {
@@ -86,6 +87,11 @@ struct VerdictSheet: View {
           details(id, record, CaseTables.pack.caseVerdict(record.facts))
         }
       }
+    }
+    .onChange(of: app.online) {
+      guard app.online, waitingForSignal else { return }
+      waitingForSignal = false
+      send = nav.caseId.flatMap { app.secondRequest($0) }
     }
     .sheet(item: $send) { request in
       SendSheet(request: request, onSend: {
@@ -153,17 +159,20 @@ struct VerdictSheet: View {
       }
     }
     if notice, record.cloudRead == nil, app.secondReaderEnabled {
-      let off = busy || app.secondWaiting(id)
-      Button { send = app.secondRequest(id) } label: {
+      let off = busy || waitingForSignal || app.secondWaiting(id)
+      Button {
+        guard let request = app.secondRequest(id) else { return }
+        if app.online { send = request } else { waitingForSignal = true }
+      } label: {
         HStack(spacing: T.space.snug) {
           if off { SymbolIcon(T.icon.secondReaderOff) }
           Text(S.t("verdict.second"))
         }
         .accessibilityElement(children: .combine)
       }
-        .buttonStyle(.sandbagSecond).disabled(busy || app.secondWaiting(id)).accessibilityIdentifier("verdict.second")
+      .buttonStyle(.sandbagSecond).disabled(off).accessibilityIdentifier("verdict.second")
     }
-    if app.secondWaiting(id) {
+    if waitingForSignal || app.secondWaiting(id) {
       WaitCard(title: app.secondCredentialWaitLine(id) ?? S.t("verdict.waiting")).accessibilityIdentifier("verdict.waiting")
     }
     if app.secondFailed(id) {

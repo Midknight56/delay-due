@@ -29,6 +29,34 @@ struct CaseExtrasTests {
     #expect(stored["at"] == .string("2026-11-22T00:00:00.000Z"))
     #expect(rig.app.cloudShape(kind: kind, stored)["photo_local_id"] == nil)
     #expect(rig.app.evidencePhoto(photo) == image)
+    let note = try #require(rows.last)
+    let noteRecord = try #require(rig.app.store.records["\(kind)/\(note.id)"])
+    #expect(rig.app.cloudShape(kind: kind, noteRecord)["text"] == .string("Gate closed"))
+  }
+
+  @Test func modelFailureCodesStayOutOfWorkspaceAndCalendarExports() async throws {
+    let rig = Rig(online: false)
+    defer { rig.fixture.cleanUp() }
+    let id = try #require(rig.app.newCase())
+    #expect(rig.app.saveFlight(id, CaseReadsTests.letterFlight()) == nil)
+    #expect(rig.app.chooseClass(id, "control"))
+    for failure in [FailureKind.rateLimited, .serverBusy] {
+      var job = CloudJob(id: Dates.newId(), kind: AppModel.secondReader, feature: AppModel.secondReader,
+                         payload: "{}", deviceId: rig.app.prefs.deviceId, now: .now)
+      job.status = .failed
+      job.lastError = failure
+      try await rig.app.jobStore.save(job)
+    }
+    await rig.app.refreshJobs()
+    #expect(Set(rig.app.jobs.compactMap(\.lastError)) == [.rateLimited, .serverBusy])
+    let archive = try #require(rig.app.makeArchive())
+    let workspace = try String(contentsOf: archive, encoding: .utf8)
+    let record = try #require(rig.app.caseRow(id))
+    let calendar = try #require(rig.app.reminderCalendar(record))
+    for failure in FailureKind.allCases {
+      #expect(!workspace.contains("\"\(failure.rawValue)\""))
+      #expect(!calendar.contains(failure.rawValue))
+    }
   }
 
   @Test func reminderEditsFollowReceiptAndKeepTheOtherCaseFields() throws {

@@ -71,9 +71,12 @@ final class CaseExtrasWalkTests: XCTestCase {
       XCTAssertTrue(button.exists)
       XCTAssertFalse(button.isEnabled)
     }
+    let body = app.staticTexts["letter.body"]
+    let showsTemplate = body.exists && body.label.contains("{{")
     tapDown(app, app.buttons["letter.open_verdict"])
     XCTAssertTrue(app.staticTexts["Cannot tell. Pick the class yourself."].waitForExistence(timeout: 5))
     XCTAssertEqual(app.staticTexts["sheet.title"].label, "Verdict")
+    XCTAssertFalse(showsTemplate)
   }
 
   private func tapDown(_ app: XCUIApplication, _ element: XCUIElement) {

@@ -1,0 +1,5 @@
+{
+  "ledger.error_rate_limit": "The cloud has reached its limit. Try again later.",
+  "ledger.error_busy": "The cloud is busy. Try again later.",
+  "ledger.error_too_long": "This request is too long to read."
+}

@@ -9,7 +9,7 @@ struct LedgerScreen: View {
   var body: some View {
     ScreenFrame(title: S.t("ledger.title"), close: { nav.close() }, closeLabel: S.t("common.back")) {
       ForEach(Set(app.ledgerCounts.keys).union([AIService.probe]).sorted(), id: \.self) { id in
-        let name = id == AIService.probe ? S.t("ledger.probe") : id
+        let name = S.featureName(id)
         let c = app.ledgerCounts[id] ?? LedgerCounts()
         CardBox {
           VStack(alignment: .leading, spacing: T.space.snug) {
@@ -52,13 +52,15 @@ struct LedgerScreen: View {
     CardBox {
       VStack(alignment: .leading, spacing: T.pad) {
         HStack {
-          Text(j.kind).font(T.bodyBold).foregroundStyle(T.p.text)
+          Text(S.featureName(j.feature)).font(T.bodyBold).foregroundStyle(T.p.text)
           Spacer()
           Text(Bytes.text(j.bytes)).font(T.moneyNote).foregroundStyle(T.p.secondText)
         }
         Text(app.jobState(j)).font(T.small).foregroundStyle(j.status == .failed || j.status == .blocked ? T.p.error : T.p.text)
         if let note = app.jobNote(j) { Text(note).font(T.small).foregroundStyle(T.p.error).accessibilityIdentifier("job.uncertain.\(j.id)") }
-        if let e = j.lastError { Text(S.t("ledger.last_error", ["error": e.rawValue])).font(T.small).foregroundStyle(T.p.secondText) }
+        if let error = j.lastError {
+          Text(S.t("ledger.last_error", ["error": errorWords(error)])).font(T.small).foregroundStyle(T.p.secondText)
+        }
         if j.deviceId == app.prefs.deviceId {
           if app.canTryNow(j) {
             MainButton(title: S.t("ledger.try_now"), id: "ledger.try_now.\(j.id)", why: tryNowWhy(j)) { Task { await app.tryNow(j.id) } }
@@ -69,6 +71,20 @@ struct LedgerScreen: View {
           }
         }
       }
+    }
+  }
+
+  private func errorWords(_ error: FailureKind) -> String {
+    switch error {
+    case .rateLimited: S.t("ledger.error_rate_limit")
+    case .serverBusy: S.t("ledger.error_busy")
+    case .offline: S.t("wait.signal")
+    case .unauthenticated: S.t("ledger.blocked")
+    case .cloudOff: S.t("err.cloud_help_off")
+    case .appCheck, .forbidden, .badRequest, .guardrail, .modeForbidden: S.t("err.cloud_refused")
+    case .tooLarge, .contextTooLong: S.t("ledger.error_too_long")
+    case .declined: S.t("ledger.cancelled")
+    default: S.t("gate.no_answer")
     }
   }
 }

@@ -7,6 +7,8 @@ import HybridKitTesting
 
 struct WrittenLetter {
   let draft: LetterDraft?
+  var editedSubject: String?
+  var editedBody: String?
   var short: Bool { draft == nil }
 }
 
