@@ -29,7 +29,7 @@ final class CaseSheetsTests: XCTestCase {
     tapDown(app, app.buttons["flight.save"])
     XCTAssertTrue(app.staticTexts["sheet.title"].waitForNonExistence(timeout: 5), "saved and closed")
     XCTAssertTrue(app.buttons["case.flight"].label.contains("AC123"), app.buttons["case.flight"].label)
-    XCTAssertTrue(app.buttons["case.verdict"].label.contains("Add the actual arrival first."), app.buttons["case.verdict"].label)
+    XCTAssertTrue(app.buttons["case.verdict"].label.contains("Add the incident date, scheduled arrival, and actual arrival first."), app.buttons["case.verdict"].label)
     shot("S04-case-flight")
   }
 
