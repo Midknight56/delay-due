@@ -28,6 +28,8 @@ private const val REASON_SCHEMA = "ai/f1b_reason.schema.json"
 private const val BOOKING_SCHEMA = "ai/f2_booking.schema.json"
 private const val NOTICE_SCHEMA = "ai/f1a_notice.schema.json"
 
+private val uncheckedLine = Regex("""^[\t\p{Zs}]*(?:\[[\t\p{Zs}]*\]|[\u2610\u25A1])[^\n]*""", RegexOption.MULTILINE)
+
 internal fun Core.registerCaseReaders() {
     val models = { config.models("cloud_models_light") }
     router.register(Feature(NOTICE_REASON, Mode.PREFER_ON_DEVICE, models, deviceAnswerTokens = 256, deviceSalvage = true))
@@ -63,8 +65,15 @@ private fun Core.reason(raw: String, text: String, originalNotice: String? = nul
     if (answer == null) return null
     val suppliedQuote = answer.caseField("quote")
     val quote = if (originalNotice != null) restoreNoticeQuote(suppliedQuote, text, originalNotice) else suppliedQuote
+    if (!quoteFits(answer.caseField("class"), quote, text)) return null
+    // Keep a quote if it also occurs outside the unchecked options.
+    if (quote.isNotEmpty() && uncheckedLine.split(text).none { quote in it }) {
+        return buildJsonObject {
+            put("class", "not_stated")
+            put("quote", "")
+        }
+    }
     return JsonObject(answer + ("quote" to JsonPrimitive(quote)))
-        .takeIf { quoteFits(it.caseField("class"), quote, text) }
 }
 
 private fun Core.stampedRead(answer: JsonObject, reply: ModelReply<String>) = JsonObject(answer + mapOf(

@@ -1,17 +1,25 @@
 import { date as readDate, time as readTime } from '@kit';
+import { parseDay } from '@shared/logic/calendarDay';
 import { delayMinutes } from '@shared/logic/delay';
 
 const month = '(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)';
 const namedDay = '(?:' + month + String.raw`\.?[ \t]+\d{1,2}|\d{1,2}[ \t]+` + month + String.raw`\.?)`;
+const spanishMonths = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre|setiembre', 'octubre', 'noviembre', 'diciembre'];
+const frenchMonths = ['janvier', String.raw`f[e\u00E9]vrier`, 'mars', 'avril', 'mai', 'juin', 'juillet', String.raw`ao[u\u00FB]t`, 'septembre', 'octobre', 'novembre', String.raw`d[e\u00E9]cembre`];
+const spanishDay = String.raw`\d{1,2}[ \t]+de[ \t]+(?:${spanishMonths.join('|')})[ \t]+de[ \t]+\d{4}`;
+const frenchDay = String.raw`\d{1,2}[ \t]+(?:${frenchMonths.join('|')})[ \t]+\d{4}`;
+const yearMonthDay = String.raw`\d{4}\u5E74\d{1,2}\u6708\d{1,2}\u65E5`;
 const dates = String.raw`(?<![\w/.-])(?:\d{4}[-/.]\d{1,2}[-/.]\d{1,2}|\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4}|` +
-  namedDay + String.raw`(?:,?[ \t]+\d{4})?)(?=T\d{2}:|[^\w/]|$)`;
+  String.raw`${yearMonthDay}|${spanishDay}|${frenchDay}|${namedDay}(?:,?[ \t]+\d{4})?)(?=T\d{2}:|[^\w/]|$)`;
 const otherEventLabel = String.raw`(?:booked|issued|sent|printed|dated)(?:[ \t]+on)?|(?:booking|issue|sent|print|printed)[ \t]+date|date[ \t]+(?:of[ \t]+(?:booking|issue|sending|printing)|booked|issued|sent|printed)`;
 const weekday = String.raw`(?:Mon(?:day)?|Tue(?:s(?:day)?)?|Wed(?:s|nesday)?|Thu(?:r(?:s(?:day)?)?)?|Fri(?:day)?|Sat(?:urday)?|Sun(?:day)?)\.?`;
 const clockTime = String.raw`\d{1,2}(?:[:.]\d{2}(?::\d{2})?)?[ \t]*[ap]m|\d{1,2}[:.]\d{2}(?::\d{2})?`;
 const otherEventDetails = String.raw`(?:(?:on|${weekday}|(?:at[ \t]+)?(?:${clockTime}))(?:[ \t]*,[ \t]*|[ \t]+)){0,3}`;
 const otherEventDate = new RegExp(String.raw`(\b(?:` + otherEventLabel +
   String.raw`)\b[ \t]*(?:[:–—-][ \t]*)?(?:(?:\r\n?|\n)[ \t]*)?)` + otherEventDetails + dates, 'gi');
-const event = /\b(?:(?<departure>dep(?:art(?:ure|s|ing|ed)?)?|leav(?:e|es|ing)|takeoff)|(?<arrival>(?:(?:actual|scheduled|planned|estimated)\s+)?(?:arr(?:ive[sd]?|ival|iving)?|lands?|landed|landing|ETA)))\b/gi;
+const localArrival = String.raw`arriv[e\u00E9]e|llegada`;
+const event = new RegExp(String.raw`\b(?:(?<departure>dep(?:art(?:ure|s|ing|ed)?)?|d\u00E9part|leav(?:e|es|ing)|takeoff)|(?<arrival>(?:(?:actual|scheduled|planned|estimated)\s+)?(?:${localArrival}|arr(?:ive[sd]?|ival|iving)?|lands?|landed|landing|ETA)))\b`, 'gi');
+const unrelatedDate = new RegExp(String.raw`\b(?:ticket sold|booking window|travel window|(?:actual )?arr(?:ival|ive[sd]?|iving)?|landing|landed|lands?|ETA|${localArrival})\b`, 'i');
 const flightNumber = String.raw`(?:[A-Z][A-Z0-9]|[0-9][A-Z])[ \t]*\d{1,4}[A-Z]?`;
 const codeLabel = String.raw`(?:PNR|BOOK[I1L]NG[ \t]+(?:REF(?:ERENCE)?|CODE)|BOOK[I1L]NG(?=[ \t]*:)|RECORD[ \t]+LOCATOR|CONFIRMATION(?:[ \t]+(?:CODE|NUMBER))?|REF(?:ERENCE)?)`;
 const ref = new RegExp(String.raw`\b` + codeLabel +
@@ -45,8 +53,8 @@ function namedAsBuyer(source: string, name: string) {
 }
 
 const noTravel = String.raw`(?:` +
-  String.raw`(?:(?:is|are)[ \t]+)?not[ \t]+(?:travell?ing|flying|(?:a[ \t]+)?(?:travell?er|passenger))|` +
-  String.raw`(?:not|(?:do|does|will)[ \t]+not|(?:don|doesn|won)['\u2019]t)[ \t]+(?:travel|fly)|` +
+  String.raw`(?:(?:is|are|was|were)[ \t]+)?not[ \t]+(?:travell?ing|flying|(?:a[ \t]+)?(?:travell?er|passenger))|` +
+  String.raw`(?:not|(?:do|does|did|will)[ \t]+not|(?:don|doesn|didn|won)['\u2019]t)[ \t]+(?:travel|fly)|` +
   String.raw`no[ \t]+(?:viaja(?:n|r[\u00E1n]?)?|vuelan?|volar[\u00E1]?)|ne[ \t]+voyage(?:nt|ra)?[ \t]+pas)`;
 
 function namedAsNotTravelling(source: string, name: string) {
@@ -61,8 +69,22 @@ function namedAsNotTravelling(source: string, name: string) {
 const matches = (text: string, pattern: string) => [...text.matchAll(new RegExp(pattern, 'gi'))].map(match => match[0]);
 const flight = (value: unknown) =>
   typeof value === 'string' && new RegExp('^' + flightNumber + '$', 'i').test(value.trim()) ? compact(value.trim()) : undefined;
-const hasYear = (value: string) => /(?:^\d{4}[-/.]|\d{4}$)/.test(value);
-const readWrittenDay = (value: string) => readDate(value, '');
+const hasYear = (value: string) => /(?:^\d{4}[-/.\u5E74]|\d{4}$)/.test(value);
+
+function checkedDay(year: string, month: string, day: string) {
+  const normalized = `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
+  return parseDay(normalized) ? normalized : undefined;
+}
+
+function readWrittenDay(value: string) {
+  const numeric = /^(\d{4})\u5E74(\d{1,2})\u6708(\d{1,2})\u65E5$/.exec(value);
+  if (numeric) return checkedDay(numeric[1]!, numeric[2]!, numeric[3]!);
+  const named = /^(\d{1,2})[ \t]+(?:(de)[ \t]+)?([a-z\u00E9\u00FB]+)[ \t]+(?:de[ \t]+)?(\d{4})$/i.exec(value);
+  if (!named) return readDate(value, '');
+  const months = named[2] ? spanishMonths : frenchMonths;
+  const index = months.findIndex(pattern => new RegExp(`^(?:${pattern})$`, 'i').test(named[3]!));
+  return index === -1 ? readDate(value, '') : checkedDay(named[4]!, String(index + 1), named[1]!);
+}
 
 function sectionDate(section: string, impliedYear?: string) {
   const written = unique(matches(section, dates));
@@ -107,8 +129,7 @@ function bookingDates(paste: string, reported: unknown, reportedArrival: unknown
     }
   } else if (!departures.length && typeof reported === 'string') {
     // A standalone booking date can be copied if there is exactly one written date outside the arrival section.
-    const segment = source.split(/[;|\r\n]|[.!?](?=[ \t]+[A-Z])/i).filter(part =>
-      !/\b(?:ticket sold|booking window|travel window|(?:actual )?arr(?:ival|ive[sd]?|iving)?|landing|landed|lands?|ETA)\b/i.test(part));
+    const segment = source.split(/[;|\r\n]|[.!?](?=[ \t]+[A-Z])/i).filter(part => !unrelatedDate.test(part));
     const written = unique(segment.flatMap(part => matches(part.replace(/\b\d{4}-\d{2}-\d{2}T(?=\d{2}:\d{2})/gi, ' '), dates)));
     const normalized = written && readWrittenDay(written);
     if (normalized && normalized === readDate(reported, '')) date = normalized;

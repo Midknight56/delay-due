@@ -80,6 +80,7 @@ class ModelAnswerReadTest {
 
     private val separateBookingIds = listOf(
         "booking_paste-02", "booking_paste-05", "booking_paste-07",
+        "booking_paste-new-02", "booking_paste-new-08",
         "booking_event_date-booked-after-stop", "booking_event_date-booked-on-new-line",
         "booking_event_date-booked-weekday", "booking_event_date-booked-on-weekday",
         "booking_event_date-issued-weekday", "booking_event_date-sent-at-time",
@@ -133,6 +134,14 @@ class ModelAnswerReadTest {
 
     @Test fun bookingLinesDropAnUnclearDate() = runTest {
         checkBookingReply(backgroundScope, "booking_paste-07")
+    }
+
+    @Test fun bookingLinesKeepFrenchArrival() = runTest {
+        checkBookingReply(backgroundScope, "booking_paste-new-02")
+    }
+
+    @Test fun bookingLinesKeepSpanishWrittenDate() = runTest {
+        checkBookingReply(backgroundScope, "booking_paste-new-08")
     }
 
     private suspend fun checkBookingReply(scope: CoroutineScope, id: String) {
