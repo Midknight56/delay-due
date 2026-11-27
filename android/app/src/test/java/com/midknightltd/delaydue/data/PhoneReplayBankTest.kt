@@ -1,6 +1,7 @@
 package com.midknightltd.delaydue.data
 
 import android.graphics.Bitmap
+import android.graphics.Color
 import com.midknightltd.delaydue.debug.DebugWorld
 import com.midknightltd.delaydue.debug.FakeDeviceControl
 import com.midknightltd.delaydue.logic.TestShared
@@ -76,8 +77,7 @@ class PhoneReplayBankTest(private val id: String, private val fixture: String) {
                 }
             }
             NOTICE_PHOTO -> {
-                // The answer is scripted, so the model only needs a valid bitmap.
-                val bitmap = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
+                val bitmap = Bitmap.createBitmap(intArrayOf(Color.WHITE, Color.BLACK), 2, 1, Bitmap.Config.ARGB_8888)
                 try {
                     core.readNoticePhoto(bitmap)?.let(::JsonPrimitive) ?: JsonNull
                 } finally {

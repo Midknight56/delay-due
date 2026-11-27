@@ -11,9 +11,10 @@ const check = 'Check these words against the photo.';
 const warning = 'O and 0 often get mixed up. So do capital I, small l and 1.';
 const photoText = 'FLIGHT ZX204\n20:15  ZX204,  04:00';
 const field = () => root.querySelector('textarea')!;
+let pixels: Uint8ClampedArray;
 
 beforeEach(async () => {
-  history.replaceState(null, '', '/?fake=1&device=available&seed=workspace');
+  history.replaceState(null, '', '/?fake=1&device=available&seed=workspace&offline=1');
   await start();
   app.hybrid.queue.stop();
   vi.stubGlobal('FileReader', class {
@@ -21,6 +22,11 @@ beforeEach(async () => {
     onload?: () => void;
     readAsDataURL() { this.onload?.(); }
   });
+  pixels = new Uint8ClampedArray([255, 255, 255, 255, 0, 0, 0, 255]);
+  vi.stubGlobal('createImageBitmap', async () => ({ width: pixels.length / 4, height: 1, close() {} }));
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+    clearRect() {}, drawImage() {}, getImageData: () => ({ data: pixels }),
+  } as unknown as CanvasRenderingContext2D);
   const record = await app.repo.createCase(app.repo.snap().workspace!.id);
   await act(() => render(h(WordsSheet, { record, showVerdict: vi.fn() }), root));
 });
@@ -28,21 +34,69 @@ beforeEach(async () => {
 afterEach(async () => {
   await act(() => render(null, root));
   app.hybrid.queue.stop();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 
+async function selectPhoto() {
+  const picker = root.querySelector('input[type=file]')!;
+  Object.defineProperty(picker, 'files', { configurable: true, value: [new File(['photo'], 'notice.png', { type: 'image/png' })] });
+  await act(async () => { picker.dispatchEvent(new Event('change', { bubbles: true })); });
+}
+
 async function photo(text: string | null) {
   const read = vi.spyOn(reads, 'readPhoto').mockResolvedValueOnce(text);
   const calls = read.mock.calls.length;
-  const picker = root.querySelector('input[type=file]')!;
-  Object.defineProperty(picker, 'files', { configurable: true, value: [new File(['photo'], 'notice.png', { type: 'image/png' })] });
-  await act(async () => {
-    picker.dispatchEvent(new Event('change', { bubbles: true }));
-    await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(calls + 1));
-  });
+  await selectPhoto();
+  await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(calls + 1));
   await vi.waitFor(() => expect(field().disabled).toBe(false));
 }
+
+it.each([
+  ['blank', [255, 255, 255, 255]],
+  ['nearly blank', [255, 255, 255, 255, 247, 248, 249, 255]],
+] as const)('skips the reader for a %s photo and keeps typed words', async (_label, rgba) => {
+  pixels = new Uint8ClampedArray(rgba);
+  app.demo!.scripts.unshift({ match: 'Copy the visible text', steps: [{ text: JSON.stringify({ text: photoText }) }] });
+  const calls = app.demo!.calls.length;
+  await edit('Typed ZX987');
+  await selectPhoto();
+  await vi.waitFor(() => expect(field().disabled).toBe(false));
+  expect(app.demo!.calls).toHaveLength(calls);
+  expect(field().value).toBe('Typed ZX987');
+  expect(root.querySelector('[role=status]')?.textContent).toBe('Type or paste the words');
+});
+
+it('ends an unanswered photo read at 15 seconds and keeps typed words', async () => {
+  app.demo!.scripts.unshift({ match: 'Copy the visible text', steps: [{ hang: true }] });
+  const calls = app.demo!.calls.length;
+  await edit('Typed ZX987');
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+  await selectPhoto();
+  await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+  expect(app.demo!.calls).toHaveLength(calls + 1);
+  await act(async () => { await vi.advanceTimersByTimeAsync(14_999); });
+  expect(field().disabled).toBe(true);
+  await act(async () => { await vi.advanceTimersByTimeAsync(1); });
+  expect(field().disabled).toBe(false);
+  expect(field().value).toBe('Typed ZX987');
+  expect(root.querySelector('[role=status]')?.textContent).toBe('Type or paste the words');
+});
+
+it('keeps typed words until the user chooses the photo words', async () => {
+  await edit('Typed ZX987');
+  await photo(photoText);
+  expect(field().value).toBe('Typed ZX987');
+  expect(root.querySelector('[role=status]')?.textContent).toBe(photoText);
+  await click('Keep current words');
+  expect(field().value).toBe('Typed ZX987');
+  expect(root.textContent).not.toContain(photoText);
+  await photo(photoText);
+  await click('Use photo words');
+  expect(field().value).toBe(photoText);
+  expect(root.textContent).toContain(check);
+});
 
 async function edit(value: string, inputType = 'insertText') {
   await act(() => {
@@ -98,6 +152,7 @@ it('keeps earlier text and its check when another photo yields nothing', async (
   await photo(null);
   expect(field().value).toBe('Typed ZX987');
   expect(root.textContent).not.toContain(check);
+  await edit('');
   await photo(photoText);
   await photo(null);
   expect(field().value).toBe(photoText);

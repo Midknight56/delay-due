@@ -1,0 +1,4 @@
+{
+  "device_timeout_ms": 15000,
+  "minimum_channel_range": 12
+}

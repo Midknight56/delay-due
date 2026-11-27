@@ -1,6 +1,7 @@
 import { HybridError, type Attachment, type JobContext, type Job } from '@kit';
 import prompt from '@shared/prompts/f1b_reason.txt?raw';
 import pack from '@shared/rules/ca-appr.json';
+import photoLimits from '@shared/tables/notice_photo.json';
 import { app, cloudOpen, guarded } from '../app/core';
 import { type CaseRead, type CaseRecord, type Reason, checkReasonRead, missingVerdictFields, restoreNoticeQuote, scrubNotice } from '../data/cases';
 
@@ -82,12 +83,25 @@ export async function readBookingHere(text: string, onOmitted?: (fields: Booking
 }
 
 export async function readPhoto(attachment: Attachment): Promise<string | null> {
-  const result = await app.hybrid.router.runChecked<{ text: string }>('notice_photo', {
-    prompt: 'Copy the visible text in the notice into the JSON field "text", character for character and in reading order. Preserve case, punctuation, spelling mistakes, and line breaks. Check look-alike characters against the image: keep O and 0 distinct, and keep lowercase l, uppercase I, and 1 distinct. Keep those distinctions even in flight numbers, gate numbers, and times. Do not correct, normalize, or guess. Omit unreadable characters. Add nothing.',
-    attachments: [attachment],
+  const ctl = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  // Give the device 15 seconds for a short notice, including any retry, so typing is available before a long wait.
+  const deadline = new Promise<null>(resolve => {
+    timer = setTimeout(() => {
+      resolve(null);
+      ctl.abort();
+    }, photoLimits.device_timeout_ms);
   });
-  return result.ok && result.sourceReported && result.source === 'device'
-    ? result.value?.text.trim().slice(0, 4000) || null : null;
+  try {
+    const result = await Promise.race([deadline, app.hybrid.router.runChecked<{ text: string }>('notice_photo', {
+      prompt: 'Copy the visible text in the notice into the JSON field "text", character for character and in reading order. Preserve case, punctuation, spelling mistakes, and line breaks. Check look-alike characters against the image: keep O and 0 distinct, and keep lowercase l, uppercase I, and 1 distinct. Keep those distinctions even in flight numbers, gate numbers, and times. Do not correct, normalize, or guess. Omit unreadable characters. Add nothing.',
+      attachments: [attachment],
+    }, { opts: { signal: ctl.signal } })]);
+    return result?.ok && result.sourceReported && result.source === 'device'
+      ? result.value?.text.trim().slice(0, 4000) || null : null;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /** A notice reason cannot be read here: no on device model and Cloud help closed. */

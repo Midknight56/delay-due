@@ -211,7 +211,11 @@ class JudgeWalkTest {
 
         // 4. Read the notice picture and check the verdict.
         tap("Airline's words")
+        put("Notice text", "Typed notice")
         chooseFile("Photo", Uri.fromFile(samples.resolve("notice.png")))
+        waitFor("Use photo words")
+        field("Notice text").assertTextEquals("Typed notice")
+        tap("Use photo words")
         rule.waitUntil(10_000) {
             field("Notice text").fetchSemanticsNode().config[SemanticsProperties.EditableText].text == rawNotice
         }

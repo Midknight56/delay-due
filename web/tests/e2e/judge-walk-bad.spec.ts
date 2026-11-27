@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { completeSetup } from './app-setup';
 import {
   activity, button, chooseTariff, close, code, confirmNotice, createCase, enableCloud, enterFlight, field,
-  noSync, noticeImage, openCasePart, picture, preview, reason, reasonAnswer, saveFlight, script, setOnline, tariff, words,
+  noSync, noticeImage, openCasePart, picture, preview, readableNotice, reason, reasonAnswer, saveFlight, script, setOnline, tariff, words,
 } from './judge-steps';
 
 test.use({ actionTimeout: 5000 });
@@ -26,10 +26,10 @@ test('missing arrival keeps the verdict pending without reading the notice', asy
   await picture(page, info, 13, missing);
 });
 
-test('unreadable photo asks for words and preserves the typed text', async ({ page }, info) => {
+test('blank photo skips the reader and preserves the typed text', async ({ page }, info) => {
   const sheet = await openCasePart(page, "Airline's words");
   await field(sheet, 'Notice text').fill(reason);
-  await script(page, 'Copy the visible text in the notice', { text: '   ' });
+  await script(page, 'Copy the visible text in the notice', { text: 'Airport departures' });
   const picker = page.waitForEvent('filechooser');
   await button(sheet, 'Photo').click();
   await (await picker).setFiles(noticeImage);
@@ -37,8 +37,22 @@ test('unreadable photo asks for words and preserves the typed text', async ({ pa
   await expect(field(sheet, 'Notice text')).toHaveValue(reason);
   const help = words(sheet, 'Type or paste the words');
   await expect(help).toBeVisible();
-  expect(await activity(page)).toEqual({ device: 1, cloud: 0, jobs: 0 });
+  expect(await activity(page)).toEqual({ device: 0, cloud: 0, jobs: 0 });
   await picture(page, info, 14, help);
+});
+
+test('readable photo offers its words before replacing typed text', async ({ page }) => {
+  const sheet = await openCasePart(page, "Airline's words");
+  await field(sheet, 'Notice text').fill(reason);
+  await script(page, 'Copy the visible text in the notice', { text: 'Flight ZX204' });
+  const picker = page.waitForEvent('filechooser');
+  await button(sheet, 'Photo').click();
+  await (await picker).setFiles(readableNotice);
+  const use = button(sheet, 'Use photo words');
+  await expect(use).toBeEnabled();
+  await expect(field(sheet, 'Notice text')).toHaveValue(reason);
+  await use.click();
+  await expect(field(sheet, 'Notice text')).toHaveValue('Flight ZX204');
 });
 
 test('no signal holds the second reading until approval online', async ({ page, context }, info) => {

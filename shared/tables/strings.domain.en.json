@@ -76,6 +76,8 @@
   "words.paste": "Paste",
   "words.type": "Type",
   "words.photo": "Photo",
+  "words.photo_use": "Use photo words",
+  "words.photo_keep": "Keep current words",
   "words.text": "Notice text",
   "words.review": "Review the words before saving.",
   "words.photo_review": "Check these words against the photo.",

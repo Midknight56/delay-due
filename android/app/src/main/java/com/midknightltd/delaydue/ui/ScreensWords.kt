@@ -53,6 +53,7 @@ internal fun WordsSheet(core: Core, workspace: String, record: JsonObject, showV
     val previous = record.caseField("notice_text")
     val words = rememberTextFieldState(previous)
     var photoText by rememberSaveable { mutableStateOf<String?>(null) }
+    var photoWords by rememberSaveable { mutableStateOf<String?>(null) }
     val photoDigits = remember(photoText) { noticePhotoDigitWords(photoText) }
     var busy by remember { mutableStateOf(false) }
     var noModel by rememberSaveable { mutableStateOf(false) }
@@ -62,6 +63,11 @@ internal fun WordsSheet(core: Core, workspace: String, record: JsonObject, showV
     val scope = rememberCoroutineScope()
     val gate by core.gate.state.collectAsState()
     val context = LocalContext.current
+    fun applyPhotoWords(text: String) {
+        words.setTextAndPlaceCursorAtEnd(text)
+        photoText = noticePhotoAfter(photoText, NoticeWordsChange.Photo, text)
+        photoWords = null
+    }
     LaunchedEffect(words) {
         snapshotFlow { words.text.isBlank() }.collect { blank ->
             if (blank) photoText = noticePhotoAfter(photoText, NoticeWordsChange.Edit)
@@ -70,6 +76,8 @@ internal fun WordsSheet(core: Core, workspace: String, record: JsonObject, showV
     val photo = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) {
             busy = true
+            photoWords = null
+            message = ""
             scope.launch {
                 val bitmap: Bitmap? = withContext(Dispatchers.IO) {
                     runCatching {
@@ -92,11 +100,11 @@ internal fun WordsSheet(core: Core, workspace: String, record: JsonObject, showV
                 }
                 try {
                     val text = bitmap?.let { core.readNoticePhoto(it) }
-                    if (!text.isNullOrBlank()) {
-                        words.setTextAndPlaceCursorAtEnd(text)
-                        photoText = noticePhotoAfter(photoText, NoticeWordsChange.Photo, text)
-                    } else if (!core.gate.isReady) noModel = true
-                    else message = "words.no_photo"
+                    when {
+                        text.isNullOrBlank() -> message = "words.no_photo"
+                        words.text.isNotBlank() -> photoWords = text
+                        else -> applyPhotoWords(text)
+                    }
                 } finally {
                     bitmap?.recycle()
                     busy = false
@@ -110,6 +118,7 @@ internal fun WordsSheet(core: Core, workspace: String, record: JsonObject, showV
             val text = clipboard.getText()?.text
             if (!text.isNullOrEmpty()) {
                 words.setTextAndPlaceCursorAtEnd(text.take(4000))
+                photoWords = null
                 photoText = noticePhotoAfter(photoText, NoticeWordsChange.Paste)
             }
             focus.requestFocus()
@@ -150,6 +159,13 @@ internal fun WordsSheet(core: Core, workspace: String, record: JsonObject, showV
         Text(S("words.photo_lookalikes"), style = Type.small)
         if (photoDigits.isNotEmpty()) Text(S("words.photo_digits", "words" to photoDigits.joinToString()), style = Type.small)
     }
+    photoWords?.let { text ->
+        Text(text, style = Type.small, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Tokens.inner), verticalArrangement = Arrangement.spacedBy(Tokens.inner)) {
+            QuietButton(S("words.photo_use"), enabled = !busy, onClick = { applyPhotoWords(text) })
+            QuietButton(S("words.photo_keep"), enabled = !busy, onClick = { photoWords = null })
+        }
+    }
     if (noModel) {
         if (gate == GateState.Missing) Text(S("words.no_photo"), style = Type.small)
         else ReadModelNotice(core, gate)
@@ -164,6 +180,7 @@ internal fun WordsSheet(core: Core, workspace: String, record: JsonObject, showV
             scope.launch {
                 try {
                     if (core.confirmNotice(workspace, record.caseField("id"), words.text.toString())) {
+                        photoWords = null
                         photoText = noticePhotoAfter(photoText, NoticeWordsChange.Confirm)
                         showVerdict()
                     } else message = "cases.save_failed"

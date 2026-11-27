@@ -1,6 +1,7 @@
 package com.midknightltd.delaydue.data
 
 import android.graphics.Bitmap
+import android.graphics.Color
 import com.midknightltd.delaydue.logic.Shared
 import com.midknightltd.hybridkit.ai.*
 import com.midknightltd.hybridkit.core.FailureKind
@@ -12,11 +13,14 @@ import com.midknightltd.hybridkit.preview.Decision
 import com.midknightltd.hybridkit.preview.Payload
 import com.midknightltd.hybridkit.preview.PersonalDataLeak
 import com.midknightltd.hybridkit.queue.*
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.*
 
 internal const val NOTICE_REASON = "notice_reason"
@@ -137,14 +141,41 @@ internal suspend fun Core.readBooking(
 }
 
 internal suspend fun Core.readNoticePhoto(bitmap: Bitmap): String? {
-    val result = router.text(NOTICE_PHOTO, KitPrompt(
-        "Copy the visible text in the notice into the JSON field \"text\", character for character and in reading order. Preserve case, punctuation, spelling mistakes, and line breaks. Check look-alike characters against the image: keep O and 0 distinct, and keep lowercase l, uppercase I, and 1 distinct. Keep those distinctions even in flight numbers, gate numbers, and times. Do not correct, normalize, or guess. Omit unreadable characters. Add nothing.",
-        image = bitmap, imageBytes = bitmap.byteCount,
-    ), Side.DEVICE) as? RunResult.Ok ?: return null
+    val limits = Shared.json("tables/notice_photo.json")
+    val range = limits.getValue("minimum_channel_range").jsonPrimitive.int
+    if (!withContext(Dispatchers.Default) { hasNoticePhotoContrast(bitmap, range) }) return null
+    // Give a short notice 15 seconds, including retries, so the user can get back to typing.
+    val result = withTimeoutOrNull(limits.getValue("device_timeout_ms").jsonPrimitive.long) {
+        router.text(NOTICE_PHOTO, KitPrompt(
+            "Copy the visible text in the notice into the JSON field \"text\", character for character and in reading order. Preserve case, punctuation, spelling mistakes, and line breaks. Check look-alike characters against the image: keep O and 0 distinct, and keep lowercase l, uppercase I, and 1 distinct. Keep those distinctions even in flight numbers, gate numbers, and times. Do not correct, normalize, or guess. Omit unreadable characters. Add nothing.",
+            image = bitmap, imageBytes = bitmap.byteCount,
+        ), Side.DEVICE)
+    } as? RunResult.Ok ?: return null
     val answer = guard.shape(NOTICE_SCHEMA, result.reply.value) as? JsonObject ?: return null
     return answer.caseText("text")?.trim()?.takeIf {
         it.isNotEmpty() && result.reply.side == Side.DEVICE && guard.check(NOTICE_SCHEMA, answer).ok
     }
+}
+
+private fun hasNoticePhotoContrast(bitmap: Bitmap, range: Int): Boolean {
+    val row = IntArray(bitmap.width)
+    val low = IntArray(3) { 255 }
+    val high = IntArray(3)
+    for (y in 0 until bitmap.height) {
+        bitmap.getPixels(row, 0, bitmap.width, 0, y, bitmap.width, 1)
+        for (pixel in row) {
+            val alpha = Color.alpha(pixel)
+            for (c in 0..2) {
+                val raw = (pixel shr (16 - 8 * c)) and 255
+                // Match the visible colour of transparent pixels on a white page.
+                val channel = 255 - ((255 - raw) * alpha + 127) / 255
+                low[c] = minOf(low[c], channel)
+                high[c] = maxOf(high[c], channel)
+                if (high[c] - low[c] >= range) return true
+            }
+        }
+    }
+    return false
 }
 
 internal suspend fun Core.requestSecond(workspace: String, record: JsonObject) {

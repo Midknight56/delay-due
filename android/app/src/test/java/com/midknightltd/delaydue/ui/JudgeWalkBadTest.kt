@@ -91,13 +91,12 @@ class JudgeWalkBadTest {
 
     @Test fun unreadablePhotoReturnsNoWords() = runTest {
         val world = judgeWorld(backgroundScope, online = false, answers = listOf(
-            FakeAnswer(NOTICE_PHOTO, obj = buildJsonObject { put("text", "   ") }),
+            FakeAnswer(NOTICE_PHOTO, obj = buildJsonObject { put("text", "Airport departures") }),
         ))
         val photo = Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888)
         try {
             assertNull(world.core.readNoticePhoto(photo), "A blank reading must ask for typed words.")
-            assertEquals(NOTICE_PHOTO, world.engine.calls.single().spec.feature)
-            assertTrue(world.engine.calls.single().hadImage)
+            assertTrue(world.engine.calls.isEmpty())
         } finally {
             photo.recycle()
         }

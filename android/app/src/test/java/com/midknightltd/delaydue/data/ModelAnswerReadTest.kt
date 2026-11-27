@@ -1,6 +1,7 @@
 package com.midknightltd.delaydue.data
 
 import android.graphics.Bitmap
+import android.graphics.Color
 import com.midknightltd.delaydue.debug.DebugWorld
 import com.midknightltd.delaydue.debug.FakeDeviceControl
 import com.midknightltd.delaydue.logic.LetterDraft
@@ -14,6 +15,7 @@ import com.midknightltd.hybridkit.preview.Decision
 import com.midknightltd.hybridkit.preview.PreviewPresenter
 import com.midknightltd.hybridkit.queue.JobStatus
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.*
 import org.junit.runner.RunWith
@@ -182,7 +184,7 @@ class ModelAnswerReadTest {
         ), device = true)
         val core = world.core
         core.start()
-        val photo = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
+        val photo = Bitmap.createBitmap(intArrayOf(Color.WHITE, Color.BLACK), 2, 1, Bitmap.Config.ARGB_8888)
         try {
             assertEquals("FLlGHT ZX2O4\nArrive 2O:15", core.readNoticePhoto(photo))
             assertEquals("FLlGHT ZX2O4\nArrive 2O:15", core.readNoticePhoto(photo))
@@ -193,6 +195,36 @@ class ModelAnswerReadTest {
                 assertTrue(call.prompt.contains("character for character"), call.prompt)
                 assertTrue(call.prompt.contains("keep O and 0 distinct"), call.prompt)
             }
+        } finally {
+            photo.recycle()
+        }
+    }
+
+    @Test fun blankAndNearlyBlankPhotosNeverCallTheReader() = runTest {
+        val world = world(backgroundScope, NOTICE_PHOTO, listOf("""{"text":"Invented departures board"}"""), device = true)
+        world.core.start()
+        for (pixels in listOf(intArrayOf(Color.WHITE), intArrayOf(Color.WHITE, Color.rgb(247, 248, 249)))) {
+            val photo = Bitmap.createBitmap(pixels, pixels.size, 1, Bitmap.Config.ARGB_8888)
+            try {
+                assertNull(world.core.readNoticePhoto(photo))
+                assertTrue(world.engine.calls.isEmpty())
+            } finally {
+                photo.recycle()
+            }
+        }
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test fun unansweredPhotoStopsAtTheDeadline() = runTest {
+        val world = world(backgroundScope, NOTICE_PHOTO, emptyList(), device = true)
+        world.engine.script(FakeAnswer(NOTICE_PHOTO, text = """{"text":"Late answer"}""", delayMs = 60_000))
+        world.core.start()
+        val photo = Bitmap.createBitmap(intArrayOf(Color.WHITE, Color.BLACK), 2, 1, Bitmap.Config.ARGB_8888)
+        try {
+            val started = testScheduler.currentTime
+            assertNull(world.core.readNoticePhoto(photo))
+            assertEquals(15_000L, testScheduler.currentTime - started)
+            assertEquals(NOTICE_PHOTO, world.engine.calls.single().spec.feature)
         } finally {
             photo.recycle()
         }

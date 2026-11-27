@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { GateState } from '@kit';
 import { confirmNotice, readPhoto } from '../ai/caseReads';
+import { hasNoticePhotoContrast } from '../ai/noticePhoto';
 import { ReadModelNotice } from '../ui/modelCard';
 import { app, useApp } from '../app/core';
 import type { CaseRecord } from '../data/cases';
@@ -23,6 +24,7 @@ export function WordsSheet({ record, showVerdict }: { record: CaseRecord; showVe
   const unavailable = photoGate?.kind === 'unavailable' || photoGate?.kind === 'no_api';
   const [model, setModel] = useState(false);
   const [words, setWords] = useState(record.notice_text);
+  const [photoWords, setPhotoWords] = useState('');
   const [photoDigits, setPhotoDigits] = useState<string[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -48,9 +50,14 @@ export function WordsSheet({ record, showVerdict }: { record: CaseRecord; showVe
   async function photo(file: File | undefined) {
     if (!file) return;
     setMessage('');
+    setPhotoWords('');
     setBusy(true);
     const owner = app.store;
     try {
+      if (!await hasNoticePhotoContrast(file)) {
+        setMessage(t('words.no_photo'));
+        return;
+      }
       const result = await new Promise<string>((resolve, reject) => {
         const reader = new FileReader();
         reader.onload = () => resolve(String(reader.result));
@@ -59,15 +66,21 @@ export function WordsSheet({ record, showVerdict }: { record: CaseRecord; showVe
       });
       if (owner !== app.store) return;
       const text = await readPhoto({ mimeType: file.type, bytes: file.size, base64: result.slice(result.indexOf(',') + 1) });
-      if (text && owner === app.store) {
-        setWords(text);
-        setPhotoDigits(noticePhotoDigitWords(text));
-      } else setMessage(t('words.no_photo'));
+      if (owner !== app.store) return;
+      if (!text) setMessage(t('words.no_photo'));
+      else if (field.current?.value.trim()) setPhotoWords(text);
+      else applyPhotoWords(text);
     } catch {
       setMessage(t('words.no_photo'));
     } finally {
       setBusy(false);
     }
+  }
+
+  function applyPhotoWords(text: string) {
+    setWords(text);
+    setPhotoDigits(noticePhotoDigitWords(text));
+    setPhotoWords('');
   }
 
   return <div class="stack">
@@ -78,6 +91,7 @@ export function WordsSheet({ record, showVerdict }: { record: CaseRecord; showVe
           const text = await navigator.clipboard.readText();
           if (text) {
             setWords(text.slice(0, 4000));
+            setPhotoWords('');
             setPhotoDigits(null);
           }
         } catch { setMessage(t('words.paste_hint')); }
@@ -113,6 +127,13 @@ export function WordsSheet({ record, showVerdict }: { record: CaseRecord; showVe
         </div>}
       </div>}
     </Field>
+    {photoWords && <div class="stack">
+      <div class="small quote long-word" role="status">{photoWords}</div>
+      <div class="row-btns">
+        <Button disabled={busy} onClick={() => applyPhotoWords(photoWords)}>{t('words.photo_use')}</Button>
+        <Button disabled={busy} onClick={() => setPhotoWords('')}>{t('words.photo_keep')}</Button>
+      </div>
+    </div>}
     {model && (unavailable ? <p class="small flush" role="status">{t('words.no_photo')}</p>
       : photoGate ? <ReadModelNotice gate={photoGate} onGet={() => void getModel()} />
       : <p class="small flush" role="status">{t('gate.bar_start')}</p>)}
@@ -123,6 +144,7 @@ export function WordsSheet({ record, showVerdict }: { record: CaseRecord; showVe
         setBusy(true);
         try {
           if (await confirmNotice(record.id, words)) {
+            setPhotoWords('');
             setPhotoDigits(null);
             showVerdict();
           }
