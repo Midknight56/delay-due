@@ -19,6 +19,15 @@ function prepare(record: CaseRecord) {
 
 const checked = checkReasonRead;
 
+const uncheckedLine = /^[\t\p{Zs}]*(?:\[[\t\p{Zs}]*\]|[\u2610\u25A1])[^\n]*/mu;
+
+function statedReason(answer: Reason, text: string): Reason {
+  // Keep a quote if it also occurs outside the unchecked options.
+  return answer.quote && !text.split(uncheckedLine).some(part => part.includes(answer.quote))
+    ? { class: 'not_stated', quote: '' }
+    : answer;
+}
+
 export async function confirmNotice(id: string, raw: string) {
   const repo = app.repo;
   const saved = await guarded(() => repo.updateCase(id, (current) => {
@@ -42,7 +51,8 @@ export async function confirmNotice(id: string, raw: string) {
     opts: { mode: 'ONLY_ON_DEVICE' }, check: (answer) => checked(restoreNoticeQuote(answer, text, raw.slice(0, 4000)), text),
   });
   if (result.ok && result.sourceReported && result.source === 'device' && result.value && repo === app.repo) {
-    const read: CaseRead = { ...restoreNoticeQuote(result.value, text, raw.slice(0, 4000)), side: 'device', model: result.modelName ?? 'device', at: new Date().toISOString() };
+    const answer = restoreNoticeQuote(result.value, text, raw.slice(0, 4000));
+    const read: CaseRead = { ...statedReason(answer, text), side: 'device', model: result.modelName ?? 'device', at: new Date().toISOString() };
     await guarded(() => repo.updateCase(id, (current) => current.notice_text === saved.notice_text &&
       !current.device_read && !missingVerdictFields(current).length
       ? { ...current, device_read: read }
@@ -125,7 +135,7 @@ async function reviewSecond(record: CaseRecord, modelIndex?: number): Promise<bo
     throw new HybridError('bad_request', 'The second reader could not quote the notice.');
   }
   if (current()) {
-    const read: CaseRead = { ...result.value, side: 'cloud', model: result.modelName ?? 'cloud', at: new Date().toISOString() };
+    const read: CaseRead = { ...statedReason(result.value, text), side: 'cloud', model: result.modelName ?? 'cloud', at: new Date().toISOString() };
     await repo.updateCase(record.id, (latest) => latest.notice_text === record.notice_text && !missingVerdictFields(latest).length
       ? { ...latest, cloud_read: read,
         chosen_class: !latest.cloud_read && latest.device_read && latest.device_read.class !== read.class ? null : latest.chosen_class }
