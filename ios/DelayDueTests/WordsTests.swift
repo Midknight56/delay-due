@@ -14,6 +14,14 @@ struct WordsTests {
     #expect(S.t("ledger.blocked") == "Sign in again")
   }
 
+  @Test func theOfflineLetterWalkExpectsTheSharedNotice() throws {
+    let notice = S.t("letter.short")
+    #expect(notice == "The app wrote a short letter for you.")
+    let root = StringsOnlyTests.sourceRoot.deletingLastPathComponent()
+    let walk = try String(contentsOf: root.appending(path: "DelayDueUITests/CaseExtrasWalkTests.swift"), encoding: .utf8)
+    #expect(walk.contains("app.staticTexts[\"\(notice)\"]"))
+  }
+
   @Test func datesFollowTheClockAndUseTheCalendarDay() {
     let a = Date(timeIntervalSince1970: 1_700_000_000)
     let b = Date(timeIntervalSince1970: 1_900_000_000)

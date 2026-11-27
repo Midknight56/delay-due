@@ -62,7 +62,7 @@ final class CaseExtrasWalkTests: XCTestCase {
     let write = app.buttons["letter.write"]
     XCTAssertTrue(write.waitForExistence(timeout: 5))
     write.tap()
-    XCTAssertTrue(app.staticTexts["This is the short letter."].waitForExistence(timeout: 5))
+    XCTAssertTrue(app.staticTexts["The app wrote a short letter for you."].waitForExistence(timeout: 5))
     shot("S09-letter-offline")
     XCTAssertTrue(app.staticTexts["Check the amount on Verdict."].exists)
     XCTAssertTrue(app.staticTexts["Check the section on Verdict."].exists)

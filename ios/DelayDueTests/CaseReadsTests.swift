@@ -464,12 +464,13 @@ struct CaseReadsTests {
     let invalid = [
       #"{"subject":"Claim for {{BOOKING}}","body":"{{NAME}} {{AMOUNT}} {{SECTION}}","extra":true}"#,
       #"{"subject":"Claim for {{BOOKING}}","body":"{{NAME}}"}"#,
-      #"{"subject":"Flight-delay claim {{BOOKING}}","body":"{{NAME}} {{AMOUNT}} {{SECTION}}"}"#,
+      #"{"subject":"Claim for {{BOOKING}}","body":"{{NAME}} {{AMOUNT}} {{SECTION}} [RULE]"}"#,
       "I cannot write this letter.",
     ]
     for answer in invalid {
       let request = try #require(rig.app.letterRequest(id))
-      rig.backend.push(.answer(answer, source: .inCloud, model: request.modelName))
+      let reply = FakeBackend.Step.answer(answer, source: .inCloud, model: request.modelName)
+      rig.backend.push(reply, reply)
       #expect(rig.app.recordSend(request))
       #expect((await rig.app.writeLetter(id, request)).short)
       #expect(rig.backend.requests.last?.prompt == request.text)
@@ -479,7 +480,87 @@ struct CaseReadsTests {
     rig.app.setOnline(false)
     #expect(rig.app.letterRequest(id) == nil)
     #expect((await rig.app.writeLetter(id, request)).short)
-    #expect(rig.backend.requests.count == invalid.count)
+    #expect(rig.backend.requests.count == invalid.count * 2)
+  }
+
+  private static func modelLetter(opening: String = "My flight arrived late.", section: String = "{{SECTION}}",
+                                  subject: String = "Claim for booking {{BOOKING}}") -> String {
+    JSONValue.object([
+      "subject": .string(subject),
+      "body": .string("Hello,\n\n\(opening) I request {{AMOUNT}} under section \(section).\n\nThank you,\n{{NAME}}"),
+    ]).serialized()
+  }
+
+  @Test(arguments: [
+    ("This is a follow-up about my on-time arrival.", "{{SECTION}}", "This is a follow up about my on time arrival."),
+    ("My flight arrived late—please review my claim.", "{{SECTION}}", "My flight arrived late, please review my claim."),
+    ("My flight arrived late – please review my claim.", "{{SECTION}}", "My flight arrived late, please review my claim."),
+    ("My flight arrived late.", "{{Section}}", "My flight arrived late."),
+    ("My flight arrived late.", "{SECTION}", "My flight arrived late."),
+    ("My flight arrived late.", "[SECTION]", "My flight arrived late."),
+  ])
+  func cleansThePCDraftsOnTheFirstTry(_ opening: String, _ section: String, _ cleaned: String) async throws {
+    let rig = Rig(steps: [.answer(Self.read, source: .onDevice)])
+    defer { rig.fixture.cleanUp() }
+    enableCloud(rig.app)
+    let id = try filledCase(rig)
+    #expect(await rig.app.confirmNotice(id, Self.quote))
+    let row = try #require(rig.app.caseRow(id))
+    let request = try #require(rig.app.letterRequest(id))
+    rig.backend.push(.answer(Self.modelLetter(opening: opening, section: section), source: .inCloud))
+    #expect(rig.app.recordSend(request))
+
+    let written = await rig.app.writeLetter(id, request)
+
+    let draft = try #require(written.draft)
+    let letter = fillCaseLetter(row, draft)
+    #expect(letter.canExport)
+    #expect(letter.body.contains("\(cleaned) I request $700 under section 19(1)."))
+    #expect(rig.backend.requests.dropFirst().map(\.prompt) == [request.text])
+  }
+
+  @Test(arguments: ["unknown slot", "missing slot", "stray brace", "blank subject", "extra square slot"])
+  func retriesARejectedLetterWithTheSameApproval(_ rejection: String) async throws {
+    let rig = Rig()
+    defer { rig.fixture.cleanUp() }
+    enableCloud(rig.app)
+    let id = try filledCase(rig)
+    let request = try #require(rig.app.letterRequest(id))
+    let rejected = switch rejection {
+    case "unknown slot": Self.modelLetter(section: "{{RULE}}")
+    case "missing slot": Self.modelLetter(section: "the regulations")
+    case "stray brace": Self.modelLetter(opening: "My flight arrived late}.")
+    case "blank subject": Self.modelLetter(opening: "My flight arrived late. {{BOOKING}}", subject: "   ")
+    default: Self.modelLetter(opening: "My flight arrived late. [RULE]")
+    }
+    let accepted = Self.modelLetter(opening: "Please review the delay on my flight.")
+    rig.backend.push(.answer(rejected, source: .inCloud), .answer(accepted, source: .inCloud))
+    #expect((await rig.app.writeLetter(id, request)).short)
+    #expect(rig.backend.requests.isEmpty)
+    #expect(rig.app.recordSend(request))
+
+    let draft = try #require((await rig.app.writeLetter(id, request)).draft)
+    #expect(draft.body.contains("Please review the delay on my flight."))
+    #expect(rig.backend.requests.map(\.prompt) == [request.text, request.text])
+    #expect(rig.backend.requests.map(\.route.cloudModel) == [request.modelName, request.modelName])
+    #expect(rig.app.payloads.map(\.attemptId) == [request.id.uuidString.lowercased()])
+  }
+
+  @Test func stopsAfterTwoRejectedLetters() async throws {
+    let rig = Rig(steps: [
+      .answer(Self.modelLetter(section: "{RULE}"), source: .inCloud),
+      .answer(Self.modelLetter(section: "[RULE]"), source: .inCloud),
+      .answer(Self.claim, source: .inCloud),
+    ])
+    defer { rig.fixture.cleanUp() }
+    enableCloud(rig.app)
+    let id = try filledCase(rig)
+    let request = try #require(rig.app.letterRequest(id))
+    #expect(rig.app.recordSend(request))
+
+    #expect((await rig.app.writeLetter(id, request)).short)
+    #expect(rig.backend.requests.map(\.prompt) == [request.text, request.text])
+    #expect(rig.app.payloads.count == 1)
   }
 
   @Test func claimLetterThatCopiesAFactNameUsesTheShortLetter() async throws {
@@ -489,10 +570,11 @@ struct CaseReadsTests {
     let id = try filledCase(rig)
     let request = try #require(rig.app.letterRequest(id))
     let answer = #"{"subject":"Claim for {{BOOKING}}","body":"I request {{AMOUNT}} under section {{SECTION}} of pack_name.\n{{NAME}}"}"#
-    rig.backend.push(.answer(answer, source: .inCloud, model: request.modelName))
+    let reply = FakeBackend.Step.answer(answer, source: .inCloud, model: request.modelName)
+    rig.backend.push(reply, reply)
     #expect(rig.app.recordSend(request))
     let written = await rig.app.writeLetter(id, request)
     #expect(written.short)
-    #expect(rig.backend.requests.last?.prompt == request.text)
+    #expect(rig.backend.requests.map(\.prompt) == [request.text, request.text])
   }
 }

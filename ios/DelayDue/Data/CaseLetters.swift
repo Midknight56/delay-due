@@ -65,38 +65,68 @@ extension AppModel {
   }
 
   func writeLetter(_ id: String, _ request: SendRequest) async -> WrittenLetter {
+    func canSendLetter() -> Bool {
+      guard !Task.isCancelled, let current = letterRequest(id) else { return false }
+      return current.text == request.text && current.modelName == request.modelName && confirm(request)
+    }
+
     let short = WrittenLetter(draft: nil)
-    guard !Task.isCancelled, request.feature == Self.letterFeature, request.files.isEmpty,
-          let current = letterRequest(id), current.text == request.text, current.modelName == request.modelName,
-          let schema = guards["f6_letter.schema.json"], confirm(request) else { return short }
+    guard request.feature == Self.letterFeature, request.files.isEmpty,
+          let schema = guards["f6_letter.schema.json"], canSendLetter() else { return short }
     #if DEBUG
     if ai.autoScript, let fake = ai.backend as? FakeBackend {
       let answer = #"{"subject":"Claim for {{BOOKING}}","body":"I request {{AMOUNT}} under section {{SECTION}}.\n{{NAME}}\n$900 and section 19(1)"}"#  // words-ok: model instruction or log reason, never on screen
       fake.push(.answer(answer, source: .inCloud, model: request.modelName))
     }
     #endif
-    var spec = FeatureSpec(id: Self.letterFeature, mode: .preferInCloud, allowedModes: [.preferInCloud, .onlyInCloud],
-                           cloudModels: [request.modelName], cloudTimeout: .seconds(120), deviceAfterCloud: false)
     // Send approved this one cloud model. The short letter handles every fallback on the phone.
-    spec.mode = .onlyInCloud
-    let result = await runCloud(spec, prompt: request.text, waitID: request.id.uuidString)
-    await refreshLedger()
-    // Check here so a bad answer uses the short letter without sending a changed prompt on the router's retry.
-    guard !Task.isCancelled, let current = letterRequest(id), current.text == request.text, current.modelName == request.modelName,
-          let answer = result.answer, answer.sourceReported, answer.source == .inCloud,
-          let draft = Self.checkLetter(answer.value, schema: schema) else { return short }
-    return WrittenLetter(draft: draft)
+    let spec = FeatureSpec(id: Self.letterFeature, mode: .onlyInCloud, allowedModes: [.preferInCloud, .onlyInCloud],
+                           cloudModels: [request.modelName], cloudTimeout: .seconds(120), deviceAfterCloud: false)
+    // Check outside the router so a rejected draft gets one retry with the exact approved prompt.
+    for _ in 0..<2 {
+      let result = await runCloud(spec, prompt: request.text, waitID: request.id.uuidString)
+      await refreshLedger()
+      guard canSendLetter(), let answer = result.answer else { return short }
+      if answer.sourceReported, answer.source == .inCloud, let draft = Self.checkLetter(answer.value, schema: schema) {
+        return WrittenLetter(draft: draft)
+      }
+    }
+    return short
   }
 
   private static let factName = try! NSRegularExpression(pattern: #"\b[A-Za-z]+_[A-Za-z_]+\b"#)
+  private static let knownSlot = try! NSRegularExpression(
+    pattern: #"\{\{(?:NAME|BOOKING|AMOUNT|SECTION)\}\}|\{(?:NAME|BOOKING|AMOUNT|SECTION)\}|\[(?:NAME|BOOKING|AMOUNT|SECTION)\]"#,
+    options: .caseInsensitive
+  )
+  private static let bracketedSlot = try! NSRegularExpression(pattern: #"\[[A-Z][A-Z0-9_]*\]"#)
+  private static let wordOrSlot = #"\p{L}|\{\{[A-Z]+\}\}"#
+  private static let wordDash = try! NSRegularExpression(pattern: #"(\#(wordOrSlot))\s*([\u2010-\u2015-])\s*(?=\#(wordOrSlot))"#)
+
+  private static func cleanLetterText(_ text: String) -> String {
+    let cleaned = NSMutableString(string: plainAnswer(text))
+    let delimiters = CharacterSet(charactersIn: "{}[]")
+    for match in knownSlot.matches(in: cleaned as String, range: NSRange(location: 0, length: cleaned.length)).reversed() {
+      let name = cleaned.substring(with: match.range).trimmingCharacters(in: delimiters).uppercased()
+      cleaned.replaceCharacters(in: match.range, with: "{{\(name)}}")
+    }
+    for match in wordDash.matches(in: cleaned as String, range: NSRange(location: 0, length: cleaned.length)).reversed() {
+      let left = cleaned.substring(with: match.range(at: 1))
+      let dash = cleaned.character(at: match.range(at: 2).location)
+      let separator = (0x2013...0x2015).contains(dash) ? ", " : " "
+      cleaned.replaceCharacters(in: match.range, with: left + separator)
+    }
+    return cleaned as String
+  }
 
   private static func checkLetter(_ text: String, schema: SchemaGuard) -> LetterDraft? {
     guard let data = answerJSON(text), let json = try? JSONValue(data: data), schema.validate(json).isEmpty,
           let subject = json["subject"]?.stringValue, let body = json["body"]?.stringValue else { return nil }
-    let draft = LetterDraft(subject: subject, body: body)
-    guard let filledText = draft.usableTemplateText,
-          Self.factName.firstMatch(in: filledText, range: NSRange(filledText.startIndex..., in: filledText)) == nil
-    else { return nil }
+    let draft = LetterDraft(subject: cleanLetterText(subject), body: cleanLetterText(body))
+    guard let filledText = draft.usableTemplateText else { return nil }
+    let range = NSRange(filledText.startIndex..., in: filledText)
+    guard factName.firstMatch(in: filledText, range: range) == nil,
+          bracketedSlot.firstMatch(in: filledText, range: range) == nil else { return nil }
     return draft
   }
 }
