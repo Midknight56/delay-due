@@ -1,15 +1,14 @@
 # Delay Due
 
-Delay Due is a starting point for apps that work on the web and on phones.
-Each app starts with a workspace.
+Delay Due helps you check what you can claim after a flight delay and when to claim it. You can draft a letter and save your deadlines to a calendar.
+
+Try the practice case in the [judge guide](docs/JUDGES.md).
 
 ## Build it
 
-Clone the app repository and open a terminal in the clone. The web and Android kit source is already included.
+Clone this repository from its source page and open a terminal in the checkout. The web and Android kit source is already included.
 
 ```sh
-git clone <app-repository-url> delay-due
-cd delay-due
 npm ci
 npm --prefix web ci
 ```

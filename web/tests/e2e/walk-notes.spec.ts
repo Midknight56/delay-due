@@ -107,6 +107,7 @@ test('after Write with a gap the Case row says what to add', async ({ page }) =>
   const letter = await open(page, 'Letter');
   await letter.getByRole('button', { name: 'Write', exact: true }).click();
   await expect(letter.getByRole('status')).toHaveText('The app wrote a short letter for you.');
+  await expect(letter.getByLabel('Letter subject')).toHaveValue('Compensation request for booking [Booking code needed]');
   await letter.getByRole('button', { name: 'Close' }).click();
   await expect(page.locator('#case-status-letter')).toHaveText('Add the booking code on Flight.');
   await expect(page.locator('[data-case-section=letter]').locator('xpath=ancestor::li')).toHaveAttribute('data-mark', 'wait');

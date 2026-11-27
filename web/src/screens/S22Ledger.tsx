@@ -12,15 +12,25 @@ import { time } from '../app/format';
 import { features, modelTest } from '../ai/features';
 import { AdaptiveTable } from '../ui/AdaptiveTable';
 import { waitMessageKey } from '../ui/waitMessage';
+import { featureWords } from '../app/strings';
 
 const FEATURES = [modelTest, ...features].map((feature) => feature.id);
 const STATE: Record<Job['status'], string> = { waiting: 'ledger.waiting', running: 'common.reading', waiting_quota: 'ledger.waiting', done: 'common.done', failed: 'ledger.failed', removed: 'ledger.cancelled', blocked: 'ledger.blocked', superseded: 'common.done' };
 
-export function ledgerText(counts: Record<string, LedgerCounts>, jobs: Job[]): string {
+function jobError(j: Job, online: boolean, hasUser: boolean) {
+  if (!j.lastError) return '';
+  if (j.lastError === 'rate_limited') {
+    return j.nextTryAt ? t('wait.cloud', { time: time(j.nextTryAt) }) : t('wait.cloud_pending');
+  }
+  const key = waitMessageKey(online, hasUser, j.lastError);
+  return t(j.lastError === 'offline' && key ? key : 'err.cloud_refused');
+}
+
+export function ledgerText(counts: Record<string, LedgerCounts>, jobs: Job[], online: boolean, hasUser: boolean): string {
   const lines = [`${t('up.feature')}\t${t('ledger.device')}\t${t('ledger.cloud')}\t${t('ledger.waiting')}\t${t('ledger.rejected')}`];
-  for (const f of FEATURES) { const c = counts[f] ?? { device: 0, cloud: 0, waiting: 0, rejected: 0, app: 0 }; lines.push(`${t(`up.feature_${f}`)}\t${c.device}\t${c.cloud}\t${c.waiting}\t${c.rejected}`); }
+  for (const f of FEATURES) { const c = counts[f] ?? { device: 0, cloud: 0, waiting: 0, rejected: 0, app: 0 }; lines.push(`${featureWords(f)}\t${c.device}\t${c.cloud}\t${c.waiting}\t${c.rejected}`); }
   lines.push('', t('ledger.jobs'));
-  for (const j of jobs) lines.push(`${t(`up.feature_${j.feature}`)}\t${t(STATE[j.status])}\t${j.attempts}\t${j.nextTryAt ? time(j.nextTryAt) : ''}\t${j.lastError ?? ''}`);
+  for (const j of jobs) lines.push(`${featureWords(j.feature)}\t${t(STATE[j.status])}\t${j.attempts}\t${j.nextTryAt ? time(j.nextTryAt) : ''}\t${jobError(j, online, hasUser)}`);
   return lines.join('\n');
 }
 
@@ -50,7 +60,7 @@ export function Ledger() {
       <AdaptiveTable data-ledger columns={columns} rows={FEATURES.map((f) => {
         const c = counts[f];
         return { id: f, cells: [
-          { value: (f === modelTest.id && fixtureLabel) || t(`up.feature_${f}`) },
+          { value: (f === modelTest.id && fixtureLabel) || featureWords(f) },
           ...[c?.device, c?.cloud, c?.waiting, c?.rejected].map((value) => ({ value: value ?? 0, mono: true })),
         ] };
       })} />
@@ -60,12 +70,12 @@ export function Ledger() {
           {jobs.map((j) => {
             const here = j.deviceId === s.prefs.device_id;
             const early = j.nextTryAt != null && j.nextTryAt > Date.now();
-            const wait = j.lastError === 'offline' ? waitMessageKey(s.online, hasUser, j.lastError) : undefined;
+            const error = jobError(j, s.online, hasUser);
             return (
               <div key={j.id} role="listitem" class="card" data-job={j.status}>
-                <div class="row-line"><strong class="grow">{t(`up.feature_${j.feature}`)}</strong><span class="chip plain">{t(STATE[j.status])}</span></div>
+                <div class="row-line"><strong class="grow">{featureWords(j.feature)}</strong><span class="chip plain">{t(STATE[j.status])}</span></div>
                 {j.nextTryAt && j.status !== 'done' && <span class="small">{t('ledger.next_try', { time: time(j.nextTryAt) })}</span>}
-                {j.lastError && <span class="small err">{wait ? t(wait) : j.lastError === 'rate_limited' ? t('wait.cloud', { time: time(j.nextTryAt ?? Date.now()) }) : t('err.cloud_refused')}</span>}
+                {error && <span class="small err">{error}</span>}
                 {jobNote(j) && <span class="small" data-job-uncertain>{jobNote(j)}</span>}
                 {!here && j.status !== 'done' && <span class="small">{t('ledger.on_phone')}</span>}
                 {here && (
@@ -80,7 +90,7 @@ export function Ledger() {
           })}
         </div>
       )}
-      {desk && <Button onClick={async () => { await navigator.clipboard?.writeText(ledgerText(counts, jobs)); setCopied(true); }}>{copied ? t('ledger.copied') : t('ledger.copy')}</Button>}
+      {desk && <Button onClick={async () => { await navigator.clipboard?.writeText(ledgerText(counts, jobs, s.online, hasUser)); setCopied(true); }}>{copied ? t('ledger.copied') : t('ledger.copy')}</Button>}
     </section>
   );
 }

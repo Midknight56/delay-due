@@ -73,7 +73,7 @@ internal fun RulePackScreen(core: Core, nav: NavState) {
         }
         ActionButton(S("pack.load"), enabled = !busy, onClick = { pickFile.launch(arrayOf("application/pdf", "text/plain")) })
         file?.let { selected ->
-            Text(selected.sourceName, style = Type.small)
+            Text(S("pack.file_ready"), style = Type.small)
             ActionButton(S("pack.review"), enabled = !busy && workspaceId != null, onClick = {
                 busy = true
                 error = null

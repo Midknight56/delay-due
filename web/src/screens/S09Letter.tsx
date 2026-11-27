@@ -16,6 +16,14 @@ const missingSlots = {
   AMOUNT: ['letter.missing_amount', 'verdict'],
   SECTION: ['letter.missing_section', 'verdict'],
 } as const;
+const slotLabels = {
+  NAME: 'letter.slot_name',
+  BOOKING: 'letter.slot_booking',
+  AMOUNT: 'letter.slot_amount',
+  SECTION: 'letter.slot_section',
+} as const;
+const showSlots = (text: string) => text.replace(/\{\{([^{}\r\n]*)\}\}/g,
+  (_, slot: string) => '[' + t(slotLabels[slot as keyof typeof slotLabels] ?? 'letter.slot_other') + ']');
 type FixSheet = 'flight' | 'verdict';
 
 /** The Case row line for Letter after Write: the first thing to add, else the letter's subject. */
@@ -23,7 +31,8 @@ export function writtenLetterLine(record: CaseRecord, written: WrittenLetter) {
   const filled = fillCaseLetter(record, written.draft);
   const slot = filled.unfilledSlots[0];
   if (slot !== undefined) return { line: t(missingSlots[slot as keyof typeof missingSlots]?.[0] ?? 'letter.missing_other'), ready: false };
-  return { line: filled.subject, ready: filled.canExport };
+  const letter = written.edited ?? filled;
+  return { line: letter.subject, ready: filled.canExport && letterExportable(letter) };
 }
 
 function printLetter(letter: LetterDraft) {
@@ -60,7 +69,7 @@ export function LetterSheet({ record, open, written, onWritten }: {
   useEffect(() => () => request.current?.abort(), []);
 
   const filled = written && fillCaseLetter(record, written.draft);
-  const letter = edited ?? filled;
+  const letter = edited ?? written?.edited ?? filled;
   const ready = !writing && filled?.canExport && letter && letterExportable(letter);
   const fixes = new Set<FixSheet>();
   const missing = filled?.unfilledSlots.map((slot) => {
@@ -138,18 +147,24 @@ export function LetterSheet({ record, open, written, onWritten }: {
     {writing && <Reading word="letter.writing" />}
     {letter && !noAmount && <>
       <Field id="letter-subject" label={t('letter.subject')}>
-        <input id="letter-subject" class="input" value={letter.subject} readOnly={!editing || writing}
+        <input id="letter-subject" class="input" value={filled?.canExport ? letter.subject : showSlots(letter.subject)} readOnly={!editing || writing}
           onInput={(event) => setEdited({ ...letter, subject: event.currentTarget.value })} />
       </Field>
       <Field id="letter-body" label={t('letter.body')}>
-        <textarea id="letter-body" class="input" rows={9} value={letter.body} readOnly={!editing || writing}
+        <textarea id="letter-body" class="input" rows={9} value={filled?.canExport ? letter.body : showSlots(letter.body)} readOnly={!editing || writing}
           onInput={(event) => setEdited({ ...letter, body: event.currentTarget.value })} />
       </Field>
       {[...new Set(missing)].map((key) => <p class="small flush" key={key}>{t(key)}</p>)}
       {filled?.canExport && !noLetterSlots(letter) && <p class="small flush">{t('letter.missing_other')}</p>}
       <div class="row-btns letter-actions">
         {[...fixes].map((sheet) => <Button key={sheet} onClick={() => open(sheet)}>{t(`letter.open_${sheet}`)}</Button>)}
-        <Button disabled={!filled?.canExport || writing} onClick={() => setEditing(!editing)}>
+        <Button disabled={!filled?.canExport || writing} onClick={() => {
+          if (editing && written && edited && owner === app.store) {
+            onWritten({ ...written, edited });
+            setEdited(undefined);
+          }
+          setEditing(!editing);
+        }}>
           <Icon name={editing ? 'check' : 'edit'} />{t(editing ? 'common.done' : 'letter.edit')}
         </Button>
         <Button disabled={!ready} onClick={() => void exportLetter('copy')}><Icon name="content_copy" />{t('letter.copy')}</Button>

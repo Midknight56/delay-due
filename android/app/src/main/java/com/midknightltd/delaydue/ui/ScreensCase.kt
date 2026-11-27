@@ -133,6 +133,7 @@ fun CaseScreen(core: Core, workspace: Workspace, screen: Screen.Case, nav: NavSt
                         CaseSection.Evidence -> EvidenceContents(core, workspaceId, screen.id, events)
                         CaseSection.Reminders -> ReminderContents(core, workspaceId, record)
                         CaseSection.Letter -> LetterContents(core, workspaceId, record, written, writing,
+                            saveEdit = { edit -> written = written?.copy(edited = edit) },
                             open = { nav.replaceCaseSheet(screen.copy(sheet = it)) }, write = {
                                 if (!writing) {
                                     writing = true

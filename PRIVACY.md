@@ -6,17 +6,18 @@ Delay Due stores your workspace on your device. You choose what to sync and what
 
 Your device holds your workspace, settings, consent choices, pending changes, saved copies, and job data.
 The ledger records the feature, where the model ran, the model name, the time, the duration, and the number of bytes sent. The ledger holds no text.
-What goes up keeps your last 50 model sends on this device. It shows the feature, the model, the size, and the exact words sent.
+What goes up keeps your last 50 model sends on this device. It shows what you sent and its size. For claim letters and second readings, it shows the case facts or notice words sent and describes the request.
 
 The app signs you in as a guest. You can link a Google account under **More**, **Account**.
 When **Sync my data** is on, your workspace and job status are saved in your account in Google Cloud Firestore.
+Evidence notes are part of your workspace and can sync with it. Evidence photos stay on the device where you saved them.
 Job status includes the kind, state, size, tries, model position, last error code, times, a random device identifier, and a reference to the request on that device.
-The request text and attachments stay on the device. The workspace record contains its identifier, schema version, name, revision, and creation and update times.
+The request text and attachments stay on the device during sync. The workspace record contains its identifier, schema version, name, revision, and creation and update times.
 
 ## What goes up
 
 A model on your device works locally. Cloud help is available to people 18 or older in the United States, Canada, Australia, New Zealand, and Jamaica.
-Before a cloud send, **What goes up** shows the content and asks for your consent. You can give lasting consent for a kind of text request. Files need consent for each send.
+**What goes up** shows what a request sends before you approve it. Second reader can reuse an earlier approval for the same notice and instructions. Files need consent for each send.
 Google runs the cloud service. It may use sent content to improve its products. Do not send personal or confidential content.
 App Check verifies that cloud requests come from the app.
 

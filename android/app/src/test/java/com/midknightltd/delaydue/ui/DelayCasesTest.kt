@@ -220,6 +220,7 @@ class DelayCasesTest {
             rule.onNodeWithText(action).assertIsNotEnabled()
         }
         rule.onNodeWithText("Add the booking code on Flight.").assertExists()
+        rule.onNodeWithText("Compensation request for booking [Booking code needed]").assertExists()
         rule.onNodeWithText("Open Flight").performScrollTo().performClick()
         rule.onNodeWithText("Save flight").assertExists()
         assertTrue(world.engine.calls.isEmpty())

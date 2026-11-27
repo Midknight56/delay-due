@@ -9,7 +9,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
-import com.midknightltd.hybridkit.preview.Attachment
 import com.midknightltd.hybridkit.preview.Payload
 import com.midknightltd.delaydue.debug.DebugWorld
 import com.midknightltd.delaydue.logic.TestShared
@@ -24,6 +23,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import kotlin.test.assertFalse
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 @RunWith(RobolectricTestRunner::class)
@@ -34,13 +34,39 @@ class LedgerWrapTest {
 
     @After fun tearDown() = scope.cancel()
 
-    @Test fun sentLedgerKeepsWordsWholeAt360Dp() {
+    @Test fun olderFeatureUsesPlainWords() {
+        TestShared.install()
+        assertEquals("Other request", featureWords("old_feature"))
+    }
+
+    @Test fun claimHistoryShowsTheFactsWithoutFieldNamesOrSlots() {
         TestShared.install()
         val core = DebugWorld(scope).core
+        val prompt = "Write a short, polite claim letter. Use only these facts: " +
+            """{"flight_no":"ZZ123","amount":700}. Keep the slots {{NAME}} and {{BOOKING}}."""
+        core.whatGoesUp.recordSent(Payload("f6_letter", prompt))
+        rule.setContent { ScreensWhatGoesUp(core, onBack = {}) }
+        rule.onNodeWithText("Claim amount: $700", substring = true).assertExists()
+        rule.onNodeWithText("flight_no", substring = true).assertDoesNotExist()
+        rule.onNodeWithText("{{NAME}}", substring = true).assertDoesNotExist()
+    }
+
+    @Test fun readerHistoryShowsTheNoticeWithoutTheAnswerFields() {
+        TestShared.install()
+        val core = DebugWorld(scope).core
+        core.whatGoesUp.recordSent(Payload("second_reader", "If no reason is given, answer not_stated.\nText:\nCrew scheduling error"))
+        rule.setContent { ScreensWhatGoesUp(core, onBack = {}) }
+        rule.onNodeWithText("Crew scheduling error", substring = true).assertExists()
+        rule.onNodeWithText("not_stated", substring = true).assertDoesNotExist()
+    }
+
+    @Test fun ledgerTableKeepsWordsWholeAt360Dp() {
+        TestShared.install()
         val feature = "CounterrevolutionariesInternational Rate schedule"
-        core.whatGoesUp.recordSent(Payload(feature, "Example", listOf(Attachment("pdf", 123_456_789, "Example"))))
         rule.setContent {
-            Box(Modifier.width(360.dp)) { ScreensWhatGoesUp(core, onBack = {}) }
+            Box(Modifier.width(360.dp)) {
+                AdaptiveTableRow(feature, "123,456,789 B", AppType.money, numeric = true, stackedValueLabel = S("up.size"))
+            }
         }
 
         val results = mutableListOf<TextLayoutResult>()

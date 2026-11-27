@@ -148,7 +148,8 @@ fun ScreensMore(
                     ActionButton(text = S("up.continue"), primary = true, modifier = Modifier.testTag("more-cloud-continue"), onClick = { onOpenWhatGoesUp(true) })
                 }
                 Text(text = S("more.models", "list" to core.config.models("cloud_models_light").joinToString(", ")), style = AppType.small, color = AppTheme.pal.secondText)
-                Text(text = S("more.cloud_off"), style = AppType.small, color = AppTheme.pal.secondText)
+                Text(text = S(if (consent?.syncOn == true) "more.cloud_off" else "up.sync_off"),
+                    style = AppType.small, color = AppTheme.pal.secondText)
                 if (consent?.textFeatures?.isNotEmpty() == true) {
                     ActionButton(text = S("more.ask_again"), primary = false, modifier = Modifier.testTag("more-ask-again"), onClick = { core.askAgain() })
                 }

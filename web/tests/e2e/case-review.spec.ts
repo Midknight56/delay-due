@@ -262,6 +262,7 @@ test('the preview and sent body are scrubbed, and different answers require a pi
   const preview = await secondReader(page);
   await expect(preview).toContainText(quote);
   const shown = await preview.locator('[data-payload]').innerText();
+  expect(shown).not.toContain('not_stated');
   expect(shown.includes(person) || shown.includes(booking)).toBe(false);
   await preview.getByRole('button', { name: 'Send', exact: true }).click();
   await expect(verdict.getByText('Readers differ')).toBeVisible();

@@ -86,7 +86,7 @@ function checkedLetter(answer: LetterDraft): LetterDraft | null {
     !/\p{L}\s*[\u2010-\u2015-]\s*\p{L}/u.test(text) ? draft : null;
 }
 
-export type WrittenLetter ={ draft: LetterDraft | null; short: boolean };
+export type WrittenLetter = { draft: LetterDraft | null; short: boolean; edited?: LetterDraft };
 
 export async function writeLetter(record: CaseRecord, signal?: AbortSignal): Promise<WrittenLetter> {
   const { hybrid, store } = app;

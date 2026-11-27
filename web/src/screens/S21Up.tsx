@@ -10,10 +10,47 @@ import { go, parse } from '../app/route';
 import { time } from '../app/format';
 import { CLOSED_WORDS, REGION_CODES } from '../ai/consent';
 import { AdaptiveTable } from '../ui/AdaptiveTable';
+import { featureWords } from '../app/strings';
+import { letterFeature } from '../ai/features';
 
 // Country names come from strings.en.json (country.XX). The open list is cloud-regions.json; the rest close the cloud.
 const OTHER = ['GB', 'IE', 'FR', 'DE', 'MX', 'BS', 'BB', 'TT', 'ZZ'] as const;
 const countryName = (c: string) => t(`country.${c}`);
+
+function requestText(feature: string, text: string, sent = false): string {
+  if (feature === 'second_reader') {
+    const marker = '\nText:\n';
+    const start = text.indexOf(marker);
+    return start === -1 ? t('up.reader_unavailable') : t(sent ? 'up.reader_history' : 'up.reader_request') +
+      '\n\n' + text.slice(start + marker.length).trimEnd();
+  }
+  if (feature !== letterFeature) return text;
+
+  // Match the current and earlier letter prompts stored in request history.
+  const marker = ' Use only these facts: ';
+  const start = text.indexOf(marker);
+  const end = text.lastIndexOf('. Keep the slots ');
+  try {
+    if (start === -1 || end <= start) return t('up.claim_unavailable');
+    const facts = JSON.parse(text.slice(start + marker.length, end));
+    const rows = [
+      ['up.claim_pack', / The rules are the (.+)\.$/.exec(text.slice(0, start))?.[1]],
+      ['up.claim_flight', facts.flight_no],
+      ['up.claim_date', facts.date],
+      ['up.claim_minutes', facts.delay_minutes],
+      ['up.claim_reason', facts.class],
+      ['up.claim_quote', facts.quote],
+      ['up.claim_amount', typeof facts.amount === 'number' ? '$' + facts.amount.toLocaleString('en-CA') : null],
+      ['up.claim_sections', Array.isArray(facts.sections) ? facts.sections.join(', ') : null],
+    ] as const;
+    return [t(sent ? 'up.claim_history' : 'up.claim_request'), '',
+      ...rows.filter(([, value]) => typeof value === 'number' || typeof value === 'string' && value)
+        .map(([label, value]) => t(label) + ': ' + value),
+    ].join('\n');
+  } catch {
+    return t('up.claim_unavailable');
+  }
+}
 
 function Questions({ onDone }: { onDone: () => void }) {
   const s = useApp();
@@ -72,14 +109,14 @@ export function WhatGoesUp({ req }: { req: AskRequest }) {
       ) : (
         <div class="stack" data-preview>
           <AdaptiveTable rows={[
-            { id: 'feature', cells: [{ value: t('up.feature') }, { value: t(`up.feature_${d.feature}`) }] },
+            { id: 'feature', cells: [{ value: t('up.feature') }, { value: featureWords(d.feature) }] },
             { id: 'model', cells: [{ value: t('up.model') }, { value: d.modelName ?? '', mono: true }] },
             { id: 'size', cells: [{ value: t('up.size') }, { value: bytesText(d.bytes), mono: true, bytes: d.bytes }] },
           ]} />
           {req.image && <img class="crop-preview" src={req.image.url} alt="" width={req.image.width} height={req.image.height} />}
           {req.image && <span class="small mono">{req.image.width} x {req.image.height}</span>}
-          {d.attachments.filter((a) => a.mimeType === 'application/pdf').map((a) => <span key={a.label} class="small">{a.label}, {bytesText(a.bytes)}</span>)}
-          <pre class="quote payload" data-payload>{d.text}</pre>
+          {d.attachments.filter((a) => a.mimeType === 'application/pdf').map((a, index) => <span key={index} class="small">{t('up.attachment_pdf')}, {bytesText(a.bytes)}</span>)}
+          <pre class="quote payload" data-payload>{requestText(d.feature, d.text)}</pre>
           <p class="small">{t('up.free_line')}</p>
           {kind === 'photo' && <label class="check"><input type="checkbox" checked={ticked} onChange={(e) => setTicked(e.currentTarget.checked)} /> {t('up.image_tick')}</label>}
           {isText && d.canRemember !== false && <label class="check"><input type="checkbox" checked={dontAsk} onChange={(e) => setDontAsk(e.currentTarget.checked)} /> {t('up.dont_ask')}</label>}
@@ -111,22 +148,22 @@ export function UpLog() {
           {rows.length === 0 ? <p>{t('up.nothing')}</p> : <AdaptiveTable data-up-log
             columns={[{ label: t('up.time') }, { label: t('up.feature') }, { label: t('up.model') }, { label: t('up.size'), numeric: true }]}
             rows={rows.map((r) => ({ id: r.id, cells: [
-              { value: time(r.at) }, { value: t(`up.feature_${r.feature}`) },
+              { value: time(r.at) }, { value: featureWords(r.feature) },
               { value: r.modelName ?? '', mono: true }, { value: bytesText(r.bytesUp), mono: true },
             ] }))} />}
           {previews.length > 0 && <div class="stack">
             <h2 class="title">{t('up.last_sends', { n: previews.length })}</h2>
             {previews.map((entry, i) => <details class="card" key={i}>
-              <summary>{t(`up.feature_${entry.feature}`)} {bytesText(entry.bytes)}</summary>
+              <summary>{featureWords(entry.feature)} {bytesText(entry.bytes)}</summary>
               {entry.modelName && <span class="mono">{entry.modelName}</span>}
-              <span>{t('up.text_exact')}</span>
-              <pre class="quote payload">{entry.text}</pre>
+              {entry.feature !== letterFeature && entry.feature !== 'second_reader' && <span>{t('up.text_exact')}</span>}
+              <pre class="quote payload">{requestText(entry.feature, entry.text, true)}</pre>
             </details>)}
           </div>}
         </div>
       ) : (
         <div class="stack">
-          <p>{t('up.sync_line')}</p>
+          <p>{t('up.sync_evidence')}</p>
           <p>{t(s.consent.sync_on ? 'up.sync_on' : 'up.sync_off')}</p>
         </div>
       )}

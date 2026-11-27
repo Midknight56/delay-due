@@ -110,7 +110,8 @@ test('judge opens a case offline, checks it online and closes it after an answer
     await button(letter, 'Write').click();
     const shown = preview(page).locator('[data-payload]');
     await expect(shown).toContainText(reason);
-    await expect(shown).toContainText('"amount":700');
+    await expect(shown).toContainText('Claim amount: $700');
+    await expect(shown).not.toContainText(/flight_no|delay_minutes|[{][{]/);
     await expect(shown).not.toContainText(name);
     await expect(shown).not.toContainText(code);
     await button(preview(page), 'Send').click();
@@ -120,6 +121,9 @@ test('judge opens a case offline, checks it online and closes it after an answer
     await button(letter, 'Edit').click();
     await body.fill(`Please review my claim for $700 under section 19(1).\n${name}`);
     await button(letter, 'Done').click();
+    await close(letter);
+    await openCasePart(page, 'Letter');
+    await expect(body).toHaveValue(`Please review my claim for $700 under section 19(1).\n${name}`);
     await expect(button(letter, 'Copy')).toBeEnabled();
     await expect(button(letter, 'Share')).toBeEnabled();
     const print = page.waitForEvent('popup');
