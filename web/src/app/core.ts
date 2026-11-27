@@ -26,6 +26,7 @@ export interface Prefs {
 }
 export interface AskRequest { desc: PayloadDescription; needAnswers: boolean; resolve: (d: PreviewDecision) => void; image?: { url: string; width: number; height: number }; allowOffline?: boolean }
 export interface ToastMsg { text: string; action?: string; onAction?: () => void }
+export type AppGateState = GateState | { kind: 'checking' };
 
 export interface AppState {
   ready: boolean;
@@ -35,7 +36,8 @@ export interface AppState {
   online: boolean;
   waiting: number;
   account: 'none' | 'anonymous' | 'google';
-  gate: GateState;
+  gate: AppGateState;
+  gateChecking: boolean;
   freshFetch: boolean;
   conflicts: Array<{ key: string; change: Change }>;
   jobs: Job[];
@@ -74,6 +76,24 @@ export const app = {
 export function set(patch: Partial<AppState>) {
   app.state = { ...app.state, ...patch };
   app.subs.forEach((cb) => cb(app.state));
+}
+
+let gateCheck: Promise<GateState> | undefined;
+
+export function refreshModelGate(): Promise<GateState> {
+  if (gateCheck) return gateCheck;
+  const gate = app.hybrid.gate;
+  set({ gateChecking: true });
+  gateCheck = gate.refresh().then((result) => {
+    // An unchanged result does not call the gate subscriber.
+    if (app.hybrid?.gate === gate && app.state.gate.kind === 'checking') set({ gate: result });
+    return result;
+  }).finally(() => {
+    if (app.hybrid?.gate !== gate) return;
+    gateCheck = undefined;
+    set({ gateChecking: false });
+  });
+  return gateCheck;
 }
 
 export function useApp(): AppState {
@@ -341,7 +361,7 @@ async function cancelUnsent() {
 const emptyState = (fake: boolean): AppState => ({
   ready: false, snap: emptySnapshot,
   prefs: { schema_version: 1, device_id: crypto.randomUUID(), tour_done: false, private_device: 'unknown' },
-  consent: defaultConsent('pending', nowIso()), online: navigator.onLine, offline: { ready: false, noShell: false, updateReady: false }, waiting: 0, account: 'none', gate: { kind: 'no_api' },
+  consent: defaultConsent('pending', nowIso()), online: navigator.onLine, offline: { ready: false, noShell: false, updateReady: false }, waiting: 0, account: 'none', gate: { kind: 'checking' }, gateChecking: false,
   freshFetch: false, conflicts: [], jobs: [], ask: null, toast: null, storageError: false, fake,
 });
 
@@ -350,6 +370,7 @@ export async function start(): Promise<void> {
   app.fb = null;
   app.demo = null;
   app.hybrid = null as unknown as Hybrid;
+  gateCheck = undefined;
   memoryOwners.clear();
   app.state = emptyState(fake);
   const params = new URLSearchParams(location.search);
@@ -428,7 +449,7 @@ export async function start(): Promise<void> {
   });
   await app.hybrid.preview.load();
   app.hybrid.gate.subscribe((g) => set({ gate: g }));
-  set({ gate: await app.hybrid.gate.refresh() });
+  void refreshModelGate();
   app.hybrid.jobs.subscribe(() => { refreshWaiting(); });
 
   const deletion = await app.boot.get('deletion');

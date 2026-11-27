@@ -25,9 +25,11 @@ import kotlinx.coroutines.flow.flow
 class FakeDeviceControl(var status: DeviceStatus = DeviceStatus.UNAVAILABLE, var name: String? = "nano-v4-full") : DeviceModelControl {
     var downloadPercents: List<Int> = listOf(25, 60, 100)
     var failStatusCheck = false
+    var beforeStatusCheck: suspend () -> Unit = {}
     @Volatile var statusChecks = 0
     override suspend fun status(option: DeviceOption): DeviceStatus {
         statusChecks++
+        beforeStatusCheck()
         check(!failStatusCheck) { "Readiness check failed" }
         return if (option == DeviceOption.PREVIEW) status else DeviceStatus.UNAVAILABLE
     }

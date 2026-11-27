@@ -4,6 +4,8 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -13,8 +15,10 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.midknightltd.delaydue.debug.DebugWorld
+import com.midknightltd.delaydue.debug.FakeDeviceControl
 import com.midknightltd.delaydue.logic.TestShared
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -44,6 +48,26 @@ class ModelCheckAgainTest {
         rule.onNodeWithTag("gate-still-none")
             .assertTextEquals(LINE)
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
+    }
+
+    @Test fun checkAgainShowsProgressAndDisablesTheButtonUntilTheCheckEnds() {
+        val device = FakeDeviceControl()
+        val world = DebugWorld(scope, device)
+        rule.setContent { ScreensModel(world.core, onBack = {}) }
+        val retry = rule.onNodeWithText("Check again")
+        rule.waitUntil(5_000) { rule.onAllNodesWithText("Check again").fetchSemanticsNodes().isNotEmpty() }
+        val finish = CompletableDeferred<Unit>()
+        rule.runOnIdle { device.beforeStatusCheck = { finish.await() } }
+        try {
+            retry.performScrollTo().performClick()
+            rule.onNodeWithText("Checking this device.")
+                .assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
+            retry.assertIsNotEnabled()
+        } finally {
+            finish.complete(Unit)
+        }
+        rule.waitUntil(5_000) { rule.onAllNodesWithTag("gate-still-none").fetchSemanticsNodes().isNotEmpty() }
+        retry.assertIsEnabled()
     }
 }
 

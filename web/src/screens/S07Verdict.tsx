@@ -4,7 +4,7 @@ import pack from '@shared/rules/ca-appr.json';
 import { apprRule, compensationArticle } from '@shared/logic/appr';
 import { cannotReadHere, cannotReadKey, requestSecond, secondReaderEnabled } from '../ai/caseReads';
 import { ReadModelNotice } from '../ui/modelCard';
-import { app, guarded, useApp } from '../app/core';
+import { app, guarded, refreshModelGate, useApp } from '../app/core';
 import { caseVerdict, classes, missingVerdictFields, type CaseRead, type CaseRecord, type ReasonClass } from '../data/cases';
 import { Button, t } from '../ui/parts';
 import { Icon } from '../ui/frame';
@@ -43,7 +43,7 @@ export function VerdictSheet({ record }: { record: CaseRecord }) {
   const [changing, setChanging] = useState(false);
   const [why, setWhy] = useState(false);
   const [busy, setBusy] = useState(false);
-  const { jobs, gate } = useApp();
+  const { jobs, gate, gateChecking } = useApp();
   const whyButton = <Button aria-expanded={why} onClick={() => setWhy(!why)}>{t('verdict.why')}</Button>;
   // The section that pays this case's amount is boxed and ticked; the others stay quiet.
   const paid = (() => { const a = verdictMissingLine(record) ? null : caseVerdict(record).amount; return a?.amounts.length === 1 ? a.amounts[0] : null; })();
@@ -108,12 +108,12 @@ export function VerdictSheet({ record }: { record: CaseRecord }) {
       <Read read={record.device_read!} label={t('verdict.device')} />
       <Read read={record.cloud_read!} label={t('verdict.cloud')} />
       {record.chosen_class && <p class="flush">{t('verdict.your_choice', { reason: reasonWords(record.chosen_class) })}</p>}
-    </div> : read ? <Read read={read} /> : !reason && record.notice_text && gate.kind === 'error' && gate.reason === 'check_failed' ? null : <p class="flush">{reason
+    </div> : read ? <Read read={read} /> : !reason && record.notice_text && (gateChecking || gate.kind === 'checking' || gate.kind === 'error' && gate.reason === 'check_failed') ? null : <p class="flush">{reason
       ? reason === 'not_stated' ? t('verdict.no_reason') : t('verdict.your_choice', { reason: reasonWords(reason) })
       : record.notice_text ? t(cannotReadHere() ? cannotReadKey() : 'verdict.cannot_tell') : t('verdict.no_reason')}</p>}
-    {!read && !reason && record.notice_text && (gate.kind === 'downloadable' || gate.kind === 'error') &&
-      <ReadModelNotice gate={gate} onGet={() => {
-        if (gate.kind === 'error') void app.hybrid.gate.refresh();
+    {!read && !reason && record.notice_text && (gateChecking || gate.kind === 'checking' || gate.kind === 'downloadable' || gate.kind === 'error') &&
+      <ReadModelNotice gate={gate} checking={gateChecking} onGet={() => {
+        if (gate.kind === 'error') void refreshModelGate();
         else void app.hybrid.gate.get();
       }} />}
     {pick && <div class="stack-s" role="group" aria-label={t('verdict.choose')}>

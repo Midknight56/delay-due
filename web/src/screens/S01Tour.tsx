@@ -20,7 +20,7 @@ export function Tour() {
       <div class="row-btns end"><Button small class="fixed-w" onClick={finish}>{t('common.skip')}</Button></div>
       <div class="card center">
         <h1 class="title flush">{c.title}</h1>
-        <p class="flush">{c.line}</p>
+        <p class="flush">{n === 1 && s.gate.kind === 'checking' ? t('gate.checking') : c.line}</p>
       </div>
       <div class="dots" role="img" aria-label={t('tour.card', { n: n + 1, total: cards.length })}>{cards.map((_, i) => <span key={i} class={i === n ? 'dot on' : 'dot'} />)}</div>
       {n < 2 ? <Button kind="main" wide onClick={() => setN(n + 1)}>{t('common.next')}</Button> : <Button kind="main" wide onClick={finish}>{t('common.start')}</Button>}

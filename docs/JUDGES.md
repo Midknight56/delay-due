@@ -19,6 +19,10 @@ Open the supplied web link in Chrome or install and open the supplied Android ap
 
 If the device model is unavailable, type the booking fields from the practice booking. In **Airline's words**, use **Type** or **Paste** to enter **Crew scheduling error**. If asked to pick a reason, choose **Within the airline's control**. If cloud help is unavailable, **Write** can still make the short letter from the saved case.
 
+At step 7, after **Send**, the reason line updates to **This reads as: within the airline's control.** There is no **Readers agree** line.
+
+At step 15, **Second reader** needs signal. If the notice still needs a reading, pressing **Second reader** offline shows **Second reader waiting**. With only the practice reason you picked by hand, **Verdict** shows **Your choice: within the airline's control.** There is no device verdict to compare. Use a device model for this step.
+
 ## When something goes wrong
 
 13. **Missing field.** In a new case, save the flight from the practice booking with **Actual arrival** blank. On web, leave **Actual UTC offset** blank too. In **Airline's words**, enter **Crew scheduling error** and press **Confirm and read**. **Verdict** says **Add the actual arrival first.** The app keeps the case as a draft and skips the reason reader. Go back to **Flight** to add the missing time.

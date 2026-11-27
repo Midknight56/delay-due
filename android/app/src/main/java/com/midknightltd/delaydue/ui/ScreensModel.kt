@@ -41,15 +41,21 @@ fun ScreensModel(
 ) {
     val gate by core.gate.state.collectAsState()
     val scope = rememberCoroutineScope()
+    var checking by remember { mutableStateOf(true) }
     var busy by remember { mutableStateOf(false) }
     var out by remember { mutableStateOf<TryOut?>(null) }
     // After a press of Check again that still finds no model, say so by the button; TalkBack reads it out.
     var stillNone by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { core.gate.refresh() }
-    // As web S20: the state is logged each time it changes; Checking is not a state web has.
+    LaunchedEffect(Unit) {
+        try {
+            core.gate.refresh()
+        } finally {
+            checking = false
+        }
+    }
     LaunchedEffect(gate) { gateWord(gate)?.let { core.telemetry.log("model_state", mapOf("platform" to "android", "state" to it)) } }
 
-    val words = gateLine(gate)
+    val words = if (checking || gate is GateState.Checking) S("gate.checking") else gateLine(gate)
 
     ScreenFrame(
         title = S("more.model"),
@@ -62,7 +68,8 @@ fun ScreensModel(
         ) {
             CardBox {
                 Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Tokens.inner)) {
-                    Text(text = words, style = AppType.title, color = AppTheme.pal.text, modifier = Modifier.testTag("gate-words"))
+                    Text(text = words, style = AppType.title, color = AppTheme.pal.text,
+                        modifier = Modifier.testTag("gate-words").semantics { liveRegion = LiveRegionMode.Polite })
                     (gate as? GateState.Ready)?.modelName?.let {
                         Text(text = it, style = AppType.small, color = AppTheme.pal.secondText)
                     }
@@ -72,12 +79,16 @@ fun ScreensModel(
             when (gate) {
                 is GateState.CanDownload -> ActionButton(text = S("gate.get"), primary = true, onClick = { scope.launch { core.telemetry.log("model_get_start", mapOf("platform" to "android")); core.gate.download(); core.telemetry.log("model_get_end", mapOf("platform" to "android", "ok" to if (core.gate.state.value is GateState.Ready) "1" else "0")) } })
                 is GateState.DownloadFailed, is GateState.CheckFailed, GateState.Missing -> {
-                    ActionButton(text = S("gate.check"), primary = false, onClick = {
+                    ActionButton(text = S("gate.check"), primary = false, enabled = !checking, onClick = {
                         stillNone = false
+                        checking = true
                         scope.launch {
-                            core.gate.refresh()
-                            val now = core.gate.state.value
-                            stillNone = now is GateState.Missing || now is GateState.DownloadFailed
+                            try {
+                                val now = core.gate.refresh()
+                                stillNone = now is GateState.Missing || now is GateState.DownloadFailed
+                            } finally {
+                                checking = false
+                            }
                         }
                     })
                     if (gate is GateState.CheckFailed) ActionButton(S("gate.type_it"), onClick = onType ?: onBack)

@@ -3,7 +3,7 @@ import type { GateState } from '@kit';
 import { confirmNotice, readPhoto } from '../ai/caseReads';
 import { hasNoticePhotoContrast } from '../ai/noticePhoto';
 import { ReadModelNotice } from '../ui/modelCard';
-import { app, useApp } from '../app/core';
+import { app, refreshModelGate, useApp } from '../app/core';
 import type { CaseRecord } from '../data/cases';
 import { BottomAction, Button, Field, Reading, t } from '../ui/parts';
 
@@ -18,9 +18,11 @@ export function noticePhotoDigitWords(text: string): string[] {
 }
 
 export function WordsSheet({ record, showVerdict }: { record: CaseRecord; showVerdict: () => void }) {
-  const { gate } = useApp();
+  const { gate, gateChecking } = useApp();
   const [checked, setChecked] = useState<GateState>();
   const photoGate = gate.kind === 'available' ? checked : gate;
+  const [checkingPhoto, setCheckingPhoto] = useState(false);
+  const checking = gateChecking || checkingPhoto;
   const unavailable = photoGate?.kind === 'unavailable' || photoGate?.kind === 'no_api';
   const [model, setModel] = useState(false);
   const [words, setWords] = useState(record.notice_text);
@@ -42,9 +44,15 @@ export function WordsSheet({ record, showVerdict }: { record: CaseRecord; showVe
   }, [gate]);
 
   async function getModel() {
-    if (photoGate?.kind === 'error') await app.hybrid.gate.refresh();
-    else await app.hybrid.gate.get();
-    if (app.state.gate.kind === 'available') setChecked(await app.hybrid.gate.check(['text', 'image']));
+    const retry = photoGate?.kind === 'error';
+    if (retry) setCheckingPhoto(true);
+    try {
+      const result = retry ? await refreshModelGate() : await app.hybrid.gate.get();
+      // The effect checks images when the text model first becomes available.
+      if (result.kind === 'available' && result === gate) setChecked(await app.hybrid.gate.check(['text', 'image']));
+    } finally {
+      if (retry) setCheckingPhoto(false);
+    }
   }
 
   async function photo(file: File | undefined) {
@@ -100,8 +108,8 @@ export function WordsSheet({ record, showVerdict }: { record: CaseRecord; showVe
       {(!unavailable || chromePhoto()) && <>
         <Button disabled={busy} onClick={() => {
           setMessage('');
-          setModel(photoGate?.kind !== 'available');
-          if (photoGate?.kind === 'available') picker.current?.click();
+          setModel(checking || photoGate?.kind !== 'available');
+          if (!checking && photoGate?.kind === 'available') picker.current?.click();
         }}>{t('words.photo')}</Button>
         <input ref={picker} type="file" accept="image/jpeg,image/png" aria-label={t('words.photo')} onChange={(e) => {
           const file = e.currentTarget.files?.[0];
@@ -134,9 +142,9 @@ export function WordsSheet({ record, showVerdict }: { record: CaseRecord; showVe
         <Button disabled={busy} onClick={() => setPhotoWords('')}>{t('words.photo_keep')}</Button>
       </div>
     </div>}
-    {model && (unavailable ? <p class="small flush" role="status">{t('words.no_photo')}</p>
-      : photoGate ? <ReadModelNotice gate={photoGate} onGet={() => void getModel()} />
-      : <p class="small flush" role="status">{t('gate.bar_start')}</p>)}
+    {model && (photoGate && (checking || !unavailable)
+      ? <ReadModelNotice gate={photoGate} checking={checking} onGet={() => void getModel()} />
+      : <p class="small flush" role="status">{t(unavailable ? 'words.no_photo' : 'gate.checking')}</p>)}
     {message && <p class="small flush" role="status">{message}</p>}
     {busy && <Reading />}
     <BottomAction>
