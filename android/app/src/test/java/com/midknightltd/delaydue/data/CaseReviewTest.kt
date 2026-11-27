@@ -103,7 +103,7 @@ class CaseReviewTest {
         })
         core.whatGoesUp.presenter = PreviewPresenter { Decision.SEND }
         assertEquals(WrittenLetter(null, true), core.writeLetter(workspaceId, record))
-        assertEquals(1, world.engine.calls.size)
+        assertEquals(2, world.engine.calls.size)
     }
 
     @Test fun claimLetterUsesTheHeavyCloudModels() = runTest {
@@ -178,7 +178,7 @@ class CaseReviewTest {
         assertEquals(WrittenLetter(null, true), core.writeLetter(workspaceId, record))
         world.setOnline(false)
         assertEquals(WrittenLetter(null, true), core.writeLetter(workspaceId, record))
-        assertEquals(2, world.engine.calls.size)
+        assertEquals(3, world.engine.calls.size)
     }
 
     @Test fun blankDraftHasNoArrivalMathOrDeadline() {

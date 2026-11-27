@@ -93,7 +93,7 @@ test('after Write the Case row shows the letter', async ({ page }) => {
   await verdict(page).getByRole('button', { name: 'Close' }).click();
   const letter = await open(page, 'Letter');
   await letter.getByRole('button', { name: 'Write', exact: true }).click();
-  await expect(letter.getByRole('status')).toHaveText('This is the short letter.');
+  await expect(letter.getByRole('status')).toHaveText('The app wrote a short letter for you.');
   await letter.getByRole('button', { name: 'Close' }).click();
   await expect(page.locator('#case-status-letter')).toHaveText('Compensation request for booking Q4H7T2');
   await expect(page.locator('[data-case-section=letter]').locator('xpath=ancestor::li')).toHaveAttribute('data-mark', 'done');
@@ -106,7 +106,7 @@ test('after Write with a gap the Case row says what to add', async ({ page }) =>
   await verdict(page).getByRole('button', { name: 'Close' }).click();
   const letter = await open(page, 'Letter');
   await letter.getByRole('button', { name: 'Write', exact: true }).click();
-  await expect(letter.getByRole('status')).toHaveText('This is the short letter.');
+  await expect(letter.getByRole('status')).toHaveText('The app wrote a short letter for you.');
   await letter.getByRole('button', { name: 'Close' }).click();
   await expect(page.locator('#case-status-letter')).toHaveText('Add the booking code on Flight.');
   await expect(page.locator('[data-case-section=letter]').locator('xpath=ancestor::li')).toHaveAttribute('data-mark', 'wait');

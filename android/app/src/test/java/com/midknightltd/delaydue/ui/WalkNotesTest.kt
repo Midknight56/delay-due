@@ -130,7 +130,7 @@ class WalkNotesTest {
         tap("Close", scroll = false)
         tap("Letter")
         tap("Write")
-        waitFor("This is the short letter.")
+        waitFor("The app wrote a short letter for you.")
         tap("Close", scroll = false)
         rule.onNodeWithTag("case-screen").assertExists()
         row("Letter").assertCountEquals(1)
@@ -146,7 +146,7 @@ class WalkNotesTest {
         tap("Close", scroll = false)
         tap("Letter")
         tap("Write")
-        waitFor("This is the short letter.")
+        waitFor("The app wrote a short letter for you.")
         tap("Close", scroll = false)
         row("Letter").onFirst().assert(hasText("Add the booking code on Flight.", substring = true))
     }

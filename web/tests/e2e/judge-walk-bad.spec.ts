@@ -91,7 +91,7 @@ test('cloud help off keeps the letter short without a send request', async ({ pa
   await page.getByRole('link', { name: /ZZ123/ }).click();
   const letter = await openCasePart(page, 'Letter');
   await button(letter, 'Write').click();
-  const short = words(letter, 'This is the short letter.');
+  const short = words(letter, 'The app wrote a short letter for you.');
   await expect.poll(async () => {
     if (await preview(page).isVisible()) return 'asked to send';
     return short.isVisible();

@@ -268,7 +268,9 @@ class ModelAnswerReadTest {
             put("body", draft.body)
         }
         val invalid = JsonObject(answer - "body")
-        val world = world(backgroundScope, LETTER_FEATURE, listOf(fenced(answer.toString()), fenced(answer.toString(), ""), invalid.toString()))
+        val world = world(backgroundScope, LETTER_FEATURE, listOf(
+            fenced(answer.toString()), fenced(answer.toString(), ""), invalid.toString(), invalid.toString(),
+        ))
         val core = world.core
         core.start()
         core.enableCloud()
@@ -276,7 +278,7 @@ class ModelAnswerReadTest {
         assertEquals(WrittenLetter(draft, false), core.writeLetter(workspaceId, record))
         assertEquals(WrittenLetter(draft, false), core.writeLetter(workspaceId, record))
         assertEquals(WrittenLetter(null, true), core.writeLetter(workspaceId, record))
-        assertEquals(3, world.engine.calls.size)
+        assertEquals(4, world.engine.calls.size)
     }
 
     @Test fun tariffWrapsBareAndFencedListsAndStillChecksTheCardSchema() = runTest {

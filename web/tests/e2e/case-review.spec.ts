@@ -203,7 +203,7 @@ test('offline without a device reader or a quote uses the short letter and block
   await verdict.getByRole('button', { name: 'Close' }).click();
   const letter = await open(page, 'Letter');
   await letter.getByRole('button', { name: 'Write', exact: true }).click();
-  await expect(letter.getByRole('status')).toHaveText('This is the short letter.');
+  await expect(letter.getByRole('status')).toHaveText('The app wrote a short letter for you.');
   for (const name of ['Copy', 'Share', 'PDF']) {
     await expect(letter.getByRole('button', { name, exact: true })).toBeDisabled();
   }

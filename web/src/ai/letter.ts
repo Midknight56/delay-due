@@ -46,6 +46,23 @@ export function letterExportable(letter: LetterDraft) {
 
 /** A fact's own name (pack_name, flight_no) copied into the letter. No real letter has a word with an underscore. */
 const factName = /\b[a-z]+_[a-z_]+\b/i;
+const knownSlot = /\{\{(NAME|BOOKING|AMOUNT|SECTION)\}\}|\{(NAME|BOOKING|AMOUNT|SECTION)\}|\[(NAME|BOOKING|AMOUNT|SECTION)\]/gi;
+const bracketedSlot = /\[[A-Z][A-Z0-9_]*\]/;
+const wordDash = /(\p{L}|\{\{[A-Z]+\}\})\s*([\u2010-\u2015-])\s*(?=\p{L}|\{\{[A-Z]+\}\})/gu;
+
+function cleanLetterText(text: string) {
+  return plainAnswer(text)
+    .replace(knownSlot, (_, double, single, square) => '{{' + (double ?? single ?? square).toUpperCase() + '}}')
+    .replace(wordDash, (_, left, dash) => left + (/[\u2013-\u2015]/u.test(dash) ? ', ' : ' '));
+}
+
+function checkedLetter(answer: LetterDraft): LetterDraft | null {
+  const draft = { subject: cleanLetterText(answer.subject), body: cleanLetterText(answer.body) };
+  const filled = fillLetter(draft, { NAME: 'Name', BOOKING: 'Booking', AMOUNT: 'Amount', SECTION: 'Section' });
+  const text = filled.subject + '\n' + filled.body;
+  return filled.canExport && letterExportable(filled) && !bracketedSlot.test(text) && !factName.test(text) &&
+    !/\p{L}\s*[\u2010-\u2015-]\s*\p{L}/u.test(text) ? draft : null;
+}
 
 export type WrittenLetter ={ draft: LetterDraft | null; short: boolean };
 
@@ -60,18 +77,16 @@ export async function writeLetter(record: CaseRecord, signal?: AbortSignal): Pro
     if (!canSend()) return short;
     const detail = hybrid.router.describe(letterFeature, input, { mode: 'ONLY_IN_CLOUD' });
     if (await askUp({ ...detail, canRemember: false }) !== 'send' || !canSend()) return short;
-    const answer = await hybrid.router.run<LetterDraft>('f6_letter', input, {
-      mode: 'ONLY_IN_CLOUD', consentGiven: true, stepDown: false, ...(signal ? { signal } : {}),
-    });
-    if (!canSend() || answer.source !== 'cloud' || !answer.value) return short;
-    // The letter is shown and sent as written: a model's markdown marks go, so what is drawn is what is sent.
-    const value: LetterDraft = { subject: plainAnswer(answer.value.subject), body: plainAnswer(answer.value.body) };
-    const checked = fillLetter(value, { NAME: 'Name', BOOKING: 'Booking', AMOUNT: 'Amount', SECTION: 'Section' });
-    const text = checked.subject + '\n' + checked.body;
-    if (!checked.canExport || !letterExportable(checked) ||
-      /\p{L}\s*[\u2010-\u2015-]\s*\p{L}/u.test(text) || factName.test(text)) return short;
-    return { draft: value, short: false };
+    for (let attempt = 0; attempt < 2 && canSend(); attempt++) {
+      const answer = await hybrid.router.run<LetterDraft>(letterFeature, input, {
+        mode: 'ONLY_IN_CLOUD', consentGiven: true, stepDown: false, ...(signal ? { signal } : {}),
+      });
+      if (!canSend()) return short;
+      const draft = answer.source === 'cloud' && answer.value ? checkedLetter(answer.value) : null;
+      if (draft) return { draft, short: false };
+    }
   } catch {
     return short;
   }
+  return short;
 }

@@ -3,6 +3,7 @@ import { draftCase, type CaseRecord } from '../../../src/data/cases';
 import { fillCaseLetter, letterFacts, writeLetter } from '../../../src/ai/letter';
 import { withWorkspaceFields } from '../../../../shared/fixtures/workspace-fields';
 import { replay } from '../../../src/data/journal';
+import strings from '../../../../shared/tables/strings.domain.en.json';
 import { answerAsks, boot, openGate, stop } from './boot';
 
 const quote = 'Crew scheduling error';
@@ -127,4 +128,73 @@ it.each([
   } finally {
     asks.stop();
   }
+});
+
+const modelLetter = (opening: string, section = '{{SECTION}}') => ({
+  subject: 'Claim for booking {{BOOKING}}',
+  body: `Hello,\n\n${opening} I request {{AMOUNT}} under section ${section}.\n\nThank you,\n{{NAME}}`,
+});
+
+it.each([
+  ['a hyphen', 'This is a follow-up about my on-time arrival.', '{{SECTION}}', 'This is a follow up about my on time arrival.'],
+  ['an em dash', 'My flight arrived late—please review my claim.', '{{SECTION}}', 'My flight arrived late, please review my claim.'],
+  ['an en dash', 'My flight arrived late – please review my claim.', '{{SECTION}}', 'My flight arrived late, please review my claim.'],
+  ['mixed case', 'My flight arrived late.', '{{Section}}', 'My flight arrived late.'],
+  ['single braces', 'My flight arrived late.', '{SECTION}', 'My flight arrived late.'],
+  ['square brackets', 'My flight arrived late.', '[SECTION]', 'My flight arrived late.'],
+])('keeps a letter with %s after cleaning it', async (_name, opening, section, cleaned) => {
+  const demo = core.app.demo!;
+  const before = demo.calls.length;
+  const asks = answerAsks(core, 'send');
+  demo.scripts.push({ match: 'Write a short, polite claim letter', steps: [{ text: JSON.stringify(modelLetter(opening, section)) }] });
+  try {
+    const written = await writeLetter(record);
+    expect(written.short).toBe(false);
+    expect(fillCaseLetter(record, written.draft).body).toContain(`${cleaned} I request $700 under section 19(1).`);
+    expect(demo.calls.slice(before)).toHaveLength(1);
+  } finally {
+    asks.stop();
+  }
+});
+
+it.each([
+  ['an unknown slot', modelLetter('My flight arrived late.', '{{RULE}}')],
+  ['a missing slot', modelLetter('My flight arrived late.', 'the regulations')],
+  ['a stray brace', modelLetter('My flight arrived late}.')],
+  ['a blank subject', { ...modelLetter('My flight arrived late. {{BOOKING}}'), subject: '   ' }],
+])('retries %s with the same request and consent', async (_name, rejected) => {
+  const demo = core.app.demo!;
+  const before = demo.calls.length;
+  const asks = answerAsks(core, 'send');
+  const accepted = modelLetter('Please review the delay on my flight.');
+  demo.scripts.push({ match: 'Write a short, polite claim letter', steps: [rejected, accepted].map((value) => ({ text: JSON.stringify(value) })) });
+  try {
+    expect(await writeLetter(record)).toEqual({ draft: accepted, short: false });
+    const calls = demo.calls.slice(before);
+    expect(calls.map((call) => call.prompt)).toEqual([calls[0]?.prompt, calls[0]?.prompt]);
+    expect(asks.seen).toEqual(['f6_letter']);
+  } finally {
+    asks.stop();
+    demo.scripts.splice(0);
+  }
+});
+
+it('uses only the built in letter when both drafts fail', async () => {
+  const demo = core.app.demo!;
+  const before = demo.calls.length;
+  const asks = answerAsks(core, 'send');
+  const steps = [modelLetter('Please reply to my first request.', '{RULE}'), modelLetter('Please reply to my second request.', '[RULE]'), modelLetter('Please review my claim.')];
+  demo.scripts.push({ match: 'Write a short, polite claim letter', steps: steps.map((value) => ({ text: JSON.stringify(value) })) });
+  try {
+    expect(await writeLetter(record)).toEqual({ draft: null, short: true });
+    expect(demo.calls.slice(before)).toHaveLength(2);
+    expect(asks.seen).toEqual(['f6_letter']);
+  } finally {
+    asks.stop();
+    demo.scripts.splice(0);
+  }
+});
+
+it('uses plain words for the short letter notice', () => {
+  expect(strings['letter.short']).toBe('The app wrote a short letter for you.');
 });

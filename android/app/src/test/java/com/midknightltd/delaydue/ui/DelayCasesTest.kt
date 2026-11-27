@@ -215,7 +215,7 @@ class DelayCasesTest {
         val world = openCase()
         rule.onNode(hasText("Letter") and hasClickAction()).performScrollTo().performClick()
         rule.onNodeWithText("Write").performClick()
-        rule.onNodeWithText("This is the short letter.").assertExists()
+        rule.onNodeWithText("The app wrote a short letter for you.").assertExists()
         for (action in listOf("Copy", "Share", "PDF")) {
             rule.onNodeWithText(action).assertIsNotEnabled()
         }

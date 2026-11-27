@@ -59,6 +59,7 @@ Event names and their allowed values follow.
 - `delete_data_start` carries ok (0, 1).
 - `delete_data_end` carries ok (0, 1).
 - `check_reject` carries feature (a feature name of this app), reason (schema, not_json, empty, ids, digits, personal, length, paragraphs, words, unknown_slot, missing_slot, forbidden, stale, offline, http_429, http_503, http_401, http_403, http_413, check_failed, unknown).
+- On Android, a rejected claim letter uses `check_reject` with a fixed reason. These are `schema` for the wrong answer format, `empty` for a blank subject or body, `unknown_slot` for an unrecognized placeholder or leftover brace, `missing_slot` for a missing placeholder, `forbidden` for an internal field name or remaining word dash, and `check_failed` for an answer from the wrong source. The event contains no letter text.
 - `error_shown` carries code (offline, http_429, http_503, http_401, http_403, http_413, check_failed, unknown, device_busy, device_quota, save_failed).
 - `workspace_create_start` has no values.
 - `workspace_create_end` carries result (success, failed, cancelled, blocked).

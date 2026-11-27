@@ -66,20 +66,44 @@ internal fun LetterDraft.hasLetterSlots() = (subject + body).any { it == '{' || 
 internal fun LetterDraft.canExportLetter() = subject.isNotBlank() && body.isNotBlank() && !hasLetterSlots()
 
 private val wordDash = Regex("""\p{L}\s*[\u2010-\u2015-]\s*\p{L}""")
+private val templateDash = Regex("""(\p{L}|\{\{[A-Z]+\}\})\s*([\u2010-\u2015-])\s*(?=\p{L}|\{\{[A-Z]+\}\})""")
+private val knownSlot = Regex(
+    """\{\{(NAME|BOOKING|AMOUNT|SECTION)\}\}|\{(NAME|BOOKING|AMOUNT|SECTION)\}|\[(NAME|BOOKING|AMOUNT|SECTION)\]""",
+    RegexOption.IGNORE_CASE,
+)
+private val bracketedSlot = Regex("""\[[A-Z][A-Z0-9_]*\]""")
 
 // A fact's own name (pack_name, flight_no) copied into the letter. No real letter has a word with an underscore.
 private val factName = Regex("""\b[A-Za-z]+_[A-Za-z_]+\b""")
 
+private fun cleanLetterText(text: String): String = plainAnswer(text)
+    .replace(knownSlot) { match ->
+        val name = match.groupValues.drop(1).first { it.isNotEmpty() }
+        "{{${name.uppercase(Locale.ROOT)}}}"
+    }
+    .replace(templateDash) { match ->
+        val (left, dash) = match.destructured
+        left + if (dash.single() in '\u2013'..'\u2015') ", " else " "
+    }
+
+private fun Core.rejectLetter(reason: String): Nothing? {
+    telemetry.log("check_reject", mapOf("feature" to LETTER_FEATURE, "reason" to reason))
+    return null
+}
+
 private fun Core.checkedLetter(text: String): LetterDraft? {
-    val row = guard.shape(LETTER_SCHEMA, text) as? JsonObject ?: return null
-    if (!guard.check(LETTER_SCHEMA, row).ok) return null
-    // The model writes markdown; the letter is plain text, so its marks go before it is checked, drawn or sent.
-    val draft = LetterDraft(plainAnswer(row.caseField("subject")), plainAnswer(row.caseField("body")))
+    val row = guard.shape(LETTER_SCHEMA, text) as? JsonObject ?: return rejectLetter("schema")
+    if (!guard.check(LETTER_SCHEMA, row).ok) return rejectLetter("schema")
+    val draft = LetterDraft(cleanLetterText(row.caseField("subject")), cleanLetterText(row.caseField("body")))
     val filled = fillLetter(draft, LetterSlots("Name", "Booking", "Amount", "Section"))
     val checked = LetterDraft(filled.subject, filled.body)
-    return draft.takeIf {
-        val words = checked.subject + "\n" + checked.body
-        filled.canExport && checked.canExportLetter() && !wordDash.containsMatchIn(words) && !factName.containsMatchIn(words)
+    val words = checked.subject + "\n" + checked.body
+    return when {
+        checked.subject.isBlank() || checked.body.isBlank() -> rejectLetter("empty")
+        checked.hasLetterSlots() || bracketedSlot.containsMatchIn(words) -> rejectLetter("unknown_slot")
+        !filled.canExport -> rejectLetter("missing_slot")
+        wordDash.containsMatchIn(words) || factName.containsMatchIn(words) -> rejectLetter("forbidden")
+        else -> draft
     }
 }
 
@@ -101,12 +125,22 @@ internal suspend fun Core.writeLetter(workspaceId: String, record: JsonObject): 
     val prompt = Shared.text("prompts/f6_letter.txt").trimEnd().replaceFirst("{facts}", letterFacts(record).toString())
     val payload = Payload(LETTER_FEATURE, prompt)
     return try {
-        if (!askBeforeCloud(payload) || !canSend()) return short
-        whatGoesUp.deny.assertClean(payload)
-        val answer = router.text(LETTER_FEATURE, KitPrompt(prompt), Side.CLOUD) as? RunResult.Ok ?: return short
-        if (!canSend() || answer.reply.side != Side.CLOUD) return short
-        whatGoesUp.recordSent(payload)
-        checkedLetter(answer.reply.value)?.let { WrittenLetter(it, short = false) } ?: short
+        if (!askBeforeCloud(payload)) return short
+        repeat(2) {
+            if (!canSend()) return short
+            whatGoesUp.deny.assertClean(payload)
+            val answer = router.text(LETTER_FEATURE, KitPrompt(prompt), Side.CLOUD) as? RunResult.Ok ?: return short
+            if (!canSend()) return short
+            val draft = if (answer.reply.side == Side.CLOUD) {
+                whatGoesUp.recordSent(payload)
+                checkedLetter(answer.reply.value)
+            } else {
+                rejectLetter("check_failed")
+            }
+            if (draft != null) return WrittenLetter(draft, short = false)
+            if (answer.reply.attempts >= 2) return short
+        }
+        short
     } catch (cancelled: CancellationException) {
         throw cancelled
     } catch (_: Exception) {
