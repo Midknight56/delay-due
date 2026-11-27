@@ -101,6 +101,51 @@ nonisolated struct BookingRead: Decodable, Equatable, Sendable {
   }
 }
 
+private enum BookingPassengers {
+  private static let nameShape = #"\A[\p{L}\p{M}][\p{L}\p{M}.'\u2019 -]*\p{L}\z"#
+  private static let buyerRole = #"(?:buyer|booker|purchaser|payer)"#
+  private static let buyerLabel =
+    #"(?<![a-z0-9_])(?:(?:booked|bought|purchased|paid(?:[ \t]+for)?)[ \t]+by|\#(buyerRole)(?:['\u2019]s)?(?:[ \t]+name)?)(?![a-z0-9_])"#
+    + #"(?:[ \t]+(?:is|was)(?![a-z0-9_]))?(?:[ \t\r\n]+|[ \t]*[:=\u2013\u2014-][ \t\r\n]*)["'\u2018\u2019\u201C\u201D]?"#
+  private static let buyerDescription =
+    #"(?:[ \t]+(?:is|was)[ \t]+(?:the[ \t]+)?\#(buyerRole)(?![a-z0-9_])|[ \t]*\([ \t]*\#(buyerRole)[ \t]*\)|"#
+    + #"[ \t]+(?:booked|bought|purchased|paid[ \t]+for)[ \t]+(?:the|this|a|an|their)[ \t]+(?:booking|ticket|flight|trip|fare|reservation)(?![a-z0-9_]))"#
+  private static let noTravel =
+    #"(?:(?:(?:is|are)[ \t]+)?not[ \t]+(?:travell?ing|flying|(?:a[ \t]+)?(?:travell?er|passenger))|"#
+    + #"(?:not|(?:do|does|will)[ \t]+not|(?:don|doesn|won)['\u2019]t)[ \t]+(?:travel|fly)|"#
+    + #"no[ \t]+(?:viaja(?:n|r[\u00E1n]?)?|vuelan?|volar[\u00E1]?)|ne[ \t]+voyage(?:nt|ra)?[ \t]+pas)"#
+
+  static func copiedNames(_ names: [String], from source: String) -> [String]? {
+    let copied = names.filter { name in
+      let literal = NSRegularExpression.escapedPattern(for: name)
+      guard name.range(of: nameShape, options: .regularExpression) != nil,
+            source.range(of: #"(?<![\p{L}\p{N}])\#(literal)(?![\p{L}\p{N}])"#, options: .regularExpression) != nil
+      else { return false }
+
+      // Consume one scalar at a time in the case-insensitive match, as the web pattern does.
+      let writtenName = name.unicodeScalars.map { scalar in
+        let codePoint = String(scalar.value, radix: 16)
+        return #"(?![^\x{\#(codePoint)}])[\s\S]"#
+      }.joined()
+      return !namedAsBuyer(source, writtenName) && !namedAsNotTravelling(source, writtenName)
+    }
+    return copied.isEmpty ? nil : copied
+  }
+
+  private static func namedAsBuyer(_ source: String, _ name: String) -> Bool {
+    let pattern = #"\#(buyerLabel)\#(name)(?![\p{L}\p{N}])|(?<![\p{L}\p{N}])\#(name)\#(buyerDescription)"#
+    return source.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil
+  }
+
+  private static func namedAsNotTravelling(_ source: String, _ name: String) -> Bool {
+    // Match a predicate attached to this name, or a label that starts a clause.
+    let afterName = #"(?<![\p{L}\p{M}\p{N}])\#(name)["'\u2019\u201D]?(?:[ \t]+|[ \t]*[,;:(\u2013\u2014-][ \t]*|[ \t]*\r?\n[ \t]*)"#
+      + #"(?:(?:he|she|they|il|elle|[\u00E9]l|ella)[ \t]+)?\#(noTravel)(?![\p{L}\p{M}\p{N}]|[ \t]*:)"#
+    let label = #"(?:^|[.!?;|\r\n])[ \t]*\#(noTravel)[ \t]*:[ \t]*["'\u2018\u201C]?\#(name)(?![\p{L}\p{M}\p{N}])"#
+    return source.range(of: afterName + "|" + label, options: [.regularExpression, .caseInsensitive]) != nil
+  }
+}
+
 nonisolated private struct ReasonAnswer: Decodable, Sendable {
   let readClass: String
   let quote: String
@@ -275,8 +320,9 @@ extension AppModel {
 
   /// S05 Paste booking: the fields the device model finds in the pasted text. Never the cloud.
   func readBooking(_ text: String) async -> BookingRead? {
+    let source = String(text.prefix(2000))
     let prompt = "Copy only fields present as JSON: flight_no, date (YYYY-MM-DD), sched_arrival (with offset), "  // words-ok: model instruction or log reason, never on screen
-      + "booking_ref, names (an array of strings). Leave missing fields empty.\n\n" + String(text.prefix(2000))  // words-ok: model instruction or log reason, never on screen
+      + "booking_ref, names (an array of strings). Leave missing fields empty.\n\n" + source  // words-ok: model instruction or log reason, never on screen
     #if DEBUG
     if ai.autoScript, let fake = ai.backend as? FakeBackend {
       fake.push(.answer(#"{"flight_no":"AC123","date":"2026-10-04","sched_arrival":"2026-10-04T18:00:00-04:00","booking_ref":"Q4H7T2"}"#,
@@ -290,8 +336,10 @@ extension AppModel {
     }
     await refreshLedger()
     guard let answer = result.answer, answer.sourceReported, answer.source == .onDevice,
-          let data = Self.answerJSON(answer.value) else { return nil }
-    return try? JSONDecoder().decode(BookingRead.self, from: data)
+          let data = Self.answerJSON(answer.value),
+          var read = try? JSONDecoder().decode(BookingRead.self, from: data) else { return nil }
+    read.names = BookingPassengers.copiedNames(read.names ?? [], from: source)
+    return read
   }
 
   var secondReaderEnabled: Bool { config.string("second_reader_enabled") != "false" }
