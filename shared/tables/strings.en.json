@@ -128,7 +128,7 @@
   "gate.type_it": "Type it in",
   "gate.use_cloud": "Use the cloud",
   "gate.took": "Took {ms}",
-  "gate.test_prompt": "Name three common shapes.",
+  "gate.test_prompt": "Name three reasons a flight can be late.",
   "gate.help": "1. Update Chrome: chrome://settings/help. 2. Come back and tap Get the model. Needs: a computer, 22 GB free, and more than 4 GB of video memory, or 16 GB of memory and 4 processor cores.",
   "up.title": "What goes up",
   "up.adult": "Are you 18 or older?",
