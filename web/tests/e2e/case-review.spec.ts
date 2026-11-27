@@ -309,7 +309,7 @@ test('with no device model and Cloud help on but closed, the Verdict says it can
   await seedFlight(page);
   await notice(page, quote, [answer('control')]);
   const verdict = page.getByRole('dialog', { name: 'Verdict', exact: true });
-  await expect(verdict.getByText('No model on this phone, and Cloud help cannot run yet. Pick the class, or see why on More.')).toBeVisible();
+  await expect(verdict.getByText('No model on this device, and Cloud help cannot run yet. Pick the class, or see why on More.')).toBeVisible();
   await expect(page.getByText('turn on Cloud help')).toHaveCount(0);
   await expect(page.getByRole('dialog', { name: 'What goes up' })).toHaveCount(0);
   expect(await page.evaluate(() => (window as TestWindow).__shell.demo!.calls.length)).toBe(0);
@@ -320,7 +320,7 @@ test('with no device model and Cloud help off, the Verdict says why and nothing 
   await seedFlight(page);
   await notice(page, quote, [answer('control')]);
   const verdict = page.getByRole('dialog', { name: 'Verdict', exact: true });
-  await expect(verdict.getByText('No model on this phone. Pick the class, or turn on Cloud help.')).toBeVisible();
+  await expect(verdict.getByText('No model on this device. Pick the class, or turn on Cloud help.')).toBeVisible();
   await expect(page.getByRole('dialog', { name: 'What goes up' })).toHaveCount(0);
   expect(await page.evaluate(() => (window as TestWindow).__shell.demo!.calls.length)).toBe(0);
 });

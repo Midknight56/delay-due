@@ -73,7 +73,7 @@ class NoModelPicturesTest {
 
     private fun cloudOff(name: String) {
         confirm(cloudHelp = false)
-        val words = "No model on this phone. Pick the class, or turn on Cloud help."
+        val words = "No model on this device. Pick the class, or turn on Cloud help."
         rule.waitUntil(10_000) { rule.onAllNodesWithText(words).fetchSemanticsNodes().isNotEmpty() }
         rule.onAllNodesWithTag("up-send").assertCountEquals(0)
         CaptureKit.save(rule, "no-model/$name")
@@ -83,7 +83,7 @@ class NoModelPicturesTest {
     // airplane mode), the Verdict said "turn on Cloud help", which was already on.
     @Config(qualifiers = "w390dp-h844dp-notnight") @Test fun cloudOnButClosedSaysItCannotRunYet() {
         confirm(cloudHelp = true, cloudEnabled = false)
-        val words = "No model on this phone, and Cloud help cannot run yet. Pick the class, or see why on More."
+        val words = "No model on this device, and Cloud help cannot run yet. Pick the class, or see why on More."
         rule.waitUntil(10_000) { rule.onAllNodesWithText(words).fetchSemanticsNodes().isNotEmpty() }
         rule.onAllNodesWithText("turn on Cloud help", substring = true).assertCountEquals(0)
         rule.onAllNodesWithTag("up-send").assertCountEquals(0)

@@ -42,7 +42,7 @@ async function confirm(page: Page, text?: string) {
 
 async function pick(page: Page, name: string) {
   await confirm(page, quote);
-  await expect(verdict(page).getByText('No model on this phone. Pick the class, or turn on Cloud help.')).toBeVisible();
+  await expect(verdict(page).getByText('No model on this device. Pick the class, or turn on Cloud help.')).toBeVisible();
   await verdict(page).getByRole('button', { name, exact: true }).click();
 }
 
