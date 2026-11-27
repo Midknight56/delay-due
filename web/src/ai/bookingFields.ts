@@ -45,8 +45,8 @@ function namedAsBuyer(source: string, name: string) {
 }
 
 const noTravel = String.raw`(?:` +
-  String.raw`(?:(?:is|are)[ \t]+)?not[ \t]+(?:travell?ing|flying|(?:a[ \t]+)?(?:travell?er|passenger))|` +
-  String.raw`(?:not|(?:do|does|will)[ \t]+not|(?:don|doesn|won)['\u2019]t)[ \t]+(?:travel|fly)|` +
+  String.raw`(?:(?:is|are|was|were)[ \t]+)?not[ \t]+(?:travell?ing|flying|(?:a[ \t]+)?(?:travell?er|passenger))|` +
+  String.raw`(?:not|(?:do|does|did|will)[ \t]+not|(?:don|doesn|didn|won)['\u2019]t)[ \t]+(?:travel|fly)|` +
   String.raw`no[ \t]+(?:viaja(?:n|r[\u00E1n]?)?|vuelan?|volar[\u00E1]?)|ne[ \t]+voyage(?:nt|ra)?[ \t]+pas)`;
 
 function namedAsNotTravelling(source: string, name: string) {

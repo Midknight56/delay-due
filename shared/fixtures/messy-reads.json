@@ -614,5 +614,26 @@
     "raw": "{\"flight_no\":\"VL240\",\"names\":[\"Zena Wisp\",\"Miro Brusk\"]}",
     "expected": { "flight_no": "VL240", "names": ["Miro Brusk"] },
     "leftOut": ["names"]
+  },
+  {
+    "id": "booking_non_traveller-did-not-travel",
+    "input": "Flight VL240. Passenger: Miro Brusk. Zena Wisp did not travel.",
+    "raw": "{\"flight_no\":\"VL240\",\"names\":[\"Zena Wisp\",\"Miro Brusk\"]}",
+    "expected": { "flight_no": "VL240", "names": ["Miro Brusk"] },
+    "leftOut": ["names"]
+  },
+  {
+    "id": "booking_non_traveller-didnt-fly",
+    "input": "Flight VL240. Passenger: Miro Brusk. Zena Wisp didn’t fly in the end.",
+    "raw": "{\"flight_no\":\"VL240\",\"names\":[\"Zena Wisp\",\"Miro Brusk\"]}",
+    "expected": { "flight_no": "VL240", "names": ["Miro Brusk"] },
+    "leftOut": ["names"]
+  },
+  {
+    "id": "booking_non_traveller-was-not-travelling",
+    "input": "Flight VL240. Zena Wisp was not travelling; Miro Brusk was.",
+    "raw": "{\"flight_no\":\"VL240\",\"names\":[\"Zena Wisp\",\"Miro Brusk\"]}",
+    "expected": { "flight_no": "VL240", "names": ["Miro Brusk"] },
+    "leftOut": ["names"]
   }
 ]
