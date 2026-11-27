@@ -635,5 +635,57 @@
     "raw": "{\"flight_no\":\"VL240\",\"names\":[\"Zena Wisp\",\"Miro Brusk\"]}",
     "expected": { "flight_no": "VL240", "names": ["Miro Brusk"] },
     "leftOut": ["names"]
+  },
+  {
+    "id": "booking_paste-new-02",
+    "input": "VOL PL381\nd\u00e9part 2027\u5e742\u67089\u65e5\narriv\u00e9e pr\u00e9vue 2027-02-09 16:40 +01:00\npassag\u00e8re Sela Fenn",
+    "raw": "```json\n{\n  \"flight_no\": \"PL381\",\n  \"date\": \"2027-02-09\",\n  \"sched_arrival\": \"2027-02-09 16:40 +01:00\",\n  \"booking_ref\": \"\",\n  \"names\": [\"Sela Fenn\"]\n}\n```",
+    "expected": { "flight_no": "PL381", "date": "2027-02-09", "sched_arrival": "2027-02-09T16:40:00+01:00", "names": ["Sela Fenn"] }
+  },
+  {
+    "id": "booking_paste-new-08",
+    "input": "salida 27 de agosto de 2029 / vuelo VL240 / reserva Q6TR2W. Titular: Zena Wisp; no viaja.",
+    "raw": "```json\n{\n  \"flight_no\": \"VL240\",\n  \"date\": \"2029-08-27\",\n  \"sched_arrival\": null,\n  \"booking_ref\": \"Q6TR2W\",\n  \"names\": [\"Zena Wisp\"]\n}\n```",
+    "expected": { "flight_no": "VL240", "date": "2029-08-27", "booking_ref": "Q6TR2W" },
+    "leftOut": ["names"]
+  },
+  {
+    "id": "booking_wording-french-accented-month",
+    "input": "VOL PL381 / 9 f\u00e9vrier 2027\narrivee 2027-02-10 16:40 +01:00",
+    "raw": "{\"date\":\"2027-02-09\",\"sched_arrival\":\"2027-02-10 16:40 +01:00\"}",
+    "expected": { "date": "2027-02-09", "sched_arrival": "2027-02-10T16:40:00+01:00" }
+  },
+  {
+    "id": "booking_wording-french-plain-month",
+    "input": "VOL PL381 / 9 fevrier 2027",
+    "raw": "{\"date\":\"2027-02-09\"}",
+    "expected": { "date": "2027-02-09" }
+  },
+  {
+    "id": "booking_wording-spanish-arrival",
+    "input": "vuelo VL240 / 27 de agosto de 2029\nllegada 2029-08-28 10:30 +02:00",
+    "raw": "{\"date\":\"2029-08-27\",\"sched_arrival\":\"2029-08-28 10:30 +02:00\"}",
+    "expected": { "date": "2029-08-27", "sched_arrival": "2029-08-28T10:30:00+02:00" }
+  },
+  {
+    "id": "booking_wording-localized-ambiguous",
+    "input": "vuelo VL240 / 27 de agosto de 2029 / 28 ao\u00fbt 2029",
+    "raw": "{\"date\":\"2029-08-27\"}",
+    "expected": null,
+    "leftOut": ["date"]
+  },
+  {
+    "id": "booking_wording-localized-mismatch",
+    "input": "vuelo VL240 / 27 de agosto de 2029",
+    "raw": "{\"date\":\"2029-08-28\"}",
+    "expected": null,
+    "leftOut": ["date"]
+  },
+  {
+    "id": "booking_wording-localized-impossible",
+    "input": "VOL PL381 / 30 f\u00e9vrier 2027",
+    "raw": "{\"date\":\"2027-02-28\"}",
+    "expected": null,
+    "leftOut": ["date"]
   }
 ]

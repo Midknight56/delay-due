@@ -1050,29 +1050,26 @@
         "fields": {
           "flight_no": "PL381",
           "date": "2027-02-09",
+          "sched_arrival": "2027-02-09T16:40:00+01:00",
           "names": [
             "Sela Fenn"
           ]
         },
-        "omitted": [
-          "sched_arrival"
-        ]
+        "omitted": []
       },
       "android": {
         "fields": {
           "flight_no": "PL381",
           "date": "2027-02-09",
+          "sched_arrival": "2027-02-09T16:40:00+01:00",
           "names": [
             "Sela Fenn"
           ]
         },
-        "omitted": [
-          "sched_arrival"
-        ]
+        "omitted": []
       }
     },
-    "verdict": "wrong",
-    "known_wrong": "Omits the scheduled arrival after the French label."
+    "verdict": "right"
   },
   {
     "id": "booking_paste-new-03",
@@ -1230,26 +1227,25 @@
       "web": {
         "fields": {
           "flight_no": "VL240",
+          "date": "2029-08-27",
           "booking_ref": "Q6TR2W"
         },
         "omitted": [
-          "names",
-          "date"
+          "names"
         ]
       },
       "android": {
         "fields": {
           "flight_no": "VL240",
+          "date": "2029-08-27",
           "booking_ref": "Q6TR2W"
         },
         "omitted": [
-          "names",
-          "date"
+          "names"
         ]
       }
     },
-    "verdict": "wrong",
-    "known_wrong": "Omits the departure date."
+    "verdict": "right"
   },
   {
     "id": "booking_paste-new-09",

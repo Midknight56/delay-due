@@ -10,24 +10,38 @@ import kotlinx.serialization.json.*
 private val bookingKeys = listOf("flight_no", "date", "sched_arrival", "booking_ref", "names")
 private const val MONTH = "(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)"
 private const val NAMED_DAY = """(?:$MONTH\.?[ \t]+\d{1,2}|\d{1,2}[ \t]+$MONTH\.?)"""
-private const val DATE_TOKEN = """(?<![\w/.-])(?:\d{4}[-/.]\d{1,2}[-/.]\d{1,2}|\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4}|$NAMED_DAY(?:,?[ \t]+\d{4})?)(?=T\d{2}:|[^\w/]|$)"""
-private val dates = Regex(DATE_TOKEN, RegexOption.IGNORE_CASE)
+private val spanishMonths = listOf(
+    "enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto",
+    "septiembre|setiembre", "octubre", "noviembre", "diciembre",
+)
+private val frenchMonths = listOf(
+    "janvier", """f[e\u00E9]vrier""", "mars", "avril", "mai", "juin", "juillet",
+    """ao[u\u00FB]t""", "septembre", "octobre", "novembre", """d[e\u00E9]cembre""",
+)
+private val spanishDay = """\d{1,2}[ \t]+de[ \t]+(?:${spanishMonths.joinToString("|")})[ \t]+de[ \t]+\d{4}"""
+private val frenchDay = """\d{1,2}[ \t]+(?:${frenchMonths.joinToString("|")})[ \t]+\d{4}"""
+private const val YEAR_MONTH_DAY = """\d{4}\u5E74\d{1,2}\u6708\d{1,2}\u65E5"""
+private val dateToken = """(?<![\w/.-])(?:\d{4}[-/.]\d{1,2}[-/.]\d{1,2}|\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4}|$YEAR_MONTH_DAY|$spanishDay|$frenchDay|$NAMED_DAY(?:,?[ \t]+\d{4})?)(?=T\d{2}:|[^\w/]|$)"""
+private val dates = Regex(dateToken, RegexOption.IGNORE_CASE)
 private const val OTHER_EVENT_LABEL = """(?:booked|issued|sent|printed|dated)(?:[ \t]+on)?|(?:booking|issue|sent|print|printed)[ \t]+date|date[ \t]+(?:of[ \t]+(?:booking|issue|sending|printing)|booked|issued|sent|printed)"""
 private const val WEEKDAY = """(?:Mon(?:day)?|Tue(?:s(?:day)?)?|Wed(?:s|nesday)?|Thu(?:r(?:s(?:day)?)?)?|Fri(?:day)?|Sat(?:urday)?|Sun(?:day)?)\.?"""
 private const val CLOCK_TIME = """\d{1,2}(?:[:.]\d{2}(?::\d{2})?)?[ \t]*[ap]m|\d{1,2}[:.]\d{2}(?::\d{2})?"""
 private const val OTHER_EVENT_DETAILS = """(?:(?:on|$WEEKDAY|(?:at[ \t]+)?(?:$CLOCK_TIME))(?:[ \t]*,[ \t]*|[ \t]+)){0,3}"""
 private val otherEventDate = Regex(
-    """(\b(?:$OTHER_EVENT_LABEL)\b[ \t]*(?:[:–—-][ \t]*)?(?:(?:\r\n?|\n)[ \t]*)?)$OTHER_EVENT_DETAILS$DATE_TOKEN""",
+    """(\b(?:$OTHER_EVENT_LABEL)\b[ \t]*(?:[:\u2013\u2014-][ \t]*)?(?:(?:\r\n?|\n)[ \t]*)?)$OTHER_EVENT_DETAILS$dateToken""",
     RegexOption.IGNORE_CASE,
 )
-private val event = Regex("""\b(?:(dep(?:art(?:ure|s|ing|ed)?)?|leav(?:e|es|ing)|takeoff)|((?:(?:actual|scheduled|planned|estimated)\s+)?(?:arr(?:ive[sd]?|ival|iving)?|lands?|landed|landing|ETA)))\b""", RegexOption.IGNORE_CASE)
+private const val LOCAL_ARRIVAL = """arriv[e\u00E9]e|llegada"""
+private val event = Regex("""\b(?:(dep(?:art(?:ure|s|ing|ed)?)?|d\u00E9part|leav(?:e|es|ing)|takeoff)|((?:(?:actual|scheduled|planned|estimated)\s+)?(?:$LOCAL_ARRIVAL|arr(?:ive[sd]?|ival|iving)?|lands?|landed|landing|ETA)))\b""", RegexOption.IGNORE_CASE)
 private val actual = Regex("""^actual\b""", RegexOption.IGNORE_CASE)
 private val segmentBreak = Regex("""[;|\r\n]""")
 private val dateSegmentBreak = Regex("""[;|\r\n]|[.!?](?=[ \t]+[A-Z])""", RegexOption.IGNORE_CASE)
-private val unrelatedDate = Regex("""\b(?:ticket sold|booking window|travel window|(?:actual )?arr(?:ival|ive[sd]?|iving)?|landing|landed|lands?|ETA)\b""", RegexOption.IGNORE_CASE)
-private val yearToken = Regex("""(?:^\d{4}[-/.]|\d{4}$)""")
+private val unrelatedDate = Regex("""\b(?:ticket sold|booking window|travel window|(?:actual )?arr(?:ival|ive[sd]?|iving)?|landing|landed|lands?|ETA|$LOCAL_ARRIVAL)\b""", RegexOption.IGNORE_CASE)
+private val yearToken = Regex("""(?:^\d{4}[-/.\u5E74]|\d{4}$)""")
 private val namedDay = Regex(NAMED_DAY, RegexOption.IGNORE_CASE)
-private val windowLabel = Regex("""\b(?:booking|travel)[ \t]+window[ \t:]+($DATE_TOKEN)[ \t]+to[ \t]+($DATE_TOKEN)""", RegexOption.IGNORE_CASE)
+private val windowLabel = Regex("""\b(?:booking|travel)[ \t]+window[ \t:]+($dateToken)[ \t]+to[ \t]+($dateToken)""", RegexOption.IGNORE_CASE)
+private val numericWrittenDay = Regex("""(\d{4})\u5E74(\d{1,2})\u6708(\d{1,2})\u65E5""")
+private val namedWrittenDay = Regex("""(\d{1,2})[ \t]+(?:(de)[ \t]+)?([a-z\u00E9\u00FB]+)[ \t]+(?:de[ \t]+)?(\d{4})""", RegexOption.IGNORE_CASE)
 private val clock = Regex("""(?:(?<=\d)T|(?<![\w.:/]))($CLOCK_TIME)[ \t]*(?:local[ \t]*)?\(?[ \t]*(?:(?:UTC|GMT)[ \t]*)?([+-]\d{2}:\d{2}|Z|UTC|GMT)(?![\w:+-])""", RegexOption.IGNORE_CASE)
 private val secondsPattern = Regex(""":\d{2}:([0-5]\d)$""")
 private const val FLIGHT_NUMBER = """(?:[A-Z][A-Z0-9]|[0-9][A-Z])[ \t]*\d{1,4}[A-Z]?"""
@@ -73,9 +87,26 @@ private fun namedAsNotTravelling(source: String, name: String): Boolean {
     return Regex("$afterName|$label", RegexOption.IGNORE_CASE).containsMatchIn(source)
 }
 
+private fun checkedDay(year: String, month: String, day: String): String? {
+    val normalized = "$year-${month.padStart(2, '0')}-${day.padStart(2, '0')}"
+    return normalized.takeIf { parseDay(it) != null }
+}
+
+private fun readWrittenDay(value: String): String? {
+    numericWrittenDay.matchEntire(value)?.let { match ->
+        val (year, month, day) = match.destructured
+        return checkedDay(year, month, day)
+    }
+    val named = namedWrittenDay.matchEntire(value) ?: return ValueReaders.date(value, "")
+    val (day, de, month, year) = named.destructured
+    val months = if (de.isNotEmpty()) spanishMonths else frenchMonths
+    val index = months.indexOfFirst { Regex(it, RegexOption.IGNORE_CASE).matches(month) }
+    return if (index == -1) ValueReaders.date(value, "") else checkedDay(year, (index + 1).toString(), day)
+}
+
 private fun sectionDate(section: String, impliedYear: String? = null): String? {
     val written = dates.findAll(section).map { it.value }.distinct().singleOrNull() ?: return null
-    if (yearToken.containsMatchIn(written)) return ValueReaders.date(written, "")
+    if (yearToken.containsMatchIn(written)) return readWrittenDay(written)
     return if (impliedYear != null && namedDay.matches(written)) ValueReaders.date("$written $impliedYear", "") else null
 }
 
@@ -93,7 +124,7 @@ private fun bookingDates(paste: String, reported: String?, reportedArrival: Stri
     val arrivalSection = sections.singleOrNull { !it.departure && !actual.containsMatchIn(it.label) }?.text
     // A named booking window supplies the year only to a date within its bounds.
     val window = windowLabel.find(source)
-    val end = window?.groupValues?.get(2)?.let { ValueReaders.date(it, "") }
+    val end = window?.groupValues?.get(2)?.let(::readWrittenDay)
     val year = end?.take(4)
     val start = year?.let { sectionDate(window.groupValues[1], it) }
     fun withinWindow(section: String): String? {
@@ -114,7 +145,7 @@ private fun bookingDates(paste: String, reported: String?, reportedArrival: Stri
         val written = source.split(dateSegmentBreak).asSequence().filterNot(unrelatedDate::containsMatchIn)
             .flatMap { part -> dates.findAll(part.replace(Regex("\\b\\d{4}-\\d{2}-\\d{2}T(?=\\d{2}:\\d{2})", RegexOption.IGNORE_CASE), " "))
                 .map { it.value } }.distinct().singleOrNull()
-        val normalized = written?.let { ValueReaders.date(it, "") }
+        val normalized = written?.let(::readWrittenDay)
         if (normalized != null && normalized == ValueReaders.date(reported, "")) date = normalized
     }
 
