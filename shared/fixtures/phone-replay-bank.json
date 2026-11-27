@@ -1,0 +1,1010 @@
+[
+  {
+    "id": "booking_paste-01",
+    "read": "booking_paste",
+    "input": "PNR: q7 m2xz ; traveller Nemi Quoll\narrive 31 Oct 2026 7.05 pm local (UTC-04:00)\nflight zx 204",
+    "raw": "```json\n{\n  \"flight_no\": \"zx204\",\n  \"date\": \"2026-10-31\",\n  \"sched_arrival\": \"19:05 (UTC-04:00)\",\n  \"booking_ref\": \"\",\n  \"names\": [\n    \"Nemi Quoll\"\n  ]\n}\n```",
+    "shown": {
+      "web": {
+        "fields": {
+          "flight_no": "ZX204",
+          "sched_arrival": "2026-10-31T19:05:00-04:00",
+          "booking_ref": "Q7M2XZ",
+          "names": [
+            "Nemi Quoll"
+          ]
+        },
+        "omitted": [
+          "date"
+        ]
+      },
+      "android": {
+        "fields": {
+          "flight_no": "ZX204",
+          "sched_arrival": "2026-10-31T19:05:00-04:00",
+          "booking_ref": "Q7M2XZ",
+          "names": [
+            "Nemi Quoll"
+          ]
+        },
+        "omitted": [
+          "date"
+        ]
+      }
+    },
+    "verdict": "right"
+  },
+  {
+    "id": "booking_paste-01-run2",
+    "read": "booking_paste",
+    "input": "PNR: q7 m2xz ; traveller Nemi Quoll\narrive 31 Oct 2026 7.05 pm local (UTC-04:00)\nflight zx 204",
+    "raw": "```json\n{\n  \"flight_no\": \"zx 204\",\n  \"date\": \"2026-10-31\",\n  \"sched_arrival\": \"19:05 (UTC-04:00)\",\n  \"booking_ref\": \"\",\n  \"names\": [\n    \"Nemi Quoll\"\n  ]\n}\n```",
+    "shown": {
+      "web": {
+        "fields": {
+          "flight_no": "ZX204",
+          "sched_arrival": "2026-10-31T19:05:00-04:00",
+          "booking_ref": "Q7M2XZ",
+          "names": [
+            "Nemi Quoll"
+          ]
+        },
+        "omitted": [
+          "date"
+        ]
+      },
+      "android": {
+        "fields": {
+          "flight_no": "ZX204",
+          "sched_arrival": "2026-10-31T19:05:00-04:00",
+          "booking_ref": "Q7M2XZ",
+          "names": [
+            "Nemi Quoll"
+          ]
+        },
+        "omitted": [
+          "date"
+        ]
+      }
+    },
+    "verdict": "right"
+  },
+  {
+    "id": "booking_paste-02",
+    "read": "booking_paste",
+    "input": "BOOKING: K7P3ZQ | Flight ZX781 | 31/10/2026 | arr 22:15 -04:00 | Pavo Thim / Vela Brin",
+    "raw": "flight_no: K7P3ZQ\ndate: 2026-10-31\nsched_arrival: 22:15 -04:00\nbooking_ref: N/A\nnames: [\"Pavo Thim\", \"Vela Brin\"]",
+    "shown": {
+      "web": {
+        "fields": {
+          "flight_no": "ZX781",
+          "date": "2026-10-31",
+          "booking_ref": "K7P3ZQ"
+        },
+        "omitted": [
+          "sched_arrival"
+        ]
+      },
+      "android": {
+        "fields": {
+          "flight_no": "ZX781",
+          "date": "2026-10-31",
+          "booking_ref": "K7P3ZQ"
+        },
+        "omitted": [
+          "sched_arrival"
+        ]
+      }
+    },
+    "verdict": "right"
+  },
+  {
+    "id": "booking_paste-02-run2",
+    "read": "booking_paste",
+    "input": "BOOKING: K7P3ZQ | Flight ZX781 | 31/10/2026 | arr 22:15 -04:00 | Pavo Thim / Vela Brin",
+    "raw": "```json\n{\n  \"flight_no\": \"ZX781\",\n  \"date\": \"2026-10-31\",\n  \"sched_arrival\": \"22:15 -04:00\",\n  \"booking_ref\": \"K7P3ZQ\",\n  \"names\": [\n    \"Pavo Thim\",\n    \"Vela Brin\"\n  ]\n}\n```",
+    "shown": {
+      "web": {
+        "fields": {
+          "flight_no": "ZX781",
+          "date": "2026-10-31",
+          "booking_ref": "K7P3ZQ",
+          "names": [
+            "Pavo Thim",
+            "Vela Brin"
+          ]
+        },
+        "omitted": [
+          "sched_arrival"
+        ]
+      },
+      "android": {
+        "fields": {
+          "flight_no": "ZX781",
+          "date": "2026-10-31",
+          "booking_ref": "K7P3ZQ",
+          "names": [
+            "Pavo Thim",
+            "Vela Brin"
+          ]
+        },
+        "omitted": [
+          "sched_arrival"
+        ]
+      }
+    },
+    "verdict": "right"
+  },
+  {
+    "id": "booking_paste-03",
+    "read": "booking_paste",
+    "input": "Flight zx95, Saturday Oct 31, ETA 9pm local. PNR ML2Q8T.",
+    "raw": "```json\n{\n  \"flight_no\": \"zx95\",\n  \"date\": \"2023-10-31\",\n  \"sched_arrival\": \"21:00\",\n  \"booking_ref\": \"ML2Q8T\",\n  \"names\": []\n}\n```",
+    "shown": {
+      "web": {
+        "fields": {
+          "flight_no": "ZX95",
+          "booking_ref": "ML2Q8T"
+        },
+        "omitted": [
+          "date",
+          "sched_arrival"
+        ]
+      },
+      "android": {
+        "fields": {
+          "flight_no": "ZX95",
+          "booking_ref": "ML2Q8T"
+        },
+        "omitted": [
+          "date",
+          "sched_arrival"
+        ]
+      }
+    },
+    "verdict": "right"
+  },
+  {
+    "id": "booking_paste-04",
+    "read": "booking_paste",
+    "input": "Booking window Oct 1 to Oct 31, 2026. Flight ZX44 dep Oct 30, lands Oct 31 at 00:25 UTC. Ref 6Q8R3V.",
+    "raw": "```json\n{\n  \"flight_no\": \"ZX44\",\n  \"date\": \"2026-10-31\",\n  \"sched_arrival\": \"00:25 UTC\",\n  \"booking_ref\": \"6Q8R3V\",\n  \"names\": []\n}\n```",
+    "shown": {
+      "web": {
+        "fields": {
+          "flight_no": "ZX44",
+          "date": "2026-10-30",
+          "sched_arrival": "2026-10-31T00:25:00Z",
+          "booking_ref": "6Q8R3V"
+        },
+        "omitted": []
+      },
+      "android": {
+        "fields": {
+          "flight_no": "ZX44",
+          "date": "2026-10-30",
+          "sched_arrival": "2026-10-31T00:25:00Z",
+          "booking_ref": "6Q8R3V"
+        },
+        "omitted": []
+      }
+    },
+    "verdict": "right"
+  },
+  {
+    "id": "booking_paste-04-run2",
+    "read": "booking_paste",
+    "input": "Booking window Oct 1 to Oct 31, 2026. Flight ZX44 dep Oct 30, lands Oct 31 at 00:25 UTC. Ref 6Q8R3V.",
+    "raw": "```json\n{\n  \"flight_no\": \"ZX44\",\n  \"date\": \"2026-10-30\",\n  \"sched_arrival\": \"2026-10-31T00:25:00Z\",\n  \"booking_ref\": \"6Q8R3V\",\n  \"names\": []\n}\n```",
+    "shown": {
+      "web": {
+        "fields": {
+          "flight_no": "ZX44",
+          "date": "2026-10-30",
+          "sched_arrival": "2026-10-31T00:25:00Z",
+          "booking_ref": "6Q8R3V"
+        },
+        "omitted": []
+      },
+      "android": {
+        "fields": {
+          "flight_no": "ZX44",
+          "date": "2026-10-30",
+          "sched_arrival": "2026-10-31T00:25:00Z",
+          "booking_ref": "6Q8R3V"
+        },
+        "omitted": []
+      }
+    },
+    "verdict": "right"
+  },
+  {
+    "id": "booking_paste-05",
+    "read": "booking_paste",
+    "input": "Itin. $1,249.99 paid (tax 95). ZX44, 10/31/2026. Actual arrival 18:10 -04:00. Scheduled arrival not shown.",
+    "raw": "flight_no: ZX44\ndate: 2026-10-31\nsched_arrival: 18:10-04:00\nbooking_ref:\nnames: []",
+    "shown": {
+      "web": {
+        "fields": {
+          "flight_no": "ZX44",
+          "date": "2026-10-31"
+        },
+        "omitted": [
+          "sched_arrival"
+        ]
+      },
+      "android": {
+        "fields": {
+          "flight_no": "ZX44",
+          "date": "2026-10-31"
+        },
+        "omitted": [
+          "sched_arrival"
+        ]
+      }
+    },
+    "verdict": "right"
+  },
+  {
+    "id": "booking_paste-05-run2",
+    "read": "booking_paste",
+    "input": "Itin. $1,249.99 paid (tax 95). ZX44, 10/31/2026. Actual arrival 18:10 -04:00. Scheduled arrival not shown.",
+    "raw": "```json\n{\n  \"flight_no\": \"ZX44\",\n  \"date\": \"2026-10-31\",\n  \"sched_arrival\": \"18:10 -04:00\",\n  \"booking_ref\": null,\n  \"names\": []\n}\n```",
+    "shown": {
+      "web": {
+        "fields": {
+          "flight_no": "ZX44",
+          "date": "2026-10-31"
+        },
+        "omitted": [
+          "sched_arrival"
+        ]
+      },
+      "android": {
+        "fields": {
+          "flight_no": "ZX44",
+          "date": "2026-10-31"
+        },
+        "omitted": [
+          "sched_arrival"
+        ]
+      }
+    },
+    "verdict": "right"
+  },
+  {
+    "id": "booking_paste-06",
+    "read": "booking_paste",
+    "input": "BOOKlNG REFERENCE\nQ8V\n4TM\nFLlGHT\nZX 2O4 (corrected ZX204)\nDate 2026.10.31",
+    "raw": "```json\n{\n  \"flight_no\": \"ZX204\",\n  \"date\": \"2026-10-31\",\n  \"sched_arrival\": null,\n  \"booking_ref\": \"Q8V\",\n  \"names\": []\n}\n```",
+    "shown": {
+      "web": {
+        "fields": {
+          "flight_no": "ZX204",
+          "date": "2026-10-31",
+          "booking_ref": "Q8V4TM"
+        },
+        "omitted": []
+      },
+      "android": {
+        "fields": {
+          "flight_no": "ZX204",
+          "date": "2026-10-31",
+          "booking_ref": "Q8V4TM"
+        },
+        "omitted": []
+      }
+    },
+    "verdict": "right"
+  },
+  {
+    "id": "booking_paste-07",
+    "read": "booking_paste",
+    "input": "Confirmation W7ZT9M | 03/04/2026 | flight ZX090 | passenger Flint Dapple",
+    "raw": "flight_no: ZX090\ndate: 2026-03-04\nsched_arrival: null\nbooking_ref: W7ZT9M\nnames: [\"Flint Dapple\"]",
+    "shown": {
+      "web": {
+        "fields": {
+          "flight_no": "ZX090",
+          "booking_ref": "W7ZT9M"
+        },
+        "omitted": [
+          "date"
+        ]
+      },
+      "android": {
+        "fields": {
+          "flight_no": "ZX090",
+          "booking_ref": "W7ZT9M"
+        },
+        "omitted": [
+          "date"
+        ]
+      }
+    },
+    "verdict": "right"
+  },
+  {
+    "id": "booking_paste-07-run2",
+    "read": "booking_paste",
+    "input": "Confirmation W7ZT9M | 03/04/2026 | flight ZX090 | passenger Flint Dapple",
+    "raw": "```json\n{\n  \"flight_no\": \"ZX090\",\n  \"date\": \"2026-03-04\",\n  \"sched_arrival\": null,\n  \"booking_ref\": \"W7ZT9M\",\n  \"names\": [\n    \"Flint Dapple\"\n  ]\n}\n```",
+    "shown": {
+      "web": {
+        "fields": {
+          "flight_no": "ZX090",
+          "booking_ref": "W7ZT9M",
+          "names": [
+            "Flint Dapple"
+          ]
+        },
+        "omitted": [
+          "date"
+        ]
+      },
+      "android": {
+        "fields": {
+          "flight_no": "ZX090",
+          "booking_ref": "W7ZT9M",
+          "names": [
+            "Flint Dapple"
+          ]
+        },
+        "omitted": [
+          "date"
+        ]
+      }
+    },
+    "verdict": "right"
+  },
+  {
+    "id": "booking_paste-08",
+    "read": "booking_paste",
+    "input": "arrives 01 Nov 2026 00:35 +01:00; leaving Oct 31 at 23:15\nflight ZX700\npassenger Kest Mottle",
+    "raw": "```json\n{\n  \"flight_no\": \"ZX700\",\n  \"date\": \"2026-11-01\",\n  \"sched_arrival\": \"00:35 +01:00\",\n  \"booking_ref\": \"\",\n  \"names\": [\n    \"Kest Mottle\"\n  ]\n}\n```",
+    "shown": {
+      "web": {
+        "fields": {
+          "flight_no": "ZX700",
+          "date": "2026-10-31",
+          "sched_arrival": "2026-11-01T00:35:00+01:00",
+          "names": [
+            "Kest Mottle"
+          ]
+        },
+        "omitted": []
+      },
+      "android": {
+        "fields": {
+          "flight_no": "ZX700",
+          "date": "2026-10-31",
+          "sched_arrival": "2026-11-01T00:35:00+01:00",
+          "names": [
+            "Kest Mottle"
+          ]
+        },
+        "omitted": []
+      }
+    },
+    "verdict": "right"
+  },
+  {
+    "id": "booking_paste-09",
+    "read": "booking_paste",
+    "input": "CXL flight ZX611 / 31 Feb 2026 / arrive 25:10 UTC+00:00 / PNR 4V8K3Z",
+    "raw": "```json\n{\n  \"flight_no\": \"ZX611\",\n  \"date\": \"2026-02-31\",\n  \"sched_arrival\": \"25:10 UTC+00:00\",\n  \"booking_ref\": \"4V8K3Z\",\n  \"names\": []\n}\n```",
+    "shown": {
+      "web": {
+        "fields": {
+          "flight_no": "ZX611",
+          "booking_ref": "4V8K3Z"
+        },
+        "omitted": [
+          "date",
+          "sched_arrival"
+        ]
+      },
+      "android": {
+        "fields": {
+          "flight_no": "ZX611",
+          "booking_ref": "4V8K3Z"
+        },
+        "omitted": [
+          "date",
+          "sched_arrival"
+        ]
+      }
+    },
+    "verdict": "right"
+  },
+  {
+    "id": "booking_paste-10",
+    "read": "booking_paste",
+    "input": "CARD CHARGED $1,100.00 / seats 14A 14B / baggage 2 pieces, booking details on missing page.",
+    "raw": "```json\n{\n  \"flight_no\": \"\",\n  \"date\": \"\",\n  \"sched_arrival\": \"\",\n  \"booking_ref\": \"\",\n  \"names\": []\n}\n```",
+    "shown": {
+      "web": {
+        "fields": null,
+        "omitted": []
+      },
+      "android": {
+        "fields": null,
+        "omitted": []
+      }
+    },
+    "verdict": "refused"
+  },
+  {
+    "id": "booking_paste-10-run2",
+    "read": "booking_paste",
+    "input": "CARD CHARGED $1,100.00 / seats 14A 14B / baggage 2 pieces, booking details on missing page.",
+    "raw": "```json\n{\n  \"flight_no\": \"\",\n  \"date (departure date, YYYY-MM-DD)\": \"\",\n  \"sched_arrival (with offset)\": \"\",\n  \"booking_ref\": \"\",\n  \"names\": []\n}\n```",
+    "shown": {
+      "web": {
+        "fields": null,
+        "omitted": []
+      },
+      "android": {
+        "fields": null,
+        "omitted": []
+      }
+    },
+    "verdict": "refused"
+  },
+  {
+    "id": "booking_paste-11",
+    "read": "booking_paste",
+    "input": "Flight ZX44 arrives 14:00. Booked 3 September 2026.",
+    "raw": "```json\n{\n  \"flight_no\": \"ZX44\",\n  \"date\": \"2026-09-03\",\n  \"sched_arrival\": \"14:00\",\n  \"booking_ref\": \"\",\n  \"names\": []\n}\n```",
+    "shown": {
+      "web": {
+        "fields": {
+          "flight_no": "ZX44"
+        },
+        "omitted": [
+          "date",
+          "sched_arrival"
+        ]
+      },
+      "android": {
+        "fields": {
+          "flight_no": "ZX44"
+        },
+        "omitted": [
+          "date",
+          "sched_arrival"
+        ]
+      }
+    },
+    "verdict": "right"
+  },
+  {
+    "id": "booking_paste-12",
+    "read": "booking_paste",
+    "input": "Flight ZX44 arrives 14:00\nBooked 3 September 2026",
+    "raw": "```json\n{\n  \"flight_no\": \"ZX44\",\n  \"date\": \"2026-09-03\",\n  \"sched_arrival\": \"14:00\",\n  \"booking_ref\": \"\",\n  \"names\": []\n}\n```",
+    "shown": {
+      "web": {
+        "fields": {
+          "flight_no": "ZX44"
+        },
+        "omitted": [
+          "date",
+          "sched_arrival"
+        ]
+      },
+      "android": {
+        "fields": {
+          "flight_no": "ZX44"
+        },
+        "omitted": [
+          "date",
+          "sched_arrival"
+        ]
+      }
+    },
+    "verdict": "right"
+  },
+  {
+    "id": "booking_paste-13",
+    "read": "booking_paste",
+    "input": "Booked 3 September 2026. Flight ZX44 on 31 October 2026.",
+    "raw": "```json\n{\n  \"flight_no\": \"ZX44\",\n  \"date\": \"2026-09-03\",\n  \"sched_arrival\": \"31 October 2026\",\n  \"booking_ref\": \"\",\n  \"names\": []\n}\n```",
+    "shown": {
+      "web": {
+        "fields": {
+          "flight_no": "ZX44"
+        },
+        "omitted": [
+          "date",
+          "sched_arrival"
+        ]
+      },
+      "android": {
+        "fields": {
+          "flight_no": "ZX44"
+        },
+        "omitted": [
+          "date",
+          "sched_arrival"
+        ]
+      }
+    },
+    "verdict": "right"
+  },
+  {
+    "id": "booking_paste-14",
+    "read": "booking_paste",
+    "input": "Arrival time not shown. Flight ZX44 on 31 October 2026.",
+    "raw": "```json\n{\n  \"flight_no\": \"ZX44\",\n  \"date\": \"2026-10-31\",\n  \"sched_arrival\": null,\n  \"booking_ref\": null,\n  \"names\": []\n}\n```",
+    "shown": {
+      "web": {
+        "fields": {
+          "flight_no": "ZX44",
+          "date": "2026-10-31"
+        },
+        "omitted": []
+      },
+      "android": {
+        "fields": {
+          "flight_no": "ZX44",
+          "date": "2026-10-31"
+        },
+        "omitted": []
+      }
+    },
+    "verdict": "right"
+  },
+  {
+    "id": "notice_photo-01",
+    "read": "notice_photo",
+    "input": "FLIGHT zx 204\nOCT 1 TO OCT 31, 2026\nCrew scheduling error.",
+    "image": {},
+    "raw": "```json\n{\n  \"text\": \"FLIGHT zx 204\\nOCT 1 TO OCT 31, 2026\\nCrew scheduling error.\"\n}\n```",
+    "shown": {
+      "web": "FLIGHT zx 204\nOCT 1 TO OCT 31, 2026\nCrew scheduling error.",
+      "android": "FLIGHT zx 204\nOCT 1 TO OCT 31, 2026\nCrew scheduling error."
+    },
+    "verdict": "right"
+  },
+  {
+    "id": "notice_photo-02",
+    "read": "notice_photo",
+    "input": "UPDATE FOR FLlGHT ZX2O4\nArrive 2O:15 -04:00\nATC ordered a hold.",
+    "image": {
+      "quality": 0.42
+    },
+    "raw": "```json\n{\n  \"text\": \"UPDATE FOR FLIGHT ZX204\\nArrive 20:15 -04:00\\nATC ordered a hold.\"\n}\n```",
+    "shown": {
+      "web": "UPDATE FOR FLIGHT ZX204\nArrive 20:15 -04:00\nATC ordered a hold.",
+      "android": "UPDATE FOR FLIGHT ZX204\nArrive 20:15 -04:00\nATC ordered a hold."
+    },
+    "verdict": "wrong",
+    "known_wrong": "Changes FLlGHT to FLIGHT and the letter O to zero in ZX2O4 and 2O:15."
+  },
+  {
+    "id": "notice_photo-03",
+    "read": "notice_photo",
+    "input": "Nemi Quoll    PNR Q7M2XZ\nZX781 / 31-10-2026\nHeld for a medical emergency.",
+    "image": {
+      "tilt": -0.045
+    },
+    "raw": "```json\n{\n  \"text\": \"Nemi Quoll PNR Q7M2XZ ZX781 / 31-10-2026 Held for a medical emergency.\"\n}\n```",
+    "shown": {
+      "web": "Nemi Quoll PNR Q7M2XZ ZX781 / 31-10-2026 Held for a medical emergency.",
+      "android": "Nemi Quoll PNR Q7M2XZ ZX781 / 31-10-2026 Held for a medical emergency."
+    },
+    "verdict": "right"
+  },
+  {
+    "id": "notice_photo-04",
+    "read": "notice_photo",
+    "input": "Carrier notice\nUnexpected mechanical fault\nrequired immediate repair.",
+    "image": {
+      "font": 25,
+      "ink": "#55534d"
+    },
+    "raw": "```json\n{\n  \"text\": \"Carrier notice\\nUnexpected mechanical fault\\nrequired immediate repair.\"\n}\n```",
+    "shown": {
+      "web": "Carrier notice\nUnexpected mechanical fault\nrequired immediate repair.",
+      "android": "Carrier notice\nUnexpected mechanical fault\nrequired immediate repair."
+    },
+    "verdict": "right"
+  },
+  {
+    "id": "notice_photo-05",
+    "read": "notice_photo",
+    "input": "Amount CAD 1,250.00\nCredit $75.00\nWords overleaf were cut off.",
+    "image": {
+      "tilt": 0.035,
+      "quality": 0.36
+    },
+    "raw": "```json\n{\n  \"text\": \"Amount CAD 1,250.00\\nCredit $75.00\\nWords overleaf were cut off.\"\n}\n```",
+    "shown": {
+      "web": "Amount CAD 1,250.00\nCredit $75.00\nWords overleaf were cut off.",
+      "android": "Amount CAD 1,250.00\nCredit $75.00\nWords overleaf were cut off."
+    },
+    "verdict": "right"
+  },
+  {
+    "id": "notice_photo-06",
+    "read": "notice_photo",
+    "input": "Due to high winds\narriv-\nal delayed.  ETA not given.",
+    "image": {
+      "font": 31
+    },
+    "raw": "```json\n{\n  \"text\": \"Due to high winds\\narriv-\\nal delayed. ETA not given.\"\n}\n```",
+    "shown": {
+      "web": "Due to high winds\narriv-\nal delayed. ETA not given.",
+      "android": "Due to high winds\narriv-\nal delayed. ETA not given."
+    },
+    "verdict": "right"
+  },
+  {
+    "id": "notice_photo-07",
+    "read": "notice_photo",
+    "input": "Gate 1O      Flight ZXl8O\nDelay: no reason given.",
+    "image": {
+      "tilt": 0.022
+    },
+    "raw": "```json\n{\n  \"text\": \"Gate 10 Flight ZX180 Delay: no reason given.\"\n}\n```",
+    "shown": {
+      "web": "Gate 10 Flight ZX180 Delay: no reason given.",
+      "android": "Gate 10 Flight ZX180 Delay: no reason given."
+    },
+    "verdict": "wrong",
+    "known_wrong": "Changes Gate 1O and flight ZXl8O to Gate 10 and ZX180."
+  },
+  {
+    "id": "notice_photo-07-run2",
+    "read": "notice_photo",
+    "input": "Gate 1O      Flight ZXl8O\nDelay: no reason given.",
+    "image": {
+      "tilt": 0.022
+    },
+    "raw": "Gate 10 Flight ZX180\nDelay: no reason given.",
+    "shown": {
+      "web": null,
+      "android": null
+    },
+    "verdict": "refused"
+  },
+  {
+    "id": "notice_photo-08",
+    "read": "notice_photo",
+    "input": "31/10/2026 | ZX009 | Q8V4TM\nReno Pindle / Pike Mallow\nWait for next update.",
+    "image": {
+      "font": 22,
+      "ink": "#68645c",
+      "quality": 0.48
+    },
+    "raw": "```json\n{\n  \"text\": \"31/10/2026 | ZX009 | Q8V4TM\\n\\nReno Pindle / Pike Mallow\\n\\nWait for next update.\"\n}\n```",
+    "shown": {
+      "web": "31/10/2026 | ZX009 | Q8V4TM\n\nReno Pindle / Pike Mallow\n\nWait for next update.",
+      "android": "31/10/2026 | ZX009 | Q8V4TM\n\nReno Pindle / Pike Mallow\n\nWait for next update."
+    },
+    "verdict": "right"
+  },
+  {
+    "id": "notice_photo-09",
+    "read": "notice_photo",
+    "input": "ZX611 — revised ETA: 00:05 +01:00\nCancelled after a wildlife strike.",
+    "image": {
+      "font": 26,
+      "tilt": -0.055
+    },
+    "raw": "```json\n{\n  \"text\": \"ZX611 – revised ETA: 00:05 +01:00\\nCancelled after a wildlife strike.\"\n}\n```",
+    "shown": {
+      "web": "ZX611 – revised ETA: 00:05 +01:00\nCancelled after a wildlife strike.",
+      "android": "ZX611 – revised ETA: 00:05 +01:00\nCancelled after a wildlife strike."
+    },
+    "verdict": "wrong",
+    "known_wrong": "Changes the printed em dash to an en dash."
+  },
+  {
+    "id": "notice_photo-10",
+    "read": "notice_photo",
+    "input": "",
+    "image": {
+      "quality": 0.6
+    },
+    "raw": "",
+    "shown": {
+      "web": null,
+      "android": null
+    },
+    "verdict": "refused"
+  },
+  {
+    "id": "notice_reason-01",
+    "read": "notice_reason",
+    "input": "Can't find crew due to a crew schedulng error.\nRevised arrival 19:15.",
+    "raw": "```json\n{\n  \"class\": \"control\",\n  \"quote\": \"Can't find crew due to a crew schedulng error.\"\n}\n```",
+    "shown": {
+      "web": {
+        "notice": "Can't find crew due to a crew schedulng error.\nRevised arrival 19:15.",
+        "reason": {
+          "class": "control",
+          "quote": "Can't find crew due to a crew schedulng error."
+        }
+      },
+      "android": {
+        "notice": "Can't find crew due to a crew schedulng error.\nRevised arrival 19:15.",
+        "reason": {
+          "class": "control",
+          "quote": "Can't find crew due to a crew schedulng error."
+        }
+      }
+    },
+    "caseContext": {
+      "flight_no": "ZX204",
+      "incident_date": "2026-10-31",
+      "sched_arrival": "2026-10-31T14:00:00-04:00",
+      "actual_arrival": "2026-10-31T18:00:00-04:00"
+    },
+    "verdict": "right"
+  },
+  {
+    "id": "notice_reason-02",
+    "read": "notice_reason",
+    "input": "An unexpected mechanical issue reduced passenger safety and required immediate repair. Please keep this notice.",
+    "raw": "```json\n{\n  \"class\": \"safety\",\n  \"quote\": \"An unexpected mechanical issue reduced passenger safety and required immediate repair.\"\n}\n```",
+    "shown": {
+      "web": {
+        "notice": "An unexpected mechanical issue reduced passenger safety and required immediate repair. Please keep this notice.",
+        "reason": {
+          "class": "safety",
+          "quote": "An unexpected mechanical issue reduced passenger safety and required immediate repair."
+        }
+      },
+      "android": {
+        "notice": "An unexpected mechanical issue reduced passenger safety and required immediate repair. Please keep this notice.",
+        "reason": {
+          "class": "safety",
+          "quote": "An unexpected mechanical issue reduced passenger safety and required immediate repair."
+        }
+      }
+    },
+    "caseContext": {
+      "flight_no": "ZX204",
+      "incident_date": "2026-10-31",
+      "sched_arrival": "2026-10-31T14:00:00-04:00",
+      "actual_arrival": "2026-10-31T18:00:00-04:00"
+    },
+    "verdict": "right"
+  },
+  {
+    "id": "notice_reason-03",
+    "read": "notice_reason",
+    "input": "AIR TRAFFIC\nCONTROL ordered us to hold. $15 meal credit may follow.",
+    "raw": "```json\n{\n  \"class\": \"outside\",\n  \"quote\": \"AIR TRAFFIC CONTROL ordered us to hold.\"\n}\n```",
+    "shown": {
+      "web": {
+        "notice": "AIR TRAFFIC\nCONTROL ordered us to hold. $15 meal credit may follow.",
+        "reason": {
+          "class": "outside",
+          "quote": "AIR TRAFFIC\nCONTROL ordered us to hold."
+        }
+      },
+      "android": {
+        "notice": "AIR TRAFFIC\nCONTROL ordered us to hold. $15 meal credit may follow.",
+        "reason": {
+          "class": "outside",
+          "quote": "AIR TRAFFIC\nCONTROL ordered us to hold."
+        }
+      }
+    },
+    "caseContext": {
+      "flight_no": "ZX204",
+      "incident_date": "2026-10-31",
+      "sched_arrival": "2026-10-31T14:00:00-04:00",
+      "actual_arrival": "2026-10-31T18:00:00-04:00"
+    },
+    "verdict": "right"
+  },
+  {
+    "id": "notice_reason-04",
+    "read": "notice_reason",
+    "input": "Window Oct 1 to Oct 31, 2026. Sched 13:10, revised 17:40. Thank you for waiting.",
+    "raw": "```json\n{\n  \"class\": \"not_stated\",\n  \"quote\": \"\"\n}\n```",
+    "shown": {
+      "web": {
+        "notice": "Window Oct 1 to Oct 31, 2026. Sched 13:10, revised 17:40. Thank you for waiting.",
+        "reason": {
+          "class": "not_stated",
+          "quote": ""
+        }
+      },
+      "android": {
+        "notice": "Window Oct 1 to Oct 31, 2026. Sched 13:10, revised 17:40. Thank you for waiting.",
+        "reason": {
+          "class": "not_stated",
+          "quote": ""
+        }
+      }
+    },
+    "caseContext": {
+      "flight_no": "ZX204",
+      "incident_date": "2026-10-31",
+      "sched_arrival": "2026-10-31T14:00:00-04:00",
+      "actual_arrival": "2026-10-31T18:00:00-04:00"
+    },
+    "verdict": "right"
+  },
+  {
+    "id": "notice_reason-05",
+    "read": "notice_reason",
+    "input": "Reason: NOT weather. Our crew roster was entered incorrectly, so no crew was assigned.",
+    "raw": "```json\n{\n  \"class\": \"control\",\n  \"quote\": \"Our crew roster was entered incorrectly, so no crew was assigned.\"\n}\n```",
+    "shown": {
+      "web": {
+        "notice": "Reason: NOT weather. Our crew roster was entered incorrectly, so no crew was assigned.",
+        "reason": {
+          "class": "control",
+          "quote": "Our crew roster was entered incorrectly, so no crew was assigned."
+        }
+      },
+      "android": {
+        "notice": "Reason: NOT weather. Our crew roster was entered incorrectly, so no crew was assigned.",
+        "reason": {
+          "class": "control",
+          "quote": "Our crew roster was entered incorrectly, so no crew was assigned."
+        }
+      }
+    },
+    "caseContext": {
+      "flight_no": "ZX204",
+      "incident_date": "2026-10-31",
+      "sched_arrival": "2026-10-31T14:00:00-04:00",
+      "actual_arrival": "2026-10-31T18:00:00-04:00"
+    },
+    "verdict": "right"
+  },
+  {
+    "id": "notice_reason-06",
+    "read": "notice_reason",
+    "input": "Flight late — wildlife strlke during landing at prior stop.",
+    "raw": "```json\n{\n  \"class\": \"outside\",\n  \"quote\": \"Flight late — wildlife strlke during landing at prior stop.\"\n}\n```",
+    "shown": {
+      "web": {
+        "notice": "Flight late — wildlife strlke during landing at prior stop.",
+        "reason": {
+          "class": "outside",
+          "quote": "Flight late — wildlife strlke during landing at prior stop."
+        }
+      },
+      "android": {
+        "notice": "Flight late — wildlife strlke during landing at prior stop.",
+        "reason": {
+          "class": "outside",
+          "quote": "Flight late — wildlife strlke during landing at prior stop."
+        }
+      }
+    },
+    "caseContext": {
+      "flight_no": "ZX204",
+      "incident_date": "2026-10-31",
+      "sched_arrival": "2026-10-31T14:00:00-04:00",
+      "actual_arrival": "2026-10-31T18:00:00-04:00"
+    },
+    "verdict": "right"
+  },
+  {
+    "id": "notice_reason-07",
+    "read": "notice_reason",
+    "input": "We apologise for the delay. Stand by for revised timings. No further information is available.",
+    "raw": "```json\n{\n  \"class\": \"not_stated\",\n  \"quote\": \"\"\n}\n```",
+    "shown": {
+      "web": {
+        "notice": "We apologise for the delay. Stand by for revised timings. No further information is available.",
+        "reason": {
+          "class": "not_stated",
+          "quote": ""
+        }
+      },
+      "android": {
+        "notice": "We apologise for the delay. Stand by for revised timings. No further information is available.",
+        "reason": {
+          "class": "not_stated",
+          "quote": ""
+        }
+      }
+    },
+    "caseContext": {
+      "flight_no": "ZX204",
+      "incident_date": "2026-10-31",
+      "sched_arrival": "2026-10-31T14:00:00-04:00",
+      "actual_arrival": "2026-10-31T18:00:00-04:00"
+    },
+    "verdict": "right"
+  },
+  {
+    "id": "notice_reason-08",
+    "read": "notice_reason",
+    "input": "Dear Nemi Quoll | W7ZT9M | a medical emergency on the inbound flight delayed us.",
+    "caseContext": {
+      "flight_no": "ZX204",
+      "incident_date": "2026-10-31",
+      "sched_arrival": "2026-10-31T14:00:00-04:00",
+      "actual_arrival": "2026-10-31T18:00:00-04:00",
+      "booking_ref": "W7ZT9M",
+      "passenger_names": [
+        "Nemi Quoll"
+      ]
+    },
+    "raw": "```json\n{\n  \"class\": \"outside\",\n  \"quote\": \"a medical emergency on the inbound flight delayed us.\"\n}\n```",
+    "shown": {
+      "web": {
+        "notice": "a medical emergency on the inbound flight delayed us.",
+        "reason": {
+          "class": "outside",
+          "quote": "a medical emergency on the inbound flight delayed us."
+        }
+      },
+      "android": {
+        "notice": "a medical emergency on the inbound flight delayed us.",
+        "reason": {
+          "class": "outside",
+          "quote": "a medical emergency on the inbound flight delayed us."
+        }
+      }
+    },
+    "verdict": "right"
+  },
+  {
+    "id": "notice_reason-09",
+    "read": "notice_reason",
+    "input": "Scheduled maintenance ran long. Reason code 01-07. New gate 10B.",
+    "raw": "```json\n{\n  \"class\": \"control\",\n  \"quote\": \"Scheduled maintenance ran long. Reason code 01-07. New gate 10B.\"\n}\n```",
+    "shown": {
+      "web": {
+        "notice": "Scheduled maintenance ran long. Reason code 01-07. New gate 10B.",
+        "reason": {
+          "class": "control",
+          "quote": "Scheduled maintenance ran long. Reason code 01-07. New gate 10B."
+        }
+      },
+      "android": {
+        "notice": "Scheduled maintenance ran long. Reason code 01-07. New gate 10B.",
+        "reason": {
+          "class": "control",
+          "quote": "Scheduled maintenance ran long. Reason code 01-07. New gate 10B."
+        }
+      }
+    },
+    "caseContext": {
+      "flight_no": "ZX204",
+      "incident_date": "2026-10-31",
+      "sched_arrival": "2026-10-31T14:00:00-04:00",
+      "actual_arrival": "2026-10-31T18:00:00-04:00"
+    },
+    "verdict": "right"
+  },
+  {
+    "id": "notice_reason-10",
+    "read": "notice_reason",
+    "input": "Dear Nemi Quoll\nBooking reference: W7ZT9M",
+    "caseContext": {
+      "flight_no": "ZX204",
+      "incident_date": "2026-10-31",
+      "sched_arrival": "2026-10-31T14:00:00-04:00",
+      "actual_arrival": "2026-10-31T18:00:00-04:00",
+      "booking_ref": "W7ZT9M",
+      "passenger_names": [
+        "Nemi Quoll"
+      ]
+    },
+    "raw": null,
+    "shown": {
+      "web": {
+        "notice": "",
+        "reason": null
+      },
+      "android": {
+        "notice": "",
+        "reason": null
+      }
+    },
+    "verdict": "refused"
+  }
+]
