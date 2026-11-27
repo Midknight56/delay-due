@@ -43,7 +43,7 @@ private func letterFacts(_ row: DelayCase) -> JSONValue {
     "flight_no": row.flightNo.map(JSONValue.string) ?? .null, "date": row.incidentDate.map(JSONValue.string) ?? .null,
     "delay_minutes": verdict.minutes.map { .number(Double($0)) } ?? .null, "class": reason.map(JSONValue.string) ?? .null,
     "quote": quote.map(JSONValue.string) ?? .null, "amount": letterAmount(verdict.amount).map { .number(Double($0)) } ?? .null,
-    "sections": .array(verdict.amount.map { [.string($0.section)] } ?? []), "pack_name": .string(pack.name),
+    "sections": .array(verdict.amount.map { [.string($0.section)] } ?? []),
   ])
 }
 
@@ -59,8 +59,11 @@ extension AppModel {
     guard online, flags.isCloudOn, let row = caseRow(id),
           let model = config.modelList(ModelLists.heavyKey).first else { return nil }
     let facts = letterFacts(row).serialized()
-    let prompt = Self.letterPrompt.replacingOccurrences(of: "{facts}", with: facts)
+    let prompt = Self.letterPrompt
+      .replacingOccurrences(of: "{rulePackName}", with: CaseTables.pack.name)
+      .replacingOccurrences(of: "{facts}", with: facts)
       + "\nReturn one JSON object with subject and body fields."  // words-ok: model instruction or log reason, never on screen
+    guard !prompt.contains("{rulePackName}") else { return nil }
     let request = SendRequest(feature: Self.letterFeature, title: S.t("up.feature_f6_letter"), modelName: model, text: prompt)
     return cloudBlock(text: request.text) == nil ? request : nil
   }
@@ -95,6 +98,7 @@ extension AppModel {
     return short
   }
 
+  // Reject a fact's own name (such as flight_no) copied into the letter.
   private static let factName = try! NSRegularExpression(pattern: #"\b[A-Za-z]+_[A-Za-z_]+\b"#)
   private static let classCode: NSRegularExpression = {
     let word = "(?:control|safety|outside)"
@@ -119,8 +123,17 @@ extension AppModel {
     options: .caseInsensitive
   )
   private static let bracketedSlot = try! NSRegularExpression(pattern: #"\[[A-Z][A-Z0-9_]*\]"#)
+  private static let dashCharacter = #"[\u2010-\u2015-]"#
+  private static let spacedDash: NSRegularExpression = {
+    let tokenEdge = #"(?:[\p{L}\p{M}\p{N}]|\{\{[A-Z]+\}\})"#
+    // The web's \s adds U+0009 through U+000D and U+FEFF to \p{Z}.
+    let space = #"[\p{Z}\u0009-\u000D\uFEFF]"#
+    return try! NSRegularExpression(
+      pattern: #"(\#(tokenEdge))(?:\#(space)+\#(dashCharacter)\#(space)*|\#(dashCharacter)\#(space)+)(?=\#(tokenEdge))"#
+    )
+  }()
   private static let wordOrSlot = #"\p{L}|\{\{[A-Z]+\}\}"#
-  private static let wordDash = try! NSRegularExpression(pattern: #"(\#(wordOrSlot))\s*([\u2010-\u2015-])\s*(?=\#(wordOrSlot))"#)
+  private static let wordDash = try! NSRegularExpression(pattern: #"(\#(wordOrSlot))\s*(\#(dashCharacter))\s*(?=\#(wordOrSlot))"#)
 
   private static func cleanLetterText(_ text: String) -> String {
     let cleaned = NSMutableString(string: plainAnswer(text))
@@ -129,6 +142,7 @@ extension AppModel {
       let name = cleaned.substring(with: match.range).trimmingCharacters(in: delimiters).uppercased()
       cleaned.replaceCharacters(in: match.range, with: "{{\(name)}}")
     }
+    spacedDash.replaceMatches(in: cleaned, range: NSRange(location: 0, length: cleaned.length), withTemplate: "$1, ")
     for match in wordDash.matches(in: cleaned as String, range: NSRange(location: 0, length: cleaned.length)).reversed() {
       let left = cleaned.substring(with: match.range(at: 1))
       let dash = cleaned.character(at: match.range(at: 2).location)

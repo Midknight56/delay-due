@@ -388,11 +388,13 @@ struct CaseReadsTests {
       "flight_no": .string("ZZ123"), "date": .string("2026-11-23"), "delay_minutes": .number(380),
       "class": .string("within the airline's control and not required for safety"),
       "quote": .string(Self.quote), "amount": .number(700),
-      "sections": .array([.string("19(1)")]), "pack_name": .string(CaseTables.pack.name),
+      "sections": .array([.string("19(1)")]),
     ])
     let template = try String(contentsOf: Rig.sharedURL.appending(path: "prompts/f6_letter.txt"), encoding: .utf8)
-    let exactFacts = facts.serialized()
-    #expect(request.text.contains(template.trimmingCharacters(in: .newlines).replacingOccurrences(of: "{facts}", with: exactFacts)))
+    let expectedPrompt = template.trimmingCharacters(in: .newlines)
+      .replacingOccurrences(of: "{rulePackName}", with: "Canada Air Passenger Protection Regulations")
+      .replacingOccurrences(of: "{facts}", with: facts.serialized())
+    #expect(request.text == expectedPrompt + "\nReturn one JSON object with subject and body fields.")
     #expect(request.feature == "f6_letter" && request.title == "Claim letter")
     #expect(request.modelName == rig.app.config.modelList(ModelLists.heavyKey).first)
     #expect((await rig.app.writeLetter(id, request)).short)
@@ -403,6 +405,9 @@ struct CaseReadsTests {
     let written = await rig.app.writeLetter(id, request)
     let sent = try #require(rig.backend.requests.last)
     #expect(sent.prompt == request.text && sent.files.isEmpty)
+    #expect(sent.prompt.contains("The rules are the Canada Air Passenger Protection Regulations."))
+    #expect(!sent.prompt.contains("{rulePackName}"))
+    #expect(sent.prompt.contains(facts.serialized()))
     #expect(sent.route.cloudModel == request.modelName)
     for personal in ["Ada Renter", "QXBRTM", "Boarding started later."] {
       #expect(!sent.prompt.contains(personal))
@@ -417,6 +422,15 @@ struct CaseReadsTests {
     let another = try #require(rig.app.letterRequest(id))
     #expect((await rig.app.writeLetter(id, another)).short)
     #expect(rig.backend.requests.count == 2, "another preview needs its own Send")
+  }
+
+  @Test func letterFactsOmitThePackName() throws {
+    let rig = Rig()
+    defer { rig.fixture.cleanUp() }
+    enableCloud(rig.app)
+    let id = try filledCase(rig)
+    let request = try #require(rig.app.letterRequest(id))
+    #expect(!request.text.contains(#""pack_name":"#))
   }
 
   @Test func sendsPlainWordsForEachDelayClass() throws {
@@ -505,10 +519,10 @@ struct CaseReadsTests {
   }
 
   private static func modelLetter(opening: String = "My flight arrived late.", section: String = "{{SECTION}}",
-                                  subject: String = "Claim for booking {{BOOKING}}") -> String {
+                                  subject: String = "Claim for booking {{BOOKING}}", amount: String = "{{AMOUNT}}") -> String {
     JSONValue.object([
       "subject": .string(subject),
-      "body": .string("Hello,\n\n\(opening) I request {{AMOUNT}} under section \(section).\n\nThank you,\n{{NAME}}"),
+      "body": .string("Hello,\n\n\(opening) I request \(amount) under section \(section).\n\nThank you,\n{{NAME}}"),
     ]).serialized()
   }
 
@@ -544,7 +558,41 @@ struct CaseReadsTests {
     #expect(rig.backend.requests.dropFirst().map(\.prompt) == [request.text])
   }
 
-  @Test(arguments: ["unknown slot", "missing slot", "stray brace", "blank subject", "extra square slot"])
+  @Test(arguments: ["-", "\u{2010}", "\u{2011}", "\u{2012}", "\u{2013}", "\u{2014}", "\u{2015}"])
+  func cleansSpacedDashesInTheSubjectAndBody(_ dash: String) async throws {
+    let answer = Self.modelLetter(
+      opening: "The flight was on 2026-11-23 \(dash)Booking {{BOOKING}}\(dash) with code Q4H7T2."
+        + " Gate 12 \(dash) 14. Flight ZZ-123.",
+      subject: "Compensation Claim for Flight ZZ123 on 2026-11-23 \(dash) Booking Reference {{BOOKING}}"
+    )
+    let rig = Rig(steps: [.answer(answer, source: .inCloud)])
+    defer { rig.fixture.cleanUp() }
+    enableCloud(rig.app)
+    let id = try filledCase(rig)
+    let request = try #require(rig.app.letterRequest(id))
+    #expect(rig.app.recordSend(request))
+
+    let draft = try #require((await rig.app.writeLetter(id, request)).draft)
+    #expect(draft.subject == "Compensation Claim for Flight ZZ123 on 2026-11-23, Booking Reference {{BOOKING}}")
+    #expect(draft.body.contains("The flight was on 2026-11-23, Booking {{BOOKING}}, with code Q4H7T2. Gate 12, 14. Flight ZZ-123."))
+    #expect(rig.backend.requests.map(\.prompt) == [request.text])
+  }
+
+  @Test(arguments: ["\t", "\u{00A0}", "\u{FEFF}"])
+  func cleansSpacedDashesAtMarksAndSlots(_ space: String) async throws {
+    let answer = Self.modelLetter(subject: "Cafe\u{0301}\(space)-{{BOOKING}}-\(space)12")
+    let rig = Rig(steps: [.answer(answer, source: .inCloud)])
+    defer { rig.fixture.cleanUp() }
+    enableCloud(rig.app)
+    let id = try filledCase(rig)
+    let request = try #require(rig.app.letterRequest(id))
+    #expect(rig.app.recordSend(request))
+
+    let draft = try #require((await rig.app.writeLetter(id, request)).draft)
+    #expect(draft.subject == "Cafe\u{0301}, {{BOOKING}}, 12")
+  }
+
+  @Test(arguments: ["unknown slot", "missing slot", "bare amount", "stray brace", "blank subject", "extra square slot"])
   func retriesARejectedLetterWithTheSameApproval(_ rejection: String) async throws {
     let rig = Rig()
     defer { rig.fixture.cleanUp() }
@@ -554,6 +602,7 @@ struct CaseReadsTests {
     let rejected = switch rejection {
     case "unknown slot": Self.modelLetter(section: "{{RULE}}")
     case "missing slot": Self.modelLetter(section: "the regulations")
+    case "bare amount": Self.modelLetter(amount: "700")
     case "stray brace": Self.modelLetter(opening: "My flight arrived late}.")
     case "blank subject": Self.modelLetter(opening: "My flight arrived late. {{BOOKING}}", subject: "   ")
     default: Self.modelLetter(opening: "My flight arrived late. [RULE]")
@@ -637,7 +686,7 @@ struct CaseReadsTests {
     enableCloud(rig.app)
     let id = try filledCase(rig)
     let request = try #require(rig.app.letterRequest(id))
-    let answer = #"{"subject":"Claim for {{BOOKING}}","body":"I request {{AMOUNT}} under section {{SECTION}} of pack_name.\n{{NAME}}"}"#
+    let answer = Self.modelLetter(opening: "My flight_no was ZZ123.")
     let reply = FakeBackend.Step.answer(answer, source: .inCloud, model: request.modelName)
     rig.backend.push(reply, reply)
     #expect(rig.app.recordSend(request))
