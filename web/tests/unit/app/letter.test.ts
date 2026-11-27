@@ -20,7 +20,7 @@ const flight: Partial<CaseRecord> = {
 };
 const record = { ...draftCase('sample', '2026-11-23T18:00:00Z'), ...flight };
 const facts = {
-  flight_no: 'ZZ123', date: '2026-11-23', delay_minutes: 380, class: 'control', quote, amount: 700,
+  flight_no: 'ZZ123', date: '2026-11-23', delay_minutes: 380, class: "within the airline's control and not required for safety", quote, amount: 700,
   sections: ['19(1)'], pack_name: 'Canada Air Passenger Protection Regulations',
 };
 let core: Awaited<ReturnType<typeof boot>>;
@@ -136,12 +136,24 @@ const modelLetter = (opening: string, section = '{{SECTION}}') => ({
 });
 
 it.each([
+  ['control', "within the airline's control and not required for safety"],
+  ['safety', "within the airline's control but required for safety"],
+  ['outside', "outside the airline's control"],
+  ['not_stated', 'no reason stated'],
+  [null, null],
+] as const)('sends plain words for the %s class', (reason, words) => {
+  expect(letterFacts({ ...record, device_read: null, chosen_class: reason }).class).toBe(words);
+});
+
+it.each([
   ['a hyphen', 'This is a follow-up about my on-time arrival.', '{{SECTION}}', 'This is a follow up about my on time arrival.'],
   ['an em dash', 'My flight arrived late—please review my claim.', '{{SECTION}}', 'My flight arrived late, please review my claim.'],
   ['an en dash', 'My flight arrived late – please review my claim.', '{{SECTION}}', 'My flight arrived late, please review my claim.'],
   ['mixed case', 'My flight arrived late.', '{{Section}}', 'My flight arrived late.'],
   ['single braces', 'My flight arrived late.', '{SECTION}', 'My flight arrived late.'],
   ['square brackets', 'My flight arrived late.', '[SECTION]', 'My flight arrived late.'],
+  ['plain control and safety wording', "The delay was within the airline's control and not required for safety.", '{{SECTION}}', "The delay was within the airline's control and not required for safety."],
+  ['plain outside wording', "The delay was outside the airline's control.", '{{SECTION}}', "The delay was outside the airline's control."],
 ])('keeps a letter with %s after cleaning it', async (_name, opening, section, cleaned) => {
   const demo = core.app.demo!;
   const before = demo.calls.length;
@@ -162,6 +174,17 @@ it.each([
   ['a missing slot', modelLetter('My flight arrived late.', 'the regulations')],
   ['a stray brace', modelLetter('My flight arrived late}.')],
   ['a blank subject', { ...modelLetter('My flight arrived late. {{BOOKING}}'), subject: '   ' }],
+  ['a control code in the body', modelLetter('My delay of 380 minutes was in the control class.')],
+  ['a safety code in the subject', { ...modelLetter('My flight arrived late.'), subject: 'SAFETY class for {{BOOKING}}' }],
+  ['an outside code in the body', modelLetter('My delay was in the outside class.')],
+  ['a not_stated code in the subject', { ...modelLetter('My flight arrived late.'), subject: 'Reason not_stated for {{BOOKING}}' }],
+  ['a code after class', modelLetter('The delay was class control.')],
+  ['a code after class with a colon', modelLetter('The report said class: control.')],
+  ['a code in parentheses', modelLetter('My flight arrived late (control).')],
+  ['a code in square brackets', modelLetter('My flight arrived late [control].')],
+  ['a code in single quotes', modelLetter("The report said 'safety'.")],
+  ['a code in double quotes', modelLetter('The report said "outside".')],
+  ['a code in curly quotes', modelLetter('The report said “outside”.')],
 ])('retries %s with the same request and consent', async (_name, rejected) => {
   const demo = core.app.demo!;
   const before = demo.calls.length;
@@ -179,11 +202,14 @@ it.each([
   }
 });
 
-it('uses only the built in letter when both drafts fail', async () => {
+it.each([
+  [modelLetter('Please reply to my first request.', '{RULE}'), modelLetter('Please reply to my second request.', '[RULE]')],
+  [modelLetter('My delay was in the control class.'), modelLetter('My delay was in the safety class.')],
+])('uses only the built in letter when both drafts fail (%#)', async (first, second) => {
   const demo = core.app.demo!;
   const before = demo.calls.length;
   const asks = answerAsks(core, 'send');
-  const steps = [modelLetter('Please reply to my first request.', '{RULE}'), modelLetter('Please reply to my second request.', '[RULE]'), modelLetter('Please review my claim.')];
+  const steps = [first, second, modelLetter('Please review my claim.')];
   demo.scripts.push({ match: 'Write a short, polite claim letter', steps: steps.map((value) => ({ text: JSON.stringify(value) })) });
   try {
     expect(await writeLetter(record)).toEqual({ draft: null, short: true });

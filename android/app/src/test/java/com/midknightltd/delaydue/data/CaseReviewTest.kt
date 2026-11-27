@@ -148,7 +148,7 @@ class CaseReviewTest {
             put("flight_no", "ZZ123")
             put("date", "2026-11-23")
             put("delay_minutes", 380)
-            put("class", "control")
+            put("class", "within the airline's control and not required for safety")
             put("quote", "Crew scheduling error")
             put("amount", 700)
             put("sections", JsonArray(listOf(JsonPrimitive("19(1)"))))

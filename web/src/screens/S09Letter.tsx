@@ -125,7 +125,7 @@ export function LetterSheet({ record, open, written, onWritten }: {
     }
   }
 
-  return <div class="stack">
+  return <div class="stack letter-form">
     {/* With no amount on the Verdict, no claim letter: say so, with the way to the Verdict. */}
     {noAmount && <>
       <p class="flush">{verdictAmount(record)}</p>

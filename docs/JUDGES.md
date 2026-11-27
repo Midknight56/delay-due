@@ -1,6 +1,6 @@
 # Test Delay Due
 
-Open the supplied web link in Chrome or install and open the supplied Android app. Use a fresh workspace and the practice data below. Save the [practice notice](judge/notice.png) and [practice tariff](judge/practice-terms.txt) to the device first.
+Open the supplied web link in Chrome or install and open the supplied Android app. iPhone: there is no TestFlight link. Build the app from this repo on a Mac with Xcode, as **iPhone** in README.md. Use a fresh workspace and the practice data below. Save the [practice notice](judge/notice.png) and [practice tariff](judge/practice-terms.txt) to the device first.
 
 ## Walk through a delay
 
@@ -21,10 +21,10 @@ If the device model is unavailable, type the booking fields from the practice bo
 
 ## When something goes wrong
 
-13. **Missing field.** In a new case, save the practice flight with **Actual arrival** blank. On web, leave **Actual UTC offset** blank too. In **Airline's words**, enter **Crew scheduling error** and press **Confirm and read**. **Verdict** says **Add the actual arrival first.** The app keeps the case as a draft and skips the reason reader. Go back to **Flight** to add the missing time.
+13. **Missing field.** In a new case, save the flight from the practice booking with **Actual arrival** blank. On web, leave **Actual UTC offset** blank too. In **Airline's words**, enter **Crew scheduling error** and press **Confirm and read**. **Verdict** says **Add the actual arrival first.** The app keeps the case as a draft and skips the reason reader. Go back to **Flight** to add the missing time.
 14. **Unreadable notice picture.** In **Airline's words**, enter a line in **Notice text**, then use **Photo** to choose a blank picture. If the reader finds no words, the app says **Type or paste the words** and keeps the typed line. Nothing is sent.
 15. **No signal.** In a case with a device verdict and **Cloud help** on, go offline and press **Second reader**. Look for **Second reader waiting**. The saved verdict stays visible. Go online and choose **Not now** in **What goes up**. The waiting request clears without sending the notice.
-16. **Cloud turned off.** With flight and verdict saved, use **More** to turn off **Cloud help**, then return to **Letter** and press **Write**. The app says **This is the short letter.** and fills it from the saved case without asking to send.
+16. **Cloud turned off.** With flight and verdict saved, use **More** to turn off **Cloud help**, then return to **Letter** and press **Write**. The app says **The app wrote a short letter for you.** and fills it from the saved case without asking to send.
 17. **Send held.** With **Cloud help** on, add a line with `Reference q4h7t2.` to a copy of the practice tariff. In **Rule pack**, choose the file and press **Review tariff text**. The app says **Remove personal details before sending.** It sends nothing and creates no waiting request. Remove that line before trying again.
 
 ## Practice booking

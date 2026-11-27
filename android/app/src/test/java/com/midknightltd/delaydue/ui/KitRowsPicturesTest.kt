@@ -2,7 +2,11 @@ package com.midknightltd.delaydue.ui
 
 import android.graphics.Bitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -45,6 +49,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import kotlin.test.assertTrue
 
 // Pictures for kit row 19 on Android: Try it and the claim letter, with an answer that holds markdown marks, at 320 and
 // 390 dp, 200% text, light and dark. The folder is the kit.pictures property, so the same test can run on the old code.
@@ -81,9 +86,33 @@ class KitRowsPicturesTest {
     }
 
     private fun letter(name: String) {
+        writeLetter("**I request** {{AMOUNT}} under section {{SECTION}}.\n* Delay: *long*\n{{NAME}}")
+        rule.onAllNodesWithText("Ada Renter", substring = true)[0].performScrollTo()
+        rule.waitForIdle()
+        save("r19-android-letter-$name")
+    }
+
+    @Config(qualifiers = "w320dp-h568dp-notnight", fontScale = 2f)
+    @Test fun longLetterStaysWithinTheSheet() {
+        val paragraph = "I am writing about the delay on my flight and would appreciate a reply. "
+        writeLetter(paragraph.repeat(10) + "I request {{AMOUNT}} under section {{SECTION}}.\n{{NAME}}")
+        val bounds = rule.onNodeWithTag("case-sheet").getUnclippedBoundsInRoot()
+        val body = rule.onNodeWithText(paragraph.trim(), substring = true)
+        for (item in listOf(body, rule.onNodeWithText("Edit"), rule.onNodeWithText("Copy"), rule.onNodeWithText("PDF"))) {
+            item.performScrollTo()
+            val itemBounds = item.getUnclippedBoundsInRoot()
+            assertTrue(itemBounds.left >= bounds.left && itemBounds.right <= bounds.right)
+        }
+        val share = rule.onNodeWithText("Share").getUnclippedBoundsInRoot()
+        assertTrue(share.left >= bounds.left && share.right <= bounds.right)
+        rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.HorizontalScrollAxisRange), useUnmergedTree = true)
+            .assertCountEquals(0)
+    }
+
+    private fun writeLetter(body: String) {
         val draft = buildJsonObject {
             put("subject", "**Claim** for {{BOOKING}}")
-            put("body", "**I request** {{AMOUNT}} under section {{SECTION}}.\n* Delay: *long*\n{{NAME}}")
+            put("body", body)
         }
         val world = DebugWorld(scope, signedIn = true, answers = listOf(FakeAnswer("f6_letter", text = draft.toString())))
         val core = world.core
@@ -111,9 +140,6 @@ class KitRowsPicturesTest {
         rule.waitUntil(5_000) { rule.onAllNodesWithText("Write").fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithText("Write").performScrollTo().performClick()
         rule.waitUntil(10_000) { rule.onAllNodesWithText("Ada Renter", substring = true).fetchSemanticsNodes().isNotEmpty() }
-        rule.onAllNodesWithText("Ada Renter", substring = true)[0].performScrollTo()
-        rule.waitForIdle()
-        save("r19-android-letter-$name")
     }
 
     private fun flight() = JsonObject(caseDefaults.getValue("draft").jsonObject + buildJsonObject {

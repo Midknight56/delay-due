@@ -106,6 +106,7 @@
   "verdict.class_safety": "within the airline's control but required for safety",
   "verdict.class_outside": "outside the airline's control",
   "verdict.class_not_stated": "no reason stated",
+  "letter.class_control": "within the airline's control and not required for safety",
   "verdict.pick_control": "Within the airline's control",
   "verdict.pick_safety": "Required for safety",
   "verdict.pick_outside": "Outside the airline's control",

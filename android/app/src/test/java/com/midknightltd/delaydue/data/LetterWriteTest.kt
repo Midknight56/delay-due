@@ -35,6 +35,12 @@ class LetterWriteTest {
 
     @Test fun keepsASlotInSquareBrackets() = keepsLetter(section = "[SECTION]")
 
+    @Test fun keepsPlainControlAndSafetyWording() =
+        keepsLetter("The delay was within the airline's control and not required for safety.")
+
+    @Test fun keepsPlainOutsideWording() =
+        keepsLetter("The delay was outside the airline's control.")
+
     @Test fun retriesAnUnknownSlot() = retries(letter(section = "{{RULE}}"), "unknown_slot")
 
     @Test fun retriesAMissingSlot() = retries(letter(section = "the regulations"), "missing_slot")
@@ -42,6 +48,68 @@ class LetterWriteTest {
     @Test fun retriesAStrayBrace() = retries(letter("My flight arrived late}."), "unknown_slot")
 
     @Test fun retriesABlankSubject() = retries(letter("My flight arrived late. {{BOOKING}}", subject = "   "), "empty")
+
+    @Test fun sendsPlainWordsForEachDelayClass() {
+        val words = mapOf(
+            "control" to "within the airline's control and not required for safety",
+            "safety" to "within the airline's control but required for safety",
+            "outside" to "outside the airline's control",
+            "not_stated" to "no reason stated",
+        )
+        fun facts(reason: String?) = letterFacts(buildJsonObject {
+            put("incident_type", "delay")
+            put("chosen_class", reason)
+        })
+        val actual = words.keys.associateWith { reason ->
+            facts(reason).caseText("class")
+        }
+        assertEquals(words, actual)
+        assertNull(facts(null).caseText("class"))
+    }
+
+    @Test fun retriesAControlCodeInTheBody() =
+        retries(letter("My delay of 380 minutes was in the control class."), "forbidden")
+
+    @Test fun retriesASafetyCodeInTheSubject() =
+        retries(letter(subject = "SAFETY class for {{BOOKING}}"), "forbidden")
+
+    @Test fun retriesAnOutsideCodeInTheBody() =
+        retries(letter("My delay was in the outside class."), "forbidden")
+
+    @Test fun retriesANotStatedCodeInTheSubject() =
+        retries(letter(subject = "Reason not_stated for {{BOOKING}}"), "forbidden")
+
+    @Test fun retriesACodeAfterClass() =
+        retries(letter("The delay was class control."), "forbidden")
+
+    @Test fun retriesACodeAfterClassWithAColon() =
+        retries(letter("The report said class: control."), "forbidden")
+
+    @Test fun retriesACodeInParentheses() =
+        retries(letter("My flight arrived late (control)."), "forbidden")
+
+    @Test fun retriesACodeInSquareBrackets() =
+        retries(letter("My flight arrived late [control]."), "forbidden")
+
+    @Test fun retriesACodeInSingleQuotes() =
+        retries(letter("The report said 'safety'."), "forbidden")
+
+    @Test fun retriesACodeInDoubleQuotes() =
+        retries(letter("The report said \"outside\"."), "forbidden")
+
+    @Test fun retriesACodeInCurlyQuotes() =
+        retries(letter("The report said “outside”."), "forbidden")
+
+    @Test fun fallsBackAfterTwoRawClassCodes() = runTest {
+        val (world, written, sent) = write(
+            letter("My delay was in the control class."),
+            letter("My delay was in the safety class."),
+            letter("Please review my claim."),
+        )
+        assertEquals(WrittenLetter(null, true), written)
+        assertEquals(listOf(sent, sent), world.engine.calls.map { it.prompt })
+        assertEquals(listOf("forbidden", "forbidden"), reasons(world))
+    }
 
     @Test fun fallsBackToOnlyTheBuiltInLetterAfterTwoRejections() = runTest {
         val (world, written, sent) = write(

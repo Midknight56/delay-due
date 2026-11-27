@@ -56,6 +56,47 @@ async function secondReader(page: Page) {
 
 test.use({ actionTimeout: 3500 });
 
+for (const [width, height] of [[1583, 1008], [320, 568]] as const) {
+  test(`a long claim letter fits its sheet at ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await start(page, 'available', true);
+    await seedFlight(page);
+    await notice(page, quote, [answer('control')]);
+    const verdict = page.getByRole('dialog', { name: 'Verdict', exact: true });
+    await expect(verdict.getByText('Under section 19 this pays $700.')).toBeVisible();
+    await verdict.getByRole('button', { name: 'Close' }).click();
+    const paragraph = 'I am writing about the delay on my flight and would appreciate a reply. ';
+    await page.evaluate((paragraph) => {
+      (window as TestWindow).__shell.demo!.scripts.push({
+        match: 'Write a short, polite claim letter',
+        steps: [{ text: JSON.stringify({
+          subject: 'Claim for {{BOOKING}}',
+          body: paragraph.repeat(10) + 'I request {{AMOUNT}} under section {{SECTION}}.\n{{NAME}}',
+        }) }],
+      });
+    }, paragraph);
+    const letter = await open(page, 'Letter');
+    await letter.getByRole('button', { name: 'Write', exact: true }).click();
+    await page.getByRole('dialog', { name: 'What goes up' }).getByRole('button', { name: 'Send', exact: true }).click();
+    await expect(letter.getByLabel('Letter body')).toHaveValue(paragraph.repeat(10) + 'I request $700 under section 19(1).\n' + person);
+    for (const box of [letter, letter.locator('.sheet-body')]) {
+      const { client, scroll, name, wide } = await box.evaluate((el) => {
+        const edge = el.getBoundingClientRect();
+        return {
+          client: el.clientWidth,
+          scroll: el.scrollWidth,
+          name: el.className,
+          wide: [...el.querySelectorAll('*')].filter((child) => {
+            const bounds = child.getBoundingClientRect();
+            return bounds.right > edge.left + el.clientWidth + 1 || bounds.left < edge.left - 1;
+          }).map((child) => child.tagName + '.' + child.getAttribute('class')),
+        };
+      });
+      expect.soft(scroll, `${name} at ${width} px. Outside its bounds: ${wide.join(', ')}`).toBeLessThanOrEqual(client);
+    }
+  });
+}
+
 test('a draft syncs blank flight fields and shows what is missing', async ({ page }) => {
   await start(page);
   const flight = await open(page, 'Flight');

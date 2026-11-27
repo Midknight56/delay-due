@@ -2,6 +2,7 @@ import { plainAnswer } from '@kit';
 import { fillLetter, type LetterDraft } from '@shared/logic/letter';
 import { checkRead } from '@shared/logic/quote';
 import prompt from '@shared/prompts/f6_letter.txt?raw';
+import words from '@shared/tables/strings.domain.en.json';
 import { app, askUp, cloudOpen } from '../app/core';
 import { caseVerdict, rulePack, scrubNotice, type CaseRecord } from '../data/cases';
 import { letterFeature } from './features';
@@ -14,7 +15,8 @@ export function letterFacts(record: CaseRecord) {
     flight_no: record.flight_no,
     date: record.incident_date,
     delay_minutes: verdict.minutes,
-    class: verdict.reason,
+    class: verdict.reason === 'control' ? words['letter.class_control']
+      : verdict.reason ? words[`verdict.class_${verdict.reason}`] : null,
     quote: quote && read && checkRead({ ...read, quote }, scrubNotice(record.notice_text, record)).ok ? quote : null,
     amount: verdict.amount?.amounts.length === 1 ? verdict.amount.amounts[0]! : null,
     sections: verdict.amount ? [verdict.amount.section] : [],
@@ -46,6 +48,21 @@ export function letterExportable(letter: LetterDraft) {
 
 /** A fact's own name (pack_name, flight_no) copied into the letter. No real letter has a word with an underscore. */
 const factName = /\b[a-z]+_[a-z_]+\b/i;
+const classWord = '(?:control|safety|outside)';
+const codeStart = String.raw`(?<![\p{L}\p{M}\p{N}_])`;
+const codeEnd = String.raw`(?![\p{L}\p{M}\p{N}_])`;
+const classCode = new RegExp([
+  'not_stated',
+  String.raw`${codeStart}${classWord}\s+class${codeEnd}`,
+  String.raw`${codeStart}class(?:\s+|\s*:\s*)${classWord}${codeEnd}`,
+  String.raw`\(\s*${classWord}\s*\)`,
+  String.raw`\[\s*${classWord}\s*\]`,
+  String.raw`\{\s*${classWord}\s*\}`,
+  String.raw`'\s*${classWord}\s*'`,
+  String.raw`"\s*${classWord}\s*"`,
+  String.raw`‘\s*${classWord}\s*’`,
+  String.raw`“\s*${classWord}\s*”`,
+].join('|'), 'iu');
 const knownSlot = /\{\{(NAME|BOOKING|AMOUNT|SECTION)\}\}|\{(NAME|BOOKING|AMOUNT|SECTION)\}|\[(NAME|BOOKING|AMOUNT|SECTION)\]/gi;
 const bracketedSlot = /\[[A-Z][A-Z0-9_]*\]/;
 const wordDash = /(\p{L}|\{\{[A-Z]+\}\})\s*([\u2010-\u2015-])\s*(?=\p{L}|\{\{[A-Z]+\}\})/gu;
@@ -61,6 +78,7 @@ function checkedLetter(answer: LetterDraft): LetterDraft | null {
   const filled = fillLetter(draft, { NAME: 'Name', BOOKING: 'Booking', AMOUNT: 'Amount', SECTION: 'Section' });
   const text = filled.subject + '\n' + filled.body;
   return filled.canExport && letterExportable(filled) && !bracketedSlot.test(text) && !factName.test(text) &&
+    !classCode.test(filled.subject) && !classCode.test(filled.body) &&
     !/\p{L}\s*[\u2010-\u2015-]\s*\p{L}/u.test(text) ? draft : null;
 }
 

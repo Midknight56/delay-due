@@ -36,7 +36,10 @@ internal fun letterFacts(record: JsonObject): JsonObject {
         put("flight_no", record.caseText("flight_no"))
         put("date", record.caseText("incident_date"))
         put("delay_minutes", verdict.minutes?.let(::JsonPrimitive) ?: JsonNull)
-        put("class", verdict.reason)
+        put("class", verdict.reason?.let { reason ->
+            val key = if (reason == "control") "letter.class_control" else "verdict.class_$reason"
+            Shared.json("tables/strings.domain.en.json").caseText(key)
+        })
         put("quote", quote)
         put("amount", verdict.amount?.amounts?.singleOrNull()?.let(::JsonPrimitive) ?: JsonNull)
         put("sections", JsonArray(listOfNotNull(verdict.amount?.section?.let(::JsonPrimitive))))
@@ -75,6 +78,24 @@ private val bracketedSlot = Regex("""\[[A-Z][A-Z0-9_]*\]""")
 
 // A fact's own name (pack_name, flight_no) copied into the letter. No real letter has a word with an underscore.
 private val factName = Regex("""\b[A-Za-z]+_[A-Za-z_]+\b""")
+private const val classWord = "(?:control|safety|outside)"
+private const val codeStart = """(?<![\p{L}\p{M}\p{N}_])"""
+private const val codeEnd = """(?![\p{L}\p{M}\p{N}_])"""
+private val classCode = Regex(
+    listOf(
+        "not_stated",
+        """$codeStart$classWord\s+class$codeEnd""",
+        """${codeStart}class(?:\s+|\s*:\s*)$classWord$codeEnd""",
+        """\(\s*$classWord\s*\)""",
+        """\[\s*$classWord\s*\]""",
+        """\{\s*$classWord\s*\}""",
+        """'\s*$classWord\s*'""",
+        "\"\\s*$classWord\\s*\"",
+        """‘\s*$classWord\s*’""",
+        """“\s*$classWord\s*”""",
+    ).joinToString("|"),
+    RegexOption.IGNORE_CASE,
+)
 
 private fun cleanLetterText(text: String): String = plainAnswer(text)
     .replace(knownSlot) { match ->
@@ -102,7 +123,8 @@ private fun Core.checkedLetter(text: String): LetterDraft? {
         checked.subject.isBlank() || checked.body.isBlank() -> rejectLetter("empty")
         checked.hasLetterSlots() || bracketedSlot.containsMatchIn(words) -> rejectLetter("unknown_slot")
         !filled.canExport -> rejectLetter("missing_slot")
-        wordDash.containsMatchIn(words) || factName.containsMatchIn(words) -> rejectLetter("forbidden")
+        wordDash.containsMatchIn(words) || factName.containsMatchIn(words) ||
+            classCode.containsMatchIn(checked.subject) || classCode.containsMatchIn(checked.body) -> rejectLetter("forbidden")
         else -> draft
     }
 }
