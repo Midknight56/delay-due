@@ -17,7 +17,7 @@ import { letterFeature } from '../ai/features';
 const OTHER = ['GB', 'IE', 'FR', 'DE', 'ZZ'] as const;
 const countryName = (c: string) => t(`country.${c}`);
 
-function requestText(feature: string, text: string, sent = false): string {
+export function requestText(feature: string, text: string, sent = false): string {
   if (feature === 'second_reader') {
     const marker = '\nText:\n';
     const start = text.indexOf(marker);
@@ -29,9 +29,10 @@ function requestText(feature: string, text: string, sent = false): string {
   // Match the current and earlier letter prompts stored in request history.
   const marker = ' Use only these facts: ';
   const start = text.indexOf(marker);
+  if (start === -1) return text;
   const end = text.lastIndexOf('. Keep the slots ');
   try {
-    if (start === -1 || end <= start) return t('up.claim_unavailable');
+    if (end <= start) return t('up.claim_unavailable');
     const facts = JSON.parse(text.slice(start + marker.length, end));
     const rows = [
       ['up.claim_pack', / The rules are the (.+)\.$/.exec(text.slice(0, start))?.[1]],

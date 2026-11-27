@@ -39,6 +39,7 @@ internal fun upRequestText(feature: String, text: String, sent: Boolean = false)
     // Match the current and earlier letter prompts stored in request history.
     val marker = " Use only these facts: "
     val start = text.indexOf(marker)
+    if (start == -1) return text
     val end = text.lastIndexOf(". Keep the slots ")
     val facts = if (start >= 0 && end >= start + marker.length) {
         runCatching { Json.parseToJsonElement(text.substring(start + marker.length, end)) }.getOrNull() as? JsonObject
