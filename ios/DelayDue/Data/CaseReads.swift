@@ -111,8 +111,8 @@ private enum BookingPassengers {
     #"(?:[ \t]+(?:is|was)[ \t]+(?:the[ \t]+)?\#(buyerRole)(?![a-z0-9_])|[ \t]*\([ \t]*\#(buyerRole)[ \t]*\)|"#
     + #"[ \t]+(?:booked|bought|purchased|paid[ \t]+for)[ \t]+(?:the|this|a|an|their)[ \t]+(?:booking|ticket|flight|trip|fare|reservation)(?![a-z0-9_]))"#
   private static let noTravel =
-    #"(?:(?:(?:is|are)[ \t]+)?not[ \t]+(?:travell?ing|flying|(?:a[ \t]+)?(?:travell?er|passenger))|"#
-    + #"(?:not|(?:do|does|will)[ \t]+not|(?:don|doesn|won)['\u2019]t)[ \t]+(?:travel|fly)|"#
+    #"(?:(?:(?:is|are|was|were)[ \t]+)?not[ \t]+(?:travell?ing|flying|(?:a[ \t]+)?(?:travell?er|passenger))|"#
+    + #"(?:not|(?:do|does|did|will)[ \t]+not|(?:don|doesn|didn|won)['\u2019]t)[ \t]+(?:travel|fly)|"#
     + #"no[ \t]+(?:viaja(?:n|r[\u00E1n]?)?|vuelan?|volar[\u00E1]?)|ne[ \t]+voyage(?:nt|ra)?[ \t]+pas)"#
 
   static func copiedNames(_ names: [String], from source: String) -> [String]? {
@@ -150,6 +150,27 @@ nonisolated private struct ReasonAnswer: Decodable, Sendable {
   let readClass: String
   let quote: String
   enum CodingKeys: String, CodingKey { case quote, readClass = "class" }
+
+  // Match the web's multiline anchors and unchecked markers.
+  private static let uncheckedLine = try! NSRegularExpression(
+    pattern: #"(?:\A|(?<=[\n\r\u2028\u2029]))[\t\p{Zs}]*(?:\[[\t\p{Zs}]*\]|[\u2610\u25A1])[^\n]*"#
+  )
+
+  func stated(in text: String) -> ReasonAnswer {
+    guard !quote.isEmpty else { return self }
+    let notice = text as NSString
+    let lines = Self.uncheckedLine.matches(in: text, range: NSRange(location: 0, length: notice.length))
+    // Search each span separately so a quote cannot bridge an unchecked line.
+    var start = 0
+    for line in lines {
+      let span = NSRange(location: start, length: line.range.location - start)
+      if notice.range(of: quote, options: .literal, range: span).location != NSNotFound { return self }
+      start = NSMaxRange(line.range)
+    }
+    let tail = NSRange(location: start, length: notice.length - start)
+    if notice.range(of: quote, options: .literal, range: tail).location != NSNotFound { return self }
+    return ReasonAnswer(readClass: "not_stated", quote: "")
+  }
 }
 
 nonisolated private struct SecondPayload: Codable, Sendable {
@@ -303,8 +324,9 @@ extension AppModel {
     let result = await ai.router.run(spec, prompt: input.prompt, check: Self.reasonCheck(input.text))
     await refreshLedger()
     guard let answer = result.answer, answer.sourceReported, answer.source == .onDevice,
-          let data = Self.answerJSON(answer.value), let value = try? JSONDecoder().decode(ReasonAnswer.self, from: data)
+          let data = Self.answerJSON(answer.value), let decoded = try? JSONDecoder().decode(ReasonAnswer.self, from: data)
     else { return true }
+    let value = decoded.stated(in: input.text)
     let read = CaseRead(readClass: value.readClass, quote: value.quote, side: "device",
                         model: answer.modelName ?? "device", at: Dates.stamp())
     let notice = row.noticeText
@@ -429,9 +451,10 @@ extension AppModel {
       throw HybridError(kind, detail)
     case let .answer(answer):
       guard answer.sourceReported, answer.source == .inCloud, let data = Self.answerJSON(answer.value),
-            let value = try? JSONDecoder().decode(ReasonAnswer.self, from: data) else {
+            let decoded = try? JSONDecoder().decode(ReasonAnswer.self, from: data) else {
         throw HybridError(.badRequest, "The second reader could not quote the notice.")  // words-ok: model instruction or log reason, never on screen
       }
+      let value = decoded.stated(in: input.text)
       let read = CaseRead(readClass: value.readClass, quote: value.quote, side: "cloud",
                           model: answer.modelName ?? model, at: Dates.stamp())
       updateCase(payload.id) { r in

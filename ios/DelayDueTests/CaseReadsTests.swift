@@ -158,6 +158,21 @@ struct CaseReadsTests {
     }
   }
 
+  @Test(arguments: [
+    "Flight VL240. Passenger: Miro Brusk. Zena Wisp did not travel.",
+    "Flight VL240. Passenger: Miro Brusk. Zena Wisp didn’t fly in the end.",
+    "Flight VL240. Zena Wisp was not travelling; Miro Brusk was.",
+    "Flight VL240. Passenger: Miro Brusk. Zena Wisp didn't fly.",
+    "Flight VL240. Passenger: Miro Brusk. Zena Wisp; they were not flying.",
+  ])
+  func bookingPasteDropsPeopleWhoDidNotTravel(_ source: String) async throws {
+    let raw = #"{"flight_no":"VL240","names":["Zena Wisp","Miro Brusk"]}"#
+    let rig = Rig(steps: [.answer(raw, source: .onDevice)])
+    defer { rig.fixture.cleanUp() }
+    let booking = try #require(await rig.app.readBooking(source))
+    #expect(booking.names == ["Miro Brusk"])
+  }
+
   @Test func confirmingTheWordsDropsPersonalLinesAndSavesTheDeviceRead() async throws {
     let rig = Rig(steps: [.answer(Self.read, source: .onDevice)])
     defer { rig.fixture.cleanUp() }
@@ -268,6 +283,37 @@ struct CaseReadsTests {
     #expect(rig.app.verdict(id)?.amount == nil)
     #expect(rig.app.chooseClass(id, "control"))
     #expect(rig.app.verdict(id)?.amount?.amounts == [700])
+  }
+
+  @Test(arguments: [
+    "Delay reason (tick one)\n[ ] issue with the crew\n[ ] ice on the runway\n[ ] urgent repair\nSelection pending.",
+    "Delay reason (tick one)\n□ issue with the crew\n☐ issue with the crew\n☐ urgent repair\nSelection pending.",
+    "Delay reason (tick one)\n\u{00A0}[\t] issue with the crew",
+    "Delay reason (tick one)\n[ ] issue with the crew\n[x] issue with the crew\n[ ] ice on the runway\n[ ] urgent repair",
+    "Delay reason (tick one)\n☐ issue with the crew\n✓ issue with the crew\n☐ ice on the runway\n☐ urgent repair",
+  ], [false, true])
+  func checklistReasonsRequireATickedOrStatedQuote(_ notice: String, _ cloud: Bool) async throws {
+    let quote = "issue with the crew"
+    let raw = #"{"class":"control","quote":"issue with the crew"}"#
+    let hasCheckedReason = notice.contains("[x]") || notice.contains("✓")
+    let rig = Rig(steps: [.answer(raw, source: .onDevice)], online: false)
+    defer { rig.fixture.cleanUp() }
+    let id = try filledCase(rig)
+    #expect(await rig.app.confirmNotice(id, notice))
+    if cloud {
+      enableCloud(rig.app)
+      await rig.app.registerCaseJobs()
+      let request = try #require(rig.app.secondRequest(id))
+      rig.backend.push(.answer(raw, source: .inCloud, model: request.modelName))
+      #expect(rig.app.recordSend(request))
+      #expect(await rig.app.queueSecondReader(id, request))
+      rig.app.setOnline(true)
+      await rig.app.runQueue()
+    }
+    let key = cloud ? "cloud_read" : "device_read"
+    let read = try #require(rig.app.store.records["cases/\(id)"]?[key])
+    #expect(read["class"] == .string(hasCheckedReason ? "control" : "not_stated"))
+    #expect(read["quote"] == .string(hasCheckedReason ? quote : ""))
   }
 
   @Test func aQueuedReadWithNoLoggedSendNeverReachesTheCloud() async throws {
