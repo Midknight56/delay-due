@@ -95,6 +95,69 @@ struct CaseReadsTests {
     #expect(rig.app.store.records["cases/\(id)"]?["flight_no"] == .null, "nothing saved")
   }
 
+  @Test func bookingPasteKeepsThePassengerAndDropsTheBuyer() async throws {
+    // Phone replay bank booking_paste-new-06.
+    let source = "Can you read this? dep 19.02.2030 — flight CP632 — 1 h 45 min flight — booked by Varo Lint for Ora Tern."
+    let raw = """
+      ```json
+      {
+        "flight_no": "CP632",
+        "date": "2030-02-19",
+        "sched_arrival": null,
+        "booking_ref": null,
+        "names": [
+          "Varo Lint",
+          "Ora Tern"
+        ]
+      }
+      ```
+      """
+    let rig = Rig(steps: [.answer(raw, source: .onDevice)])
+    defer { rig.fixture.cleanUp() }
+    let booking = try #require(await rig.app.readBooking(source))
+    #expect(booking.names == ["Ora Tern"])
+  }
+
+  @Test func bookingPasteDropsTheNamedPersonWhoWillNotTravel() async throws {
+    // Phone replay bank booking_paste-new-08.
+    let source = "salida 27 de agosto de 2029 / vuelo VL240 / reserva Q6TR2W. Titular: Zena Wisp; no viaja."
+    let raw = """
+      ```json
+      {
+        "flight_no": "VL240",
+        "date": "2029-08-27",
+        "sched_arrival": null,
+        "booking_ref": "Q6TR2W",
+        "names": [
+          "Zena Wisp"
+        ]
+      }
+      ```
+      """
+    let rig = Rig(steps: [.answer(raw, source: .onDevice)])
+    defer { rig.fixture.cleanUp() }
+    let booking = try #require(await rig.app.readBooking(source))
+    #expect(booking.names == nil)
+  }
+
+  @Test func bookingPasteMatchesSharedPassengerCases() async throws {
+    let file = Rig.sharedURL.appending(path: "fixtures/messy-reads.json")
+    guard FileManager.default.fileExists(atPath: file.path) else { return }
+    let rows = try JSONSerialization.jsonObject(with: Data(contentsOf: file))
+    let fixtures = try #require(rows as? [[String: Any]])
+    for fixture in fixtures {
+      let id = try #require(fixture["id"] as? String)
+      guard id.hasPrefix("booking_paste-buyer-") || id.hasPrefix("booking_non_traveller-") else { continue }
+      let raw = try #require(fixture["raw"] as? String, "\(id)")
+      let input = try #require(fixture["input"] as? String, "\(id)")
+      let expected = try #require(fixture["expected"] as? [String: Any], "\(id)")
+      let rig = Rig(steps: [.answer(raw, source: .onDevice)])
+      defer { rig.fixture.cleanUp() }
+      let booking = try #require(await rig.app.readBooking(input), "\(id)")
+      #expect(booking.names == expected["names"] as? [String], "\(id)")
+    }
+  }
+
   @Test func confirmingTheWordsDropsPersonalLinesAndSavesTheDeviceRead() async throws {
     let rig = Rig(steps: [.answer(Self.read, source: .onDevice)])
     defer { rig.fixture.cleanUp() }
