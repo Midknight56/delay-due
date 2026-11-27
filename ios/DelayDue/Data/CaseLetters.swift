@@ -38,9 +38,10 @@ private func letterFacts(_ row: DelayCase) -> JSONValue {
     else { return nil }
     return quote
   }
+  let reason = verdict.reason.map { S.t($0 == "control" ? "letter.class_control" : "verdict.class_\($0)") }
   return .object([
     "flight_no": row.flightNo.map(JSONValue.string) ?? .null, "date": row.incidentDate.map(JSONValue.string) ?? .null,
-    "delay_minutes": verdict.minutes.map { .number(Double($0)) } ?? .null, "class": verdict.reason.map(JSONValue.string) ?? .null,
+    "delay_minutes": verdict.minutes.map { .number(Double($0)) } ?? .null, "class": reason.map(JSONValue.string) ?? .null,
     "quote": quote.map(JSONValue.string) ?? .null, "amount": letterAmount(verdict.amount).map { .number(Double($0)) } ?? .null,
     "sections": .array(verdict.amount.map { [.string($0.section)] } ?? []), "pack_name": .string(pack.name),
   ])
@@ -95,6 +96,24 @@ extension AppModel {
   }
 
   private static let factName = try! NSRegularExpression(pattern: #"\b[A-Za-z]+_[A-Za-z_]+\b"#)
+  private static let classCode: NSRegularExpression = {
+    let word = "(?:control|safety|outside)"
+    let start = #"(?<![\p{L}\p{M}\p{N}_])"#
+    let end = #"(?![\p{L}\p{M}\p{N}_])"#
+    let forms = [
+      "not_stated",
+      #"\#(start)\#(word)\s+class\#(end)"#,
+      #"\#(start)class(?:\s+|\s*:\s*)\#(word)\#(end)"#,
+      #"\(\s*\#(word)\s*\)"#,
+      #"\[\s*\#(word)\s*\]"#,
+      #"\{\s*\#(word)\s*\}"#,
+      #"'\s*\#(word)\s*'"#,
+      #""\s*\#(word)\s*""#,
+      #"‘\s*\#(word)\s*’"#,
+      #"“\s*\#(word)\s*”"#,
+    ]
+    return try! NSRegularExpression(pattern: forms.joined(separator: "|"), options: .caseInsensitive)
+  }()
   private static let knownSlot = try! NSRegularExpression(
     pattern: #"\{\{(?:NAME|BOOKING|AMOUNT|SECTION)\}\}|\{(?:NAME|BOOKING|AMOUNT|SECTION)\}|\[(?:NAME|BOOKING|AMOUNT|SECTION)\]"#,
     options: .caseInsensitive
@@ -123,10 +142,14 @@ extension AppModel {
     guard let data = answerJSON(text), let json = try? JSONValue(data: data), schema.validate(json).isEmpty,
           let subject = json["subject"]?.stringValue, let body = json["body"]?.stringValue else { return nil }
     let draft = LetterDraft(subject: cleanLetterText(subject), body: cleanLetterText(body))
-    guard let filledText = draft.usableTemplateText else { return nil }
+    guard let filled = draft.usableTemplate else { return nil }
+    let filledText = filled.subject + "\n" + filled.body
     let range = NSRange(filledText.startIndex..., in: filledText)
     guard factName.firstMatch(in: filledText, range: range) == nil,
-          bracketedSlot.firstMatch(in: filledText, range: range) == nil else { return nil }
+          bracketedSlot.firstMatch(in: filledText, range: range) == nil,
+          ![filled.subject, filled.body].contains(where: {
+            classCode.firstMatch(in: $0, range: NSRange($0.startIndex..., in: $0)) != nil
+          }) else { return nil }
     return draft
   }
 }

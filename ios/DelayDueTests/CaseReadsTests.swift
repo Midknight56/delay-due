@@ -386,7 +386,8 @@ struct CaseReadsTests {
     let request = try #require(rig.app.letterRequest(id))
     let facts: JSONValue = .object([
       "flight_no": .string("ZZ123"), "date": .string("2026-11-23"), "delay_minutes": .number(380),
-      "class": .string("control"), "quote": .string(Self.quote), "amount": .number(700),
+      "class": .string("within the airline's control and not required for safety"),
+      "quote": .string(Self.quote), "amount": .number(700),
       "sections": .array([.string("19(1)")]), "pack_name": .string(CaseTables.pack.name),
     ])
     let template = try String(contentsOf: Rig.sharedURL.appending(path: "prompts/f6_letter.txt"), encoding: .utf8)
@@ -416,6 +417,26 @@ struct CaseReadsTests {
     let another = try #require(rig.app.letterRequest(id))
     #expect((await rig.app.writeLetter(id, another)).short)
     #expect(rig.backend.requests.count == 2, "another preview needs its own Send")
+  }
+
+  @Test func sendsPlainWordsForEachDelayClass() throws {
+    let rig = Rig()
+    defer { rig.fixture.cleanUp() }
+    enableCloud(rig.app)
+    let id = try filledCase(rig)
+    let request = try #require(rig.app.letterRequest(id))
+    #expect(request.text.contains(#""class":null"#))
+    let words = [
+      "control": "within the airline's control and not required for safety",
+      "safety": "within the airline's control but required for safety",
+      "outside": "outside the airline's control",
+      "not_stated": "no reason stated",
+    ]
+    for (reason, wording) in words.sorted(by: { $0.key < $1.key }) {
+      #expect(rig.app.chooseClass(id, reason))
+      let request = try #require(rig.app.letterRequest(id))
+      #expect(request.text.contains(#""class":"\#(wording)""#), "Delay class: \(reason)")
+    }
   }
 
   @Test(arguments: [false, true])
@@ -498,6 +519,10 @@ struct CaseReadsTests {
     ("My flight arrived late.", "{{Section}}", "My flight arrived late."),
     ("My flight arrived late.", "{SECTION}", "My flight arrived late."),
     ("My flight arrived late.", "[SECTION]", "My flight arrived late."),
+    ("The delay was within the airline's control.", "{{SECTION}}", "The delay was within the airline's control."),
+    ("The delay was within the airline's control but required for safety.", "{{SECTION}}",
+     "The delay was within the airline's control but required for safety."),
+    ("The delay was outside the airline's control.", "{{SECTION}}", "The delay was outside the airline's control."),
   ])
   func cleansThePCDraftsOnTheFirstTry(_ opening: String, _ section: String, _ cleaned: String) async throws {
     let rig = Rig(steps: [.answer(Self.read, source: .onDevice)])
@@ -544,6 +569,49 @@ struct CaseReadsTests {
     #expect(rig.backend.requests.map(\.prompt) == [request.text, request.text])
     #expect(rig.backend.requests.map(\.route.cloudModel) == [request.modelName, request.modelName])
     #expect(rig.app.payloads.map(\.attemptId) == [request.id.uuidString.lowercased()])
+  }
+
+  @Test(arguments: [
+    ("control class", false), ("SAFETY class", true), ("outside class", false), ("not_stated", true),
+    ("class control", false), ("class: control", false), ("(control)", false), ("[control]", false),
+    ("{control}", false), ("'safety'", false), ("\"outside\"", false), ("‘safety’", false), ("“outside”", false),
+  ])
+  func retriesADraftThatUsesADelayCode(_ phrase: String, _ inSubject: Bool) async throws {
+    let rejected = inSubject ? Self.modelLetter(subject: "Claim for {{BOOKING}}: \(phrase)")
+      : Self.modelLetter(opening: "The report said \(phrase).")
+    let accepted = Self.modelLetter(opening: "Please review my claim.")
+    let rig = Rig(steps: [.answer(rejected, source: .inCloud), .answer(accepted, source: .inCloud)])
+    defer { rig.fixture.cleanUp() }
+    enableCloud(rig.app)
+    let id = try filledCase(rig)
+    let request = try #require(rig.app.letterRequest(id))
+    #expect(rig.app.recordSend(request))
+
+    let written = await rig.app.writeLetter(id, request)
+    #expect(written.draft?.body.contains("Please review my claim.") == true)
+    #expect(rig.backend.requests.map(\.prompt) == [request.text, request.text])
+  }
+
+  @Test func twoDraftsWithDelayCodesUseTheBuiltInLetter() async throws {
+    let rig = Rig(steps: [
+      .answer(Self.modelLetter(opening: "The delay was in the control class."), source: .inCloud),
+      .answer(Self.modelLetter(opening: "The report said class: safety."), source: .inCloud),
+      .answer(Self.claim, source: .inCloud),
+    ])
+    defer { rig.fixture.cleanUp() }
+    enableCloud(rig.app)
+    let id = try #require(rig.app.newCase())
+    #expect(rig.app.saveFlight(id, Self.letterFlight()) == nil)
+    #expect(rig.app.chooseClass(id, "control"))
+    let row = try #require(rig.app.caseRow(id))
+    let request = try #require(rig.app.letterRequest(id))
+    #expect(rig.app.recordSend(request))
+
+    let written = await rig.app.writeLetter(id, request)
+    #expect(written.short)
+    #expect(rig.backend.requests.map(\.prompt) == [request.text, request.text])
+    let letter = fillCaseLetter(row, written.draft)
+    #expect(letter.canExport && letter.subject == "Compensation request for booking QXBRTM")
   }
 
   @Test func stopsAfterTwoRejectedLetters() async throws {

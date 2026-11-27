@@ -87,6 +87,7 @@ private struct LetterForm: View {
           share = LetterShare(item: exportText(letter), failure: "letter.share_failed")
         } label: {
           HStack(spacing: T.space.snug) { SymbolIcon(T.icon.share); Text(S.t("letter.share")) }
+            .fixedSize(horizontal: false, vertical: true)
             .accessibilityElement(children: .combine)
         }
         .buttonStyle(.sandbag)
@@ -143,7 +144,10 @@ private struct LetterForm: View {
         }), axis: .vertical)
         .accessibilityIdentifier("letter.subject")
       } else {
-        Text(editedSubject ?? shownSubject).padding(.vertical, T.space.snug).accessibilityIdentifier("letter.subject")
+        Text(editedSubject ?? shownSubject)
+          .fixedSize(horizontal: false, vertical: true)
+          .padding(.vertical, T.space.snug)
+          .accessibilityIdentifier("letter.subject")
       }
     }
     FieldBox(label: body) {
@@ -156,7 +160,10 @@ private struct LetterForm: View {
         .accessibilityLabel(body)
         .accessibilityIdentifier("letter.body")
       } else {
-        Text(editedBody ?? shownBody).padding(.vertical, T.space.snug).accessibilityIdentifier("letter.body")
+        Text(editedBody ?? shownBody)
+          .fixedSize(horizontal: false, vertical: true)
+          .padding(.vertical, T.space.snug)
+          .accessibilityIdentifier("letter.body")
       }
     }
   }
@@ -176,37 +183,45 @@ private struct LetterForm: View {
     }
   }
 
-  private func actions(_ filled: FilledLetter, _ letter: LetterDraft) -> some View {
-    let layout = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: T.gap))
-      : AnyLayout(HStackLayout(spacing: T.space.snug))
-    return layout {
-      Button { editing.toggle() } label: {
-        HStack(spacing: T.space.snug) {
-          SymbolIcon(editing ? T.icon.check : T.icon.edit)
-          Text(S.t(editing ? "common.done" : "letter.edit"))
-        }
-        .accessibilityElement(children: .combine)
+  @ViewBuilder private func actions(_ filled: FilledLetter, _ letter: LetterDraft) -> some View {
+    let stacked = VStack(spacing: T.gap) { actionButtons(filled, letter) }
+    if textSize.isAccessibilitySize {
+      stacked
+    } else {
+      ViewThatFits(in: .horizontal) {
+        HStack(spacing: T.space.snug) { actionButtons(filled, letter) }
+        stacked
       }
-        .buttonStyle(.sandbagSecond)
-        .accessibilityIdentifier("letter.edit")
-        .disabled(!filled.canExport)
-      Group {
-        action("letter.copy", icon: T.icon.copy) {
-          UIPasteboard.general.string = exportText(letter)
-          copied = true
-        }
-        action("letter.pdf", icon: T.icon.pdf) {
-          do {
-            let url = try LetterPDF.write(letter)
-            pdf = url
-            share = LetterShare(item: url, failure: "letter.share_failed")
-          } catch {
-            self.error = "letter.pdf_failed"
-          }
-        }
-      }
-      .disabled(!filled.canExport || !letter.canExport)
     }
+  }
+
+  @ViewBuilder private func actionButtons(_ filled: FilledLetter, _ letter: LetterDraft) -> some View {
+    Button { editing.toggle() } label: {
+      HStack(spacing: T.space.snug) {
+        SymbolIcon(editing ? T.icon.check : T.icon.edit)
+        Text(S.t(editing ? "common.done" : "letter.edit"))
+      }
+      .accessibilityElement(children: .combine)
+    }
+    .buttonStyle(.sandbagSecond)
+    .accessibilityIdentifier("letter.edit")
+    .disabled(!filled.canExport)
+    Group {
+      action("letter.copy", icon: T.icon.copy) {
+        UIPasteboard.general.string = exportText(letter)
+        copied = true
+      }
+      action("letter.pdf", icon: T.icon.pdf) {
+        do {
+          let url = try LetterPDF.write(letter)
+          pdf = url
+          share = LetterShare(item: url, failure: "letter.share_failed")
+        } catch {
+          self.error = "letter.pdf_failed"
+        }
+      }
+    }
+    .disabled(!filled.canExport || !letter.canExport)
   }
 
   private func action(_ key: String, icon: String? = nil, perform: @escaping () -> Void) -> some View {

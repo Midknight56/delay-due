@@ -153,6 +153,48 @@ final class CaseSheetsTests: XCTestCase {
     XCTAssertTrue(save.waitForNonExistence(timeout: 10))
   }
 
+  @MainActor func testLongLetterFitsAt320Points() {
+    let app = launch("-offline", "-seed", "-uiTest", "narrowLetter", "-openCase", "0",
+                     "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryXXXL")
+    continueAfterFailure = true
+    let viewport = app.descendants(matching: .any)["test.letter.viewport"]
+    let share = app.buttons["letter.share"]
+    XCTAssertTrue(share.waitForExistence(timeout: 5))
+    let bounds = viewport.frame
+    XCTAssertEqual(bounds.width, 320, accuracy: 1)
+    let scroll = viewport.scrollViews.firstMatch
+    let subject = app.staticTexts["letter.subject"]
+    let body = app.staticTexts["letter.body"]
+    let edit = app.buttons["letter.edit"]
+    let copy = app.buttons["letter.copy"]
+    let pdf = app.buttons["letter.pdf"]
+
+    func assertWidth(_ element: XCUIElement) {
+      XCTAssertTrue(element.exists, element.identifier)
+      let frame = element.frame
+      XCTAssertGreaterThan(frame.width, 0, element.identifier)
+      XCTAssertGreaterThanOrEqual(frame.minX, bounds.minX - 1, element.identifier)
+      XCTAssertLessThanOrEqual(frame.maxX, bounds.maxX + 1, element.identifier)
+    }
+    for field in [subject, body, share] { assertWidth(field) }
+    XCTAssertTrue(body.label.contains("Ada Renter"))
+    let subjectX = subject.frame.minX
+    scroll.swipeLeft()
+    XCTAssertEqual(subject.frame.minX, subjectX, accuracy: 1)
+
+    for _ in 0..<12 where !pdf.isHittable { scroll.swipeUp() }
+    for button in [edit, copy, pdf, share] { assertWidth(button) }
+    XCTAssertLessThanOrEqual(edit.frame.maxY, copy.frame.minY, "Edit and Copy should stack at 320 points")
+    XCTAssertLessThanOrEqual(copy.frame.maxY, pdf.frame.minY, "Copy and PDF should stack at 320 points")
+    XCTAssertTrue(share.isHittable)
+
+    tapDown(app, edit)
+    let editor = app.textViews["letter.body"]
+    XCTAssertTrue(editor.waitForExistence(timeout: 5))
+    assertWidth(app.textFields["letter.subject"])
+    assertWidth(editor)
+  }
+
   private func tapDown(_ app: XCUIApplication, _ element: XCUIElement) {
     // A button under an open keyboard still reads as hittable, and the tap lands on a key: scroll it clear first.
     let keyboard = app.keyboards.firstMatch

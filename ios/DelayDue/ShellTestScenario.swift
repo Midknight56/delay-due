@@ -1,4 +1,5 @@
 #if DEBUG
+import DelayLogic
 import HybridKit
 import HybridKitTesting
 import SwiftUI
@@ -8,7 +9,7 @@ enum ShellTestScenario: String {
   case savedWorkspace, finishTour, cancelledLink, blockedLink, clashCard, accountWorkspace
   case unknownSource, deviceSource, cloudSource, markedAnswer, topBars, imageSend, tabLayout, letterCase
   /// The letter case with its reason picked, for the redesign pictures of Verdict and Letter.
-  case pictureCase
+  case pictureCase, narrowLetter
   /// The letter case with the airline's words read on the device, for the Verdict picture on the reader path.
   case readerCase
 
@@ -46,7 +47,7 @@ enum ShellTestScenario: String {
       app.remoteFresh = true
       app.answerEligibility(adult: true, country: app.cloudCountries.first)
       app.setCloudHelp(true)
-    case .letterCase, .pictureCase, .readerCase:
+    case .letterCase, .pictureCase, .readerCase, .narrowLetter:
       guard let id = app.newCase() else { break }
       var flight = FlightForm()
       flight.number = "ZZ123"
@@ -60,7 +61,7 @@ enum ShellTestScenario: String {
       flight.booking = "QXBRTM"
       flight.names = "Ada Renter"
       _ = app.saveFlight(id, flight)
-      if self == .pictureCase { _ = app.chooseClass(id, "control"); break }
+      if self == .pictureCase || self == .narrowLetter { _ = app.chooseClass(id, "control"); break }
       if self == .readerCase { app.seedReaderRead(id, words: "Crew scheduling error"); break }
       if app.online && app.ai.autoScript {
         app.remoteFresh = true
@@ -130,6 +131,15 @@ enum ShellTestScenario: String {
       RootView()
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("test.tabs.viewport")
+    case .narrowLetter:
+      let paragraph = "I am writing about the delay on my flight and would appreciate a reply. "
+      let draft = LetterDraft(subject: "Compensation request for the disruption to booking {{BOOKING}}",
+                              body: String(repeating: paragraph, count: 10) + "I request {{AMOUNT}} under section {{SECTION}}.\n{{NAME}}")
+      LetterSheet(written: .constant(WrittenLetter(draft: draft)))
+        .frame(width: 320)
+        .clipped()
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("test.letter.viewport")
     default:
       RootView()
     }
