@@ -75,7 +75,7 @@ class WalkNotesTest {
         tap("Airline's words")
         rule.onNodeWithContentDescription("Notice text").performScrollTo().performTextReplacement(notice)
         tap("Confirm and read")
-        waitFor("No model on this phone. Pick the class, or turn on Cloud help.")
+        waitFor("No model on this device. Pick the class, or turn on Cloud help.")
         tap(pick)
     }
 
@@ -100,7 +100,7 @@ class WalkNotesTest {
         tap("Airline's words")
         rule.onNodeWithContentDescription("Notice text").performScrollTo().performTextReplacement("Weather at the airport")
         tap("Confirm and read")
-        waitFor("No model on this phone. Pick the class, or turn on Cloud help.")
+        waitFor("No model on this device. Pick the class, or turn on Cloud help.")
         rule.onAllNodesWithText(choice).assertCountEquals(0)
         assertEquals(null, world.core.workspace.value.domainRecords.values.single().caseText("chosen_class"))
     }
