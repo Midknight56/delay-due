@@ -142,7 +142,6 @@ struct CaseReadsTests {
 
   @Test func bookingPasteMatchesSharedPassengerCases() async throws {
     let file = Rig.sharedURL.appending(path: "fixtures/messy-reads.json")
-    guard FileManager.default.fileExists(atPath: file.path) else { return }
     let rows = try JSONSerialization.jsonObject(with: Data(contentsOf: file))
     let fixtures = try #require(rows as? [[String: Any]])
     for fixture in fixtures {
@@ -156,6 +155,27 @@ struct CaseReadsTests {
       let booking = try #require(await rig.app.readBooking(input), "\(id)")
       #expect(booking.names == expected["names"] as? [String], "\(id)")
     }
+  }
+
+  @Test(arguments: [
+    "booking_paste-new-02", "booking_paste-new-08",
+    "booking_wording-french-accented-month", "booking_wording-french-plain-month",
+    "booking_wording-spanish-arrival", "booking_wording-localized-ambiguous",
+    "booking_wording-localized-mismatch", "booking_wording-localized-impossible",
+  ])
+  func bookingPasteMatchesSharedWrittenDates(_ id: String) async throws {
+    let file = Rig.sharedURL.appending(path: "fixtures/messy-reads.json")
+    let rows = try JSONSerialization.jsonObject(with: Data(contentsOf: file))
+    let fixtures = try #require(rows as? [[String: Any]])
+    let fixture = try #require(fixtures.first { $0["id"] as? String == id })
+    let raw = try #require(fixture["raw"] as? String)
+    let input = try #require(fixture["input"] as? String)
+    let expected = fixture["expected"] as? [String: Any]
+    let rig = Rig(steps: [.answer(raw, source: .onDevice)])
+    defer { rig.fixture.cleanUp() }
+    let booking = await rig.app.readBooking(input)
+    #expect(booking?.date == expected?["date"] as? String, "\(id)")
+    #expect(booking?.schedArrival == expected?["sched_arrival"] as? String, "\(id)")
   }
 
   @Test(arguments: [
@@ -314,6 +334,29 @@ struct CaseReadsTests {
     let read = try #require(rig.app.store.records["cases/\(id)"]?[key])
     #expect(read["class"] == .string(hasCheckedReason ? "control" : "not_stated"))
     #expect(read["quote"] == .string(hasCheckedReason ? quote : ""))
+  }
+
+  @Test(arguments: [
+    "s3-notice_reason-10", "s3-notice_reason-10-checked",
+    "s3-notice_reason-10-check-mark", "s3-notice_reason-10-empty-box",
+  ])
+  func checklistReasonsMatchPhoneReplayBank(_ id: String) async throws {
+    let file = Rig.sharedURL.appending(path: "fixtures/phone-replay-bank.json")
+    let rows = try JSONSerialization.jsonObject(with: Data(contentsOf: file))
+    let fixtures = try #require(rows as? [[String: Any]])
+    let fixture = try #require(fixtures.first { $0["id"] as? String == id })
+    let raw = try #require(fixture["raw"] as? String)
+    let notice = try #require(fixture["input"] as? String)
+    let shown = try #require(fixture["shown"] as? [String: [String: Any]])
+    let expected = try #require(shown["web"]?["reason"] as? [String: String])
+    let rig = Rig(steps: [.answer(raw, source: .onDevice)])
+    defer { rig.fixture.cleanUp() }
+    let caseID = try filledCase(rig)
+    #expect(await rig.app.confirmNotice(caseID, notice))
+    let stored = try #require(rig.app.store.records["cases/\(caseID)"])
+    #expect(stored["notice_text"]?.stringValue == shown["web"]?["notice"] as? String)
+    #expect(stored["device_read"]?["class"]?.stringValue == expected["class"])
+    #expect(stored["device_read"]?["quote"]?.stringValue == expected["quote"])
   }
 
   @Test func aQueuedReadWithNoLoggedSendNeverReachesTheCloud() async throws {

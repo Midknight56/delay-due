@@ -360,6 +360,7 @@ extension AppModel {
     guard let answer = result.answer, answer.sourceReported, answer.source == .onDevice,
           let data = Self.answerJSON(answer.value),
           var read = try? JSONDecoder().decode(BookingRead.self, from: data) else { return nil }
+    (read.date, read.schedArrival) = BookingDates.read(source, reportedDay: read.date, reportedArrival: read.schedArrival)
     read.names = BookingPassengers.copiedNames(read.names ?? [], from: source)
     return read
   }
