@@ -78,7 +78,7 @@ export async function writeLetter(record: CaseRecord, signal?: AbortSignal): Pro
     const detail = hybrid.router.describe(letterFeature, input, { mode: 'ONLY_IN_CLOUD' });
     if (await askUp({ ...detail, canRemember: false }) !== 'send' || !canSend()) return short;
     for (let attempt = 0; attempt < 2 && canSend(); attempt++) {
-      const answer = await hybrid.router.run<LetterDraft>(letterFeature, input, {
+      const answer = await hybrid.router.run<LetterDraft>('f6_letter', input, {
         mode: 'ONLY_IN_CLOUD', consentGiven: true, stepDown: false, ...(signal ? { signal } : {}),
       });
       if (!canSend()) return short;
