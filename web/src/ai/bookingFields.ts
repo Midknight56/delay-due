@@ -32,6 +32,32 @@ const compact = (value: string) => value.replace(/[ \t\r\n]/g, '').toUpperCase()
 const escaped = (value: string) => value.replace(/[.*+?^\${}()|[\]\\]/g, '\\$&');
 const sourceHas = (source: string, value: string) =>
   new RegExp('(?<![\\p{L}\\p{N}])' + escaped(value) + '(?![\\p{L}\\p{N}])', 'u').test(source);
+const buyerRole = '(?:buyer|booker|purchaser|payer)';
+const buyerLabel = String.raw`\b(?:(?:booked|bought|purchased|paid(?:[ \t]+for)?)[ \t]+by|${buyerRole}(?:['\u2019]s)?(?:[ \t]+name)?)\b` +
+  String.raw`(?:[ \t]+(?:is|was)\b)?(?:[ \t\r\n]+|[ \t]*[:=\u2013\u2014-][ \t\r\n]*)["'\u2018\u2019\u201C\u201D]?`;
+const buyerDescription = String.raw`(?:[ \t]+(?:is|was)[ \t]+(?:the[ \t]+)?${buyerRole}\b|[ \t]*\([ \t]*${buyerRole}[ \t]*\)|` +
+  String.raw`[ \t]+(?:booked|bought|purchased|paid[ \t]+for)[ \t]+(?:the|this|a|an|their)[ \t]+(?:booking|ticket|flight|trip|fare|reservation)\b)`;
+
+function namedAsBuyer(source: string, name: string) {
+  const writtenName = escaped(name);
+  return new RegExp(String.raw`(?:${buyerLabel}${writtenName}(?![\p{L}\p{N}])|(?<![\p{L}\p{N}])${writtenName}${buyerDescription})`,
+    'iu').test(source);
+}
+
+const noTravel = String.raw`(?:` +
+  String.raw`(?:(?:is|are)[ \t]+)?not[ \t]+(?:travell?ing|flying|(?:a[ \t]+)?(?:travell?er|passenger))|` +
+  String.raw`(?:not|(?:do|does|will)[ \t]+not|(?:don|doesn|won)['\u2019]t)[ \t]+(?:travel|fly)|` +
+  String.raw`no[ \t]+(?:viaja(?:n|r[\u00E1n]?)?|vuelan?|volar[\u00E1]?)|ne[ \t]+voyage(?:nt|ra)?[ \t]+pas)`;
+
+function namedAsNotTravelling(source: string, name: string) {
+  const writtenName = escaped(name);
+  // Match a predicate attached to this name, or a label that starts a clause.
+  const afterName = String.raw`(?<![\p{L}\p{M}\p{N}])${writtenName}["'\u2019\u201D]?(?:[ \t]+|[ \t]*[,;:(\u2013\u2014-][ \t]*|[ \t]*\r?\n[ \t]*)` +
+    String.raw`(?:(?:he|she|they|il|elle|[\u00E9]l|ella)[ \t]+)?${noTravel}(?![\p{L}\p{M}\p{N}]|[ \t]*:)`;
+  const label = String.raw`(?:^|[.!?;|\r\n])[ \t]*${noTravel}[ \t]*:[ \t]*["'\u2018\u201C]?${writtenName}(?![\p{L}\p{M}\p{N}])`;
+  return new RegExp(afterName + '|' + label, 'iu').test(source);
+}
+
 const matches = (text: string, pattern: string) => [...text.matchAll(new RegExp(pattern, 'gi'))].map(match => match[0]);
 const flight = (value: unknown) =>
   typeof value === 'string' && new RegExp('^' + flightNumber + '$', 'i').test(value.trim()) ? compact(value.trim()) : undefined;
@@ -131,7 +157,8 @@ export function checkBookingFields(candidate: Candidate, source: string, repaire
 
   const names = Array.isArray(candidate.names) ? candidate.names : [];
   const copiedNames = names.filter((name): name is string => typeof name === 'string' &&
-    /^[\p{L}\p{M}][\p{L}\p{M}.'\u2019 -]*\p{L}$/u.test(name) && sourceHas(source, name));
+    /^[\p{L}\p{M}][\p{L}\p{M}.'\u2019 -]*\p{L}$/u.test(name) &&
+    sourceHas(source, name) && !namedAsBuyer(source, name) && !namedAsNotTravelling(source, name));
   if (copiedNames.length) fields.names = copiedNames;
   if (copiedNames.length !== names.length) leftOut.add('names');
   for (const key of bookingKeys) {

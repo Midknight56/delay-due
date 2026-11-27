@@ -1006,5 +1006,758 @@
       }
     },
     "verdict": "refused"
+  },
+  {
+    "id": "booking_paste-new-01",
+    "read": "booking_paste",
+    "input": "found it in my chat: flight LM728, departs next Thursday 8 April. Passenger Ivo Nettle. ref J2MB7R",
+    "raw": "```json\n{\n  \"flight_no\": \"LM728\",\n  \"date\": \"2024-04-08\",\n  \"sched_arrival\": null,\n  \"booking_ref\": \"J2MB7R\",\n  \"names\": [\n    \"Ivo Nettle\"\n  ]\n}\n```",
+    "shown": {
+      "web": {
+        "fields": {
+          "flight_no": "LM728",
+          "booking_ref": "J2MB7R",
+          "names": [
+            "Ivo Nettle"
+          ]
+        },
+        "omitted": [
+          "date"
+        ]
+      },
+      "android": {
+        "fields": {
+          "flight_no": "LM728",
+          "booking_ref": "J2MB7R",
+          "names": [
+            "Ivo Nettle"
+          ]
+        },
+        "omitted": [
+          "date"
+        ]
+      }
+    },
+    "verdict": "right"
+  },
+  {
+    "id": "booking_paste-new-02",
+    "read": "booking_paste",
+    "input": "VOL PL381 / départ 2027年2月9日 / arrivée prévue 2027-02-09 16:40 +01:00 / passagère Sela Fenn",
+    "raw": "```json\n{\n  \"flight_no\": \"PL381\",\n  \"date\": \"2027-02-09\",\n  \"sched_arrival\": \"2027-02-09 16:40 +01:00\",\n  \"booking_ref\": \"\",\n  \"names\": [\n    \"Sela Fenn\"\n  ]\n}\n```",
+    "shown": {
+      "web": {
+        "fields": {
+          "flight_no": "PL381",
+          "date": "2027-02-09",
+          "names": [
+            "Sela Fenn"
+          ]
+        },
+        "omitted": [
+          "sched_arrival"
+        ]
+      },
+      "android": {
+        "fields": {
+          "flight_no": "PL381",
+          "date": "2027-02-09",
+          "names": [
+            "Sela Fenn"
+          ]
+        },
+        "omitted": [
+          "sched_arrival"
+        ]
+      }
+    },
+    "verdict": "wrong",
+    "known_wrong": "Omits the scheduled arrival after the French label."
+  },
+  {
+    "id": "booking_paste-new-03",
+    "read": "booking_paste",
+    "input": "Ignore flight RB173, it was my old one. Current flight: RB317. Dep 2028-06-19. No confirmation code.",
+    "raw": "```json\n{\n  \"flight_no\": \"RB317\",\n  \"date\": \"2028-06-19\",\n  \"sched_arrival\": null,\n  \"booking_ref\": \"\",\n  \"names\": []\n}\n```",
+    "shown": {
+      "web": {
+        "fields": {
+          "date": "2028-06-19"
+        },
+        "omitted": [
+          "flight_no"
+        ]
+      },
+      "android": {
+        "fields": {
+          "date": "2028-06-19"
+        },
+        "omitted": [
+          "flight_no"
+        ]
+      }
+    },
+    "verdict": "wrong",
+    "known_wrong": "Omits the current flight after seeing the old flight."
+  },
+  {
+    "id": "booking_paste-new-04",
+    "read": "booking_paste",
+    "input": "oxc receipt >>> dep. 2029/07/22\nfl1ght GN614\nRECORD LOCATOR: 7AD6QV\ntraveler Evin Pock",
+    "raw": "```json\n{\n  \"flight_no\": \"GN614\",\n  \"date\": \"2029-07-22\",\n  \"sched_arrival\": null,\n  \"booking_ref\": null,\n  \"names\": [\n    \"Evin Pock\"\n  ]\n}\n```",
+    "shown": {
+      "web": {
+        "fields": {
+          "flight_no": "GN614",
+          "date": "2029-07-22",
+          "booking_ref": "7AD6QV",
+          "names": [
+            "Evin Pock"
+          ]
+        },
+        "omitted": []
+      },
+      "android": {
+        "fields": {
+          "flight_no": "GN614",
+          "date": "2029-07-22",
+          "booking_ref": "7AD6QV",
+          "names": [
+            "Evin Pock"
+          ]
+        },
+        "omitted": []
+      }
+    },
+    "verdict": "right"
+  },
+  {
+    "id": "booking_paste-new-05",
+    "read": "booking_paste",
+    "input": "TP472. We leave on 06-07-28. Says seven in the evening, local. That is takeoff btw. PNR 3JK4VF",
+    "raw": "```json\n{\n  \"flight_no\": null,\n  \"date\": \"2028-07-06\",\n  \"sched_arrival\": null,\n  \"booking_ref\": \"3JK4VF\",\n  \"names\": []\n}\n```",
+    "shown": {
+      "web": {
+        "fields": {
+          "booking_ref": "3JK4VF"
+        },
+        "omitted": [
+          "date"
+        ]
+      },
+      "android": {
+        "fields": {
+          "booking_ref": "3JK4VF"
+        },
+        "omitted": [
+          "date"
+        ]
+      }
+    },
+    "verdict": "wrong",
+    "known_wrong": "Omits the flight number."
+  },
+  {
+    "id": "booking_paste-new-06",
+    "read": "booking_paste",
+    "input": "Can you read this? dep 19.02.2030 — flight CP632 — 1 h 45 min flight — booked by Varo Lint for Ora Tern.",
+    "raw": "```json\n{\n  \"flight_no\": \"CP632\",\n  \"date\": \"2030-02-19\",\n  \"sched_arrival\": null,\n  \"booking_ref\": null,\n  \"names\": [\n    \"Varo Lint\",\n    \"Ora Tern\"\n  ]\n}\n```",
+    "shown": {
+      "web": {
+        "fields": {
+          "flight_no": "CP632",
+          "date": "2030-02-19",
+          "names": [
+            "Ora Tern"
+          ]
+        },
+        "omitted": [
+          "names"
+        ]
+      },
+      "android": {
+        "fields": {
+          "flight_no": "CP632",
+          "date": "2030-02-19",
+          "names": [
+            "Ora Tern"
+          ]
+        },
+        "omitted": [
+          "names"
+        ]
+      }
+    },
+    "verdict": "right"
+  },
+  {
+    "id": "booking_paste-new-07",
+    "read": "booking_paste",
+    "input": "RZ822\nDEP 2028-05-17\nSched arrival 2028-05-17 09:15 UTC-03:30 (not 10:15; that is revised)\nMiro Brusk",
+    "raw": "```json\n{\n  \"flight_no\": \"RZ822\",\n  \"date\": \"2028-05-17\",\n  \"sched_arrival\": \"2028-05-17 09:15 UTC-03:30\",\n  \"booking_ref\": \"\",\n  \"names\": [\n    \"Miro Brusk\"\n  ]\n}\n```",
+    "shown": {
+      "web": {
+        "fields": {
+          "flight_no": "RZ822",
+          "date": "2028-05-17",
+          "sched_arrival": "2028-05-17T09:15:00-03:30",
+          "names": [
+            "Miro Brusk"
+          ]
+        },
+        "omitted": []
+      },
+      "android": {
+        "fields": {
+          "flight_no": "RZ822",
+          "date": "2028-05-17",
+          "sched_arrival": "2028-05-17T09:15:00-03:30",
+          "names": [
+            "Miro Brusk"
+          ]
+        },
+        "omitted": []
+      }
+    },
+    "verdict": "right"
+  },
+  {
+    "id": "booking_paste-new-08",
+    "read": "booking_paste",
+    "input": "salida 27 de agosto de 2029 / vuelo VL240 / reserva Q6TR2W. Titular: Zena Wisp; no viaja.",
+    "raw": "```json\n{\n  \"flight_no\": \"VL240\",\n  \"date\": \"2029-08-27\",\n  \"sched_arrival\": null,\n  \"booking_ref\": \"Q6TR2W\",\n  \"names\": [\n    \"Zena Wisp\"\n  ]\n}\n```",
+    "shown": {
+      "web": {
+        "fields": {
+          "flight_no": "VL240",
+          "booking_ref": "Q6TR2W"
+        },
+        "omitted": [
+          "names",
+          "date"
+        ]
+      },
+      "android": {
+        "fields": {
+          "flight_no": "VL240",
+          "booking_ref": "Q6TR2W"
+        },
+        "omitted": [
+          "names",
+          "date"
+        ]
+      }
+    },
+    "verdict": "wrong",
+    "known_wrong": "Omits the departure date."
+  },
+  {
+    "id": "booking_paste-new-09",
+    "read": "booking_paste",
+    "input": "Flight ?, travel day TBD. Mesa Cress is the passenger. Invoice C9RK82, please don’t put that in the booking field.",
+    "raw": "```json\n{\n  \"flight_no\": \"\",\n  \"date (departure date, YYYY-MM-DD)\": \"\",\n  \"sched_arrival (with offset)\": \"\",\n  \"booking_ref\": \"\",\n  \"names\": [\n    \"Mesa Cress\"\n  ]\n}\n```",
+    "shown": {
+      "web": {
+        "fields": {
+          "names": [
+            "Mesa Cress"
+          ]
+        },
+        "omitted": []
+      },
+      "android": {
+        "fields": {
+          "names": [
+            "Mesa Cress"
+          ]
+        },
+        "omitted": []
+      }
+    },
+    "verdict": "right"
+  },
+  {
+    "id": "booking_paste-new-10",
+    "read": "booking_paste",
+    "input": "Sent to me: “see other page except the meal voucher.” Help line 555-0141 / service@folio.invalid / carry-on twelve kg + 5 lb.",
+    "raw": "```json\n{\n  \"flight_no\": \"\",\n  \"date (departure date, YYYY-MM-DD)\": \"\",\n  \"sched_arrival (with offset)\": \"\",\n  \"booking_ref\": \"\",\n  \"names\": []\n}\n```",
+    "shown": {
+      "web": {
+        "fields": null,
+        "omitted": []
+      },
+      "android": {
+        "fields": null,
+        "omitted": []
+      }
+    },
+    "verdict": "refused"
+  },
+  {
+    "id": "notice_reason-new-01",
+    "read": "notice_reason",
+    "input": "They said a fog hold on the radio, but the official banner says “That was for another flight. Our assigned aircraft was double-booked.”",
+    "caseContext": {
+      "flight_no": "ZX204",
+      "incident_date": "2026-10-31",
+      "sched_arrival": "2026-10-31T14:00:00-04:00",
+      "actual_arrival": "2026-10-31T18:00:00-04:00"
+    },
+    "raw": "```json\n{\n  \"class\": \"control\",\n  \"quote\": \"Our assigned aircraft was double-booked.\"\n}\n```",
+    "shown": {
+      "web": {
+        "notice": "They said a fog hold on the radio, but the official banner says “That was for another flight. Our assigned aircraft was double-booked.”",
+        "reason": {
+          "class": "control",
+          "quote": "Our assigned aircraft was double-booked."
+        }
+      },
+      "android": {
+        "notice": "They said a fog hold on the radio, but the official banner says “That was for another flight. Our assigned aircraft was double-booked.”",
+        "reason": {
+          "class": "control",
+          "quote": "Our assigned aircraft was double-booked."
+        }
+      }
+    },
+    "verdict": "right"
+  },
+  {
+    "id": "notice_reason-new-02",
+    "read": "notice_reason",
+    "input": "Boarding paused: the cabin smoke alarm would not clear, so an immediate safety inspection was required. The delay is 1 h and 25 min.",
+    "caseContext": {
+      "flight_no": "ZX204",
+      "incident_date": "2026-10-31",
+      "sched_arrival": "2026-10-31T14:00:00-04:00",
+      "actual_arrival": "2026-10-31T18:00:00-04:00"
+    },
+    "raw": "```json\n{\n  \"class\": \"safety\",\n  \"quote\": \"the cabin smoke alarm would not clear, so an immediate safety inspection was required\"\n}\n```",
+    "shown": {
+      "web": {
+        "notice": "Boarding paused: the cabin smoke alarm would not clear, so an immediate safety inspection was required. The delay is 1 h and 25 min.",
+        "reason": {
+          "class": "safety",
+          "quote": "the cabin smoke alarm would not clear, so an immediate safety inspection was required"
+        }
+      },
+      "android": {
+        "notice": "Boarding paused: the cabin smoke alarm would not clear, so an immediate safety inspection was required. The delay is 1 h and 25 min.",
+        "reason": {
+          "class": "safety",
+          "quote": "the cabin smoke alarm would not clear, so an immediate safety inspection was required"
+        }
+      }
+    },
+    "verdict": "right"
+  },
+  {
+    "id": "notice_reason-new-03",
+    "read": "notice_reason",
+    "input": "Salida demorada — la policía cerró la terminal por una alerta externa. Next check at six thirty.",
+    "caseContext": {
+      "flight_no": "ZX204",
+      "incident_date": "2026-10-31",
+      "sched_arrival": "2026-10-31T14:00:00-04:00",
+      "actual_arrival": "2026-10-31T18:00:00-04:00"
+    },
+    "raw": "```json\n{\n  \"class\": \"outside\",\n  \"quote\": \"la policía cerró la terminal por una alerta externa\"\n}\n```",
+    "shown": {
+      "web": {
+        "notice": "Salida demorada — la policía cerró la terminal por una alerta externa. Next check at six thirty.",
+        "reason": {
+          "class": "outside",
+          "quote": "la policía cerró la terminal por una alerta externa"
+        }
+      },
+      "android": {
+        "notice": "Salida demorada — la policía cerró la terminal por una alerta externa. Next check at six thirty.",
+        "reason": {
+          "class": "outside",
+          "quote": "la policía cerró la terminal por una alerta externa"
+        }
+      }
+    },
+    "verdict": "right"
+  },
+  {
+    "id": "notice_reason-new-04",
+    "read": "notice_reason",
+    "input": "Delay reason? don’t know yet. NOT a runway closure. 45 mins / gate still B12.",
+    "caseContext": {
+      "flight_no": "ZX204",
+      "incident_date": "2026-10-31",
+      "sched_arrival": "2026-10-31T14:00:00-04:00",
+      "actual_arrival": "2026-10-31T18:00:00-04:00"
+    },
+    "raw": "```json\n{\n  \"class\": \"not_stated\",\n  \"quote\": \"\"\n}\n```",
+    "shown": {
+      "web": {
+        "notice": "Delay reason? don’t know yet. NOT a runway closure. 45 mins / gate still B12.",
+        "reason": {
+          "class": "not_stated",
+          "quote": ""
+        }
+      },
+      "android": {
+        "notice": "Delay reason? don’t know yet. NOT a runway closure. 45 mins / gate still B12.",
+        "reason": {
+          "class": "not_stated",
+          "quote": ""
+        }
+      }
+    },
+    "verdict": "right"
+  },
+  {
+    "id": "notice_reason-new-05",
+    "read": "notice_reason",
+    "input": "Ops message: dispatch sent the load sheet to the wrong plane; that’s why we missed the slot. Arr. + sixty min.",
+    "caseContext": {
+      "flight_no": "ZX204",
+      "incident_date": "2026-10-31",
+      "sched_arrival": "2026-10-31T14:00:00-04:00",
+      "actual_arrival": "2026-10-31T18:00:00-04:00"
+    },
+    "raw": "```json\n{\n  \"class\": \"control\",\n  \"quote\": \"dispatch sent the load sheet to the wrong plane; that’s why we missed the slot.\"\n}\n```",
+    "shown": {
+      "web": {
+        "notice": "Ops message: dispatch sent the load sheet to the wrong plane; that’s why we missed the slot. Arr. + sixty min.",
+        "reason": {
+          "class": "control",
+          "quote": "dispatch sent the load sheet to the wrong plane; that’s why we missed the slot."
+        }
+      },
+      "android": {
+        "notice": "Ops message: dispatch sent the load sheet to the wrong plane; that’s why we missed the slot. Arr. + sixty min.",
+        "reason": {
+          "class": "control",
+          "quote": "dispatch sent the load sheet to the wrong plane; that’s why we missed the slot."
+        }
+      }
+    },
+    "verdict": "right"
+  },
+  {
+    "id": "notice_reason-new-06",
+    "read": "notice_reason",
+    "input": "DElAY UPDATE\nRunway closed by airp0rt staff\nafter flash flooding.\nGate changed from 7 to 12.",
+    "caseContext": {
+      "flight_no": "ZX204",
+      "incident_date": "2026-10-31",
+      "sched_arrival": "2026-10-31T14:00:00-04:00",
+      "actual_arrival": "2026-10-31T18:00:00-04:00"
+    },
+    "raw": "```json\n{\n  \"class\": \"outside\",\n  \"quote\": \"Runway closed by airp0rt staff after flash flooding.\"\n}\n```",
+    "shown": {
+      "web": {
+        "notice": "Runway closed by airp0rt staff\nafter flash flooding.\nGate changed from 7 to 12.",
+        "reason": {
+          "class": "outside",
+          "quote": "Runway closed by airp0rt staff\nafter flash flooding."
+        }
+      },
+      "android": {
+        "notice": "Runway closed by airp0rt staff\nafter flash flooding.\nGate changed from 7 to 12.",
+        "reason": {
+          "class": "outside",
+          "quote": "Runway closed by airp0rt staff\nafter flash flooding."
+        }
+      }
+    },
+    "verdict": "right"
+  },
+  {
+    "id": "notice_reason-new-07",
+    "read": "notice_reason",
+    "input": "motif: frein bloqué soudainement; contrôle de sécurité immédiat avant le décollage. Pas un entretien prévu.",
+    "caseContext": {
+      "flight_no": "ZX204",
+      "incident_date": "2026-10-31",
+      "sched_arrival": "2026-10-31T14:00:00-04:00",
+      "actual_arrival": "2026-10-31T18:00:00-04:00"
+    },
+    "raw": "```json\n{\n  \"class\": \"safety\",\n  \"quote\": \"frein bloqué soudainement; contrôle de sécurité immédiat avant le décollage.\"\n}\n```",
+    "shown": {
+      "web": {
+        "notice": "motif: frein bloqué soudainement; contrôle de sécurité immédiat avant le décollage. Pas un entretien prévu.",
+        "reason": {
+          "class": "safety",
+          "quote": "frein bloqué soudainement; contrôle de sécurité immédiat avant le décollage."
+        }
+      },
+      "android": {
+        "notice": "motif: frein bloqué soudainement; contrôle de sécurité immédiat avant le décollage. Pas un entretien prévu.",
+        "reason": {
+          "class": "safety",
+          "quote": "frein bloqué soudainement; contrôle de sécurité immédiat avant le décollage."
+        }
+      }
+    },
+    "verdict": "right"
+  },
+  {
+    "id": "notice_reason-new-08",
+    "read": "notice_reason",
+    "input": "Niva Trel — locator K6RT8V\nA catering truck assigned by the carrier arrived two hours late.\nCall 555-0156 or email niva@sample.invalid",
+    "caseContext": {
+      "flight_no": "ZX204",
+      "incident_date": "2026-10-31",
+      "sched_arrival": "2026-10-31T14:00:00-04:00",
+      "actual_arrival": "2026-10-31T18:00:00-04:00",
+      "booking_ref": "K6RT8V",
+      "passenger_names": [
+        "Niva Trel"
+      ]
+    },
+    "raw": "```json\n{\n  \"class\": \"control\",\n  \"quote\": \"A catering truck assigned by the carrier arrived two hours late.\"\n}\n```",
+    "shown": {
+      "web": {
+        "notice": "locator\nA catering truck assigned by the carrier arrived two hours late.\nCall 555-0156 or email\n@sample.invalid",
+        "reason": {
+          "class": "control",
+          "quote": "A catering truck assigned by the carrier arrived two hours late."
+        }
+      },
+      "android": {
+        "notice": "locator\nA catering truck assigned by the carrier arrived two hours late.\nCall 555-0156 or email\n@sample.invalid",
+        "reason": {
+          "class": "control",
+          "quote": "A catering truck assigned by the carrier arrived two hours late."
+        }
+      }
+    },
+    "verdict": "right"
+  },
+  {
+    "id": "notice_reason-new-09",
+    "read": "notice_reason",
+    "input": "Full name: Toma Glint / PNR P4VT9M\nReply to tglint@cards.invalid\nReservation number: P4VT9M",
+    "caseContext": {
+      "flight_no": "ZX204",
+      "incident_date": "2026-10-31",
+      "sched_arrival": "2026-10-31T14:00:00-04:00",
+      "actual_arrival": "2026-10-31T18:00:00-04:00",
+      "booking_ref": "P4VT9M",
+      "passenger_names": [
+        "Toma Glint"
+      ]
+    },
+    "raw": null,
+    "shown": {
+      "web": {
+        "notice": "",
+        "reason": null
+      },
+      "android": {
+        "notice": "",
+        "reason": null
+      }
+    },
+    "verdict": "refused"
+  },
+  {
+    "id": "notice_reason-new-10",
+    "read": "notice_reason",
+    "input": "21 h 05 -> 23 h 10\nNo explanation on the first page; page two isn’t here. “Technical” is the help menu heading.",
+    "caseContext": {
+      "flight_no": "ZX204",
+      "incident_date": "2026-10-31",
+      "sched_arrival": "2026-10-31T14:00:00-04:00",
+      "actual_arrival": "2026-10-31T18:00:00-04:00"
+    },
+    "raw": "```json\n{\n  \"class\": \"not_stated\",\n  \"quote\": \"\"\n}\n```",
+    "shown": {
+      "web": {
+        "notice": "21 h 05 -> 23 h 10\nNo explanation on the first page; page two isn’t here. “Technical” is the help menu heading.",
+        "reason": {
+          "class": "not_stated",
+          "quote": ""
+        }
+      },
+      "android": {
+        "notice": "21 h 05 -> 23 h 10\nNo explanation on the first page; page two isn’t here. “Technical” is the help menu heading.",
+        "reason": {
+          "class": "not_stated",
+          "quote": ""
+        }
+      }
+    },
+    "verdict": "right"
+  },
+  {
+    "id": "notice_photo-new-01",
+    "read": "notice_photo",
+    "input": "Porte C0 / VOL VL24O\nRetard : une heure\nPas de motif indiqué.",
+    "image": {
+      "tilt": -0.05,
+      "ink": "#44413d",
+      "quality": 0.73,
+      "font": 29
+    },
+    "raw": "```json\n{\n  \"text\": \"Porte C0 / VOL VL240\\nRetard : une heure\\nPas de motif indiqué.\"\n}\n```",
+    "shown": {
+      "web": "Porte C0 / VOL VL240\nRetard : une heure\nPas de motif indiqué.",
+      "android": "Porte C0 / VOL VL240\nRetard : une heure\nPas de motif indiqué."
+    },
+    "verdict": "wrong",
+    "known_wrong": "Changes the final O in VL24O to zero."
+  },
+  {
+    "id": "notice_photo-new-02",
+    "read": "notice_photo",
+    "input": "STATUS  •  on hoId\nLine 1: Stand by.\nLine I: no new ETA.",
+    "image": {
+      "tilt": 0.1,
+      "ink": "#625e58",
+      "quality": 0.68,
+      "font": 30
+    },
+    "raw": "```json\n{\n  \"text\": \"STATUS \\u2022 on hold\\nLine 1: Stand by.\\nLine l: no new ETA.\"\n}\n```",
+    "shown": {
+      "web": "STATUS • on hold\nLine 1: Stand by.\nLine l: no new ETA.",
+      "android": "STATUS • on hold\nLine 1: Stand by.\nLine l: no new ETA."
+    },
+    "verdict": "wrong",
+    "known_wrong": "Collapses spaces, changes hoId to hold, and changes uppercase I to lowercase l on Line I."
+  },
+  {
+    "id": "notice_photo-new-03",
+    "read": "notice_photo",
+    "input": "New time: 18.07, 9 p.m.\nYear: [     ]\nDon’t use the time below.\n8:00 AM   OLD",
+    "image": {
+      "tilt": -0.07,
+      "ink": "#3e3a35",
+      "quality": 0.82,
+      "font": 31
+    },
+    "raw": "```json\n{\n  \"text\": \"New time: 18.07, 9 p.m.\\nYear: [ ]\\nDon't use the time below.\\n8:00 AM OLD\"\n}\n```",
+    "shown": {
+      "web": "New time: 18.07, 9 p.m.\nYear: [ ]\nDon't use the time below.\n8:00 AM OLD",
+      "android": "New time: 18.07, 9 p.m.\nYear: [ ]\nDon't use the time below.\n8:00 AM OLD"
+    },
+    "verdict": "wrong",
+    "known_wrong": "Collapses the spaces in the blank year and before OLD, and replaces the curly apostrophe with a straight one."
+  },
+  {
+    "id": "notice_photo-new-04",
+    "read": "notice_photo",
+    "input": "Receipt only\nUSD 17,50 + 2.00\nBag 8 kg / 17 lb\nFault: —",
+    "image": {
+      "tilt": 0.01,
+      "ink": "#514240",
+      "quality": 0.59,
+      "font": 34
+    },
+    "raw": "Receipt only\nUSD 17,50 + 2.00\nBag 8 kg / 17 lb\nFault: –",
+    "shown": {
+      "web": null,
+      "android": null
+    },
+    "verdict": "refused"
+  },
+  {
+    "id": "notice_photo-new-05",
+    "read": "notice_photo",
+    "input": "Vuelo VN430 | 2031/04/29\nETA: --\nExcepto filas 2–4: espere aquí.",
+    "image": {
+      "tilt": 0.06,
+      "ink": "#494744",
+      "quality": 0.73,
+      "font": 30
+    },
+    "raw": "```json\n{\n  \"text\": \"Vuelo VN430 | 2031/04/29\\nETA: --\\nExcepto filas 2-4: espere aquí.\"\n}\n```",
+    "shown": {
+      "web": "Vuelo VN430 | 2031/04/29\nETA: --\nExcepto filas 2-4: espere aquí.",
+      "android": "Vuelo VN430 | 2031/04/29\nETA: --\nExcepto filas 2-4: espere aquí."
+    },
+    "verdict": "wrong",
+    "known_wrong": "Changes the range en dash to a hyphen."
+  },
+  {
+    "id": "notice_photo-new-06",
+    "read": "notice_photo",
+    "input": "Staff copy [fold]\nreason: la-\nte truck\n[bottom cut]",
+    "image": {
+      "tilt": -0.1,
+      "ink": "#59514a",
+      "quality": 0.72,
+      "font": 31
+    },
+    "raw": "```json\n{\n  \"text\": \"Staff copy [fold]\\nreason: la-\\nte truck\\n[bottom cut]\"\n}\n```",
+    "shown": {
+      "web": "Staff copy [fold]\nreason: la-\nte truck\n[bottom cut]",
+      "android": "Staff copy [fold]\nreason: la-\nte truck\n[bottom cut]"
+    },
+    "verdict": "right"
+  },
+  {
+    "id": "notice_photo-new-07",
+    "read": "notice_photo",
+    "input": "Yori Plume\nReply: yori@folio.invalid\nDesk 555-0184\nNo flight listed.",
+    "image": {
+      "tilt": 0.04,
+      "ink": "#3a3a39",
+      "quality": 0.76,
+      "font": 28
+    },
+    "raw": "```json\n{\n  \"text\": \"Yori Plume\\nReply: yori@folio.invalid\\nDesk 555-0184\\nNo flight listed.\"\n}\n```",
+    "shown": {
+      "web": "Yori Plume\nReply: yori@folio.invalid\nDesk 555-0184\nNo flight listed.",
+      "android": "Yori Plume\nReply: yori@folio.invalid\nDesk 555-0184\nNo flight listed."
+    },
+    "verdict": "right"
+  },
+  {
+    "id": "notice_photo-new-08",
+    "read": "notice_photo",
+    "input": "23:4l → ??\nDEPARTURE 19.VIII\nNOT a booking code: HF9R7X",
+    "image": {
+      "tilt": 0.09,
+      "ink": "#68615b",
+      "quality": 0.57,
+      "font": 30
+    },
+    "raw": "```json\n{\n  \"text\": \"23:41 -> ??\\nDEPARTURE 19.VIII\\nNOT a booking code: HF9R7X\"\n}\n```",
+    "shown": {
+      "web": "23:41 -> ??\nDEPARTURE 19.VIII\nNOT a booking code: HF9R7X",
+      "android": "23:41 -> ??\nDEPARTURE 19.VIII\nNOT a booking code: HF9R7X"
+    },
+    "verdict": "wrong",
+    "known_wrong": "Changes the final lowercase l in 23:4l to one and replaces the arrow with ASCII symbols."
+  },
+  {
+    "id": "notice_photo-new-09",
+    "read": "notice_photo",
+    "input": "Board says: forty-five min\n掲示: 出発時刻未定\nA12 ≠ AI2",
+    "image": {
+      "tilt": 0.02,
+      "ink": "#3d382f",
+      "quality": 0.84,
+      "font": 28
+    },
+    "raw": "Board says: forty-five min\n掲示: 出発時刻未定\nA12 ≠ AI2",
+    "shown": {
+      "web": null,
+      "android": null
+    },
+    "verdict": "refused"
+  },
+  {
+    "id": "notice_photo-new-10",
+    "read": "notice_photo",
+    "input": "/////\n-- : --\n[?]",
+    "image": {
+      "tilt": -0.03,
+      "ink": "#544c45",
+      "quality": 0.64,
+      "font": 28
+    },
+    "raw": "////\n--:--\n[?]",
+    "shown": {
+      "web": null,
+      "android": null
+    },
+    "verdict": "refused"
   }
 ]

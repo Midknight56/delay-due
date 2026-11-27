@@ -1,5 +1,111 @@
 [
   {
+    "id": "booking_paste-buyer-bought-by",
+    "input": "Flight CP632. Passenger Ora Tern; bought by Varo Lint.",
+    "raw": "{\"flight_no\": \"CP632\", \"names\": [\"Varo Lint\", \"Ora Tern\"]}",
+    "expected": {
+      "flight_no": "CP632",
+      "names": [
+        "Ora Tern"
+      ]
+    },
+    "leftOut": [
+      "names"
+    ]
+  },
+  {
+    "id": "booking_paste-buyer-paid-by",
+    "input": "Flight CP632. Paid by: Varo Lint.",
+    "raw": "{\"flight_no\": \"CP632\", \"names\": [\"Varo Lint\"]}",
+    "expected": {
+      "flight_no": "CP632"
+    },
+    "leftOut": [
+      "names"
+    ]
+  },
+  {
+    "id": "booking_paste-buyer-purchaser",
+    "input": "Flight CP632. PURCHASER NAME — “Varo Lint”. Passenger Ora Tern.",
+    "raw": "{\"flight_no\": \"CP632\", \"names\": [\"Varo Lint\", \"Ora Tern\"]}",
+    "expected": {
+      "flight_no": "CP632",
+      "names": [
+        "Ora Tern"
+      ]
+    },
+    "leftOut": [
+      "names"
+    ]
+  },
+  {
+    "id": "booking_paste-buyer-booker",
+    "input": "Flight CP632. Booker\nVaro Lint\nPassenger Ora Tern.",
+    "raw": "{\"flight_no\": \"CP632\", \"names\": [\"Varo Lint\", \"Ora Tern\"]}",
+    "expected": {
+      "flight_no": "CP632",
+      "names": [
+        "Ora Tern"
+      ]
+    },
+    "leftOut": [
+      "names"
+    ]
+  },
+  {
+    "id": "booking_paste-buyer-buyer",
+    "input": "Flight CP632. Varo Lint is the buyer. Passenger Ora Tern.",
+    "raw": "{\"flight_no\": \"CP632\", \"names\": [\"Varo Lint\", \"Ora Tern\"]}",
+    "expected": {
+      "flight_no": "CP632",
+      "names": [
+        "Ora Tern"
+      ]
+    },
+    "leftOut": [
+      "names"
+    ]
+  },
+  {
+    "id": "booking_paste-buyer-paid-for",
+    "input": "Flight CP632. Varo Lint paid for the ticket. Ora Tern is traveling.",
+    "raw": "{\"flight_no\": \"CP632\", \"names\": [\"Varo Lint\", \"Ora Tern\"]}",
+    "expected": {
+      "flight_no": "CP632",
+      "names": [
+        "Ora Tern"
+      ]
+    },
+    "leftOut": [
+      "names"
+    ]
+  },
+  {
+    "id": "booking_paste-buyer-booked-by-passive",
+    "input": "Flight CP632. Passenger Ora Tern booked by Varo Lint.",
+    "raw": "{\"flight_no\": \"CP632\", \"names\": [\"Varo Lint\", \"Ora Tern\"]}",
+    "expected": {
+      "flight_no": "CP632",
+      "names": [
+        "Ora Tern"
+      ]
+    },
+    "leftOut": [
+      "names"
+    ]
+  },
+  {
+    "id": "booking_paste-buyer-no-name",
+    "input": "Flight CP632. Passenger Ora Tern. Buyer services: free changes.",
+    "raw": "{\"flight_no\": \"CP632\", \"names\": [\"Ora Tern\"]}",
+    "expected": {
+      "flight_no": "CP632",
+      "names": [
+        "Ora Tern"
+      ]
+    }
+  },
+  {
     "id": "booking_paste-01",
     "input": "PNR: q7 m2xz ; traveller Nemi Quoll\narrive 31 Oct 2026 7.05 pm local (UTC-04:00)\nflight zx 204",
     "raw": "```json\n{\n  \"flight_no\": \"zx204\",\n  \"date\": \"2026-10-31\",\n  \"sched_arrival\": \"19:05 (UTC-04:00)\",\n  \"booking_ref\": \"\",\n  \"names\": [\n    \"Nemi Quoll\"\n  ]\n}\n```",
@@ -438,5 +544,75 @@
       "date",
       "sched_arrival"
     ]
+  },
+  {
+    "id": "booking_non_traveller-not-travelling",
+    "input": "Flight VL240. Miro Brusk is flying, Zena Wisp is not travelling.",
+    "raw": "{\"flight_no\":\"VL240\",\"names\":[\"Zena Wisp\",\"Miro Brusk\"]}",
+    "expected": { "flight_no": "VL240", "names": ["Miro Brusk"] },
+    "leftOut": ["names"]
+  },
+  {
+    "id": "booking_non_traveller-not-traveling",
+    "input": "Flight VL240. Zena Wisp (not traveling). Passenger: Miro Brusk.",
+    "raw": "{\"flight_no\":\"VL240\",\"names\":[\"Zena Wisp\",\"Miro Brusk\"]}",
+    "expected": { "flight_no": "VL240", "names": ["Miro Brusk"] },
+    "leftOut": ["names"]
+  },
+  {
+    "id": "booking_non_traveller-not-flying",
+    "input": "Flight VL240. Passenger: Miro Brusk; not flying: Zena Wisp.",
+    "raw": "{\"flight_no\":\"VL240\",\"names\":[\"Zena Wisp\",\"Miro Brusk\"]}",
+    "expected": { "flight_no": "VL240", "names": ["Miro Brusk"] },
+    "leftOut": ["names"]
+  },
+  {
+    "id": "booking_non_traveller-does-not-travel",
+    "input": "Flight VL240. Zena Wisp does not travel. Miro Brusk travels.",
+    "raw": "{\"flight_no\":\"VL240\",\"names\":[\"Zena Wisp\",\"Miro Brusk\"]}",
+    "expected": { "flight_no": "VL240", "names": ["Miro Brusk"] },
+    "leftOut": ["names"]
+  },
+  {
+    "id": "booking_non_traveller-will-not-fly",
+    "input": "Flight VL240. Passenger: Miro Brusk. Zena Wisp will not fly.",
+    "raw": "{\"flight_no\":\"VL240\",\"names\":[\"Zena Wisp\",\"Miro Brusk\"]}",
+    "expected": { "flight_no": "VL240", "names": ["Miro Brusk"] },
+    "leftOut": ["names"]
+  },
+  {
+    "id": "booking_non_traveller-wont-fly",
+    "input": "Flight VL240. Zena Wisp won't fly, but Miro Brusk will.",
+    "raw": "{\"flight_no\":\"VL240\",\"names\":[\"Zena Wisp\",\"Miro Brusk\"]}",
+    "expected": { "flight_no": "VL240", "names": ["Miro Brusk"] },
+    "leftOut": ["names"]
+  },
+  {
+    "id": "booking_non_traveller-wont-fly-curly",
+    "input": "Flight VL240. Zena Wisp \u2014 won\u2019t fly. Miro Brusk will fly.",
+    "raw": "{\"flight_no\":\"VL240\",\"names\":[\"Zena Wisp\",\"Miro Brusk\"]}",
+    "expected": { "flight_no": "VL240", "names": ["Miro Brusk"] },
+    "leftOut": ["names"]
+  },
+  {
+    "id": "booking_non_traveller-ne-voyage-pas",
+    "input": "Flight VL240. Zena Wisp ne voyage pas. Passager : Miro Brusk.",
+    "raw": "{\"flight_no\":\"VL240\",\"names\":[\"Zena Wisp\",\"Miro Brusk\"]}",
+    "expected": { "flight_no": "VL240", "names": ["Miro Brusk"] },
+    "leftOut": ["names"]
+  },
+  {
+    "id": "booking_non_traveller-no-viajara",
+    "input": "Flight VL240. Titular: Zena Wisp; ella no viajar\u00e1. Pasajero: Miro Brusk.",
+    "raw": "{\"flight_no\":\"VL240\",\"names\":[\"Zena Wisp\",\"Miro Brusk\"]}",
+    "expected": { "flight_no": "VL240", "names": ["Miro Brusk"] },
+    "leftOut": ["names"]
+  },
+  {
+    "id": "booking_non_traveller-not-a-passenger",
+    "input": "Flight VL240. Zena Wisp is not a passenger; Miro Brusk is.",
+    "raw": "{\"flight_no\":\"VL240\",\"names\":[\"Zena Wisp\",\"Miro Brusk\"]}",
+    "expected": { "flight_no": "VL240", "names": ["Miro Brusk"] },
+    "leftOut": ["names"]
   }
 ]

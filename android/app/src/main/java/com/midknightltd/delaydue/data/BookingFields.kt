@@ -39,10 +39,39 @@ private val ref = Regex("""\b$CODE_LABEL\b[ \t]*:?[ \t]*(?:\r?\n[ \t]*)?([A-Z0-9
 private val refShape = Regex("[A-Z0-9]{6}", RegexOption.IGNORE_CASE)
 private val spacing = Regex("""[ \t\r\n]""")
 private val nameShape = Regex("""[\p{L}\p{M}][\p{L}\p{M}.'\u2019 -]*\p{L}""")
+private const val BUYER_ROLE = "(?:buyer|booker|purchaser|payer)"
+private const val BUYER_LABEL =
+    """\b(?:(?:booked|bought|purchased|paid(?:[ \t]+for)?)[ \t]+by|$BUYER_ROLE(?:['\u2019]s)?(?:[ \t]+name)?)\b""" +
+    """(?:[ \t]+(?:is|was)\b)?(?:[ \t\r\n]+|[ \t]*[:=\u2013\u2014-][ \t\r\n]*)["'\u2018\u2019\u201C\u201D]?"""
+private const val BUYER_DESCRIPTION =
+    """(?:[ \t]+(?:is|was)[ \t]+(?:the[ \t]+)?$BUYER_ROLE\b|[ \t]*\([ \t]*$BUYER_ROLE[ \t]*\)|""" +
+    """[ \t]+(?:booked|bought|purchased|paid[ \t]+for)[ \t]+(?:the|this|a|an|their)[ \t]+(?:booking|ticket|flight|trip|fare|reservation)\b)"""
 
 private fun compact(value: String) = value.replace(spacing, "").uppercase(Locale.ROOT)
 private fun sourceHas(source: String, value: String) =
     Regex("""(?<![\p{L}\p{N}])""" + Regex.escape(value) + """(?![\p{L}\p{N}])""").containsMatchIn(source)
+
+private fun namedAsBuyer(source: String, name: String): Boolean {
+    val writtenName = Regex.escape(name)
+    return Regex(
+        """(?:$BUYER_LABEL$writtenName(?![\p{L}\p{N}])|(?<![\p{L}\p{N}])$writtenName$BUYER_DESCRIPTION)""",
+        RegexOption.IGNORE_CASE,
+    ).containsMatchIn(source)
+}
+
+private const val NO_TRAVEL = """(?:""" +
+    """(?:(?:is|are)[ \t]+)?not[ \t]+(?:travell?ing|flying|(?:a[ \t]+)?(?:travell?er|passenger))|""" +
+    """(?:not|(?:do|does|will)[ \t]+not|(?:don|doesn|won)['\u2019]t)[ \t]+(?:travel|fly)|""" +
+    """no[ \t]+(?:viaja(?:n|r[\u00E1n]?)?|vuelan?|volar[\u00E1]?)|ne[ \t]+voyage(?:nt|ra)?[ \t]+pas)"""
+
+private fun namedAsNotTravelling(source: String, name: String): Boolean {
+    val writtenName = Regex.escape(name)
+    // Match a predicate attached to this name, or a label that starts a clause.
+    val afterName = """(?<![\p{L}\p{M}\p{N}])$writtenName["'\u2019\u201D]?(?:[ \t]+|[ \t]*[,;:(\u2013\u2014-][ \t]*|[ \t]*\r?\n[ \t]*)""" +
+        """(?:(?:he|she|they|il|elle|[\u00E9]l|ella)[ \t]+)?$NO_TRAVEL(?![\p{L}\p{M}\p{N}]|[ \t]*:)"""
+    val label = """(?:^|[.!?;|\r\n])[ \t]*$NO_TRAVEL[ \t]*:[ \t]*["'\u2018\u201C]?$writtenName(?![\p{L}\p{M}\p{N}])"""
+    return Regex("$afterName|$label", RegexOption.IGNORE_CASE).containsMatchIn(source)
+}
 
 private fun sectionDate(section: String, impliedYear: String? = null): String? {
     val written = dates.findAll(section).map { it.value }.distinct().singleOrNull() ?: return null
@@ -127,7 +156,8 @@ internal fun checkBookingFields(candidate: JsonObject, source: String, repaired:
     val names = (candidate["names"] as? JsonArray).orEmpty()
     val copiedNames = names.filter { element ->
         val name = (element as? JsonPrimitive)?.takeIf { it.isString }?.content
-        name != null && nameShape.matches(name) && sourceHas(source, name)
+        name != null && nameShape.matches(name) && sourceHas(source, name) &&
+            !namedAsBuyer(source, name) && !namedAsNotTravelling(source, name)
     }
     if (copiedNames.size != names.size) leftOut.add("names")
     val fields = buildJsonObject {
