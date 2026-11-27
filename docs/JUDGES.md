@@ -21,7 +21,7 @@ If the device model is unavailable, type the booking fields from the practice bo
 
 At step 7, after **Send**, the reason line updates to **This reads as: within the airline's control.** There is no **Readers agree** line.
 
-At step 15, **Second reader** needs signal. If the notice still needs a reading, pressing **Second reader** offline shows **Second reader waiting**. With only the practice reason you picked by hand, **Verdict** shows **Your choice: within the airline's control.** There is no device verdict to compare. Use a device model for this step.
+At step 15, **Second reader** needs signal. Offline, **Verdict** shows **Second reader waiting** when the notice still needs a reading. If a reading is already waiting, **Second reader** is greyed out. With only the practice reason you picked by hand, **Verdict** shows **Your choice: within the airline's control.** There is no device verdict to compare. Go online. The waiting reading goes up by itself, because **Cloud help** is on, so no **What goes up** box opens.
 
 ## When something goes wrong
 

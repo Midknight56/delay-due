@@ -143,6 +143,9 @@ class CaseReviewTest {
         core.whatGoesUp.presenter = PreviewPresenter { shown = it.text; Decision.SEND }
         val written = core.writeLetter(workspaceId, record)
         assertFalse(written.short, "Cloud preview shown: ${shown.isNotEmpty()}. Model calls: ${world.engine.calls.size}.")
+        assertContains(shown, "The rules are the Canada Air Passenger Protection Regulations.")
+        assertContains(shown, "Do not use dashes between words or numbers in the subject or body.")
+        assertFalse("pack_name" in shown)
         val facts = Json.parseToJsonElement(shown.substringAfter("Use only these facts: ").substringBefore(". Keep the slots")).jsonObject
         assertEquals(buildJsonObject {
             put("flight_no", "ZZ123")
@@ -152,7 +155,6 @@ class CaseReviewTest {
             put("quote", "Crew scheduling error")
             put("amount", 700)
             put("sections", JsonArray(listOf(JsonPrimitive("19(1)"))))
-            put("pack_name", "Canada Air Passenger Protection Regulations")
         }, facts)
         assertTrue(listOf("Ada Renter", "QXBRTM", "Boarding started later").none { it in shown })
         assertEquals(shown, world.engine.calls.single().prompt)

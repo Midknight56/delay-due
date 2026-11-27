@@ -29,6 +29,20 @@ class LetterWriteTest {
     @Test fun keepsAnEnDashAfterReplacingItWithAComma() =
         keepsLetter("My flight arrived late \u2013 please review my claim.", "My flight arrived late, please review my claim.")
 
+    @Test fun cleansSpacedDashesInTheSubjectAndBody() = runTest {
+        for (dash in listOf('-', '\u2010', '\u2011', '\u2012', '\u2013', '\u2014', '\u2015')) {
+            val (world, written) = write(letter(
+                opening = "The flight was on 2026-11-23 ${dash}Booking {{BOOKING}}${dash} with code Q4H7T2. Gate 12 $dash 14.",
+                subject = "Compensation Claim for Flight ZZ123 on 2026-11-23 $dash Booking Reference {{BOOKING}}",
+            ))
+            assertFalse(written.short)
+            val draft = assertNotNull(written.draft)
+            assertEquals("Compensation Claim for Flight ZZ123 on 2026-11-23, Booking Reference {{BOOKING}}", draft.subject)
+            assertContains(draft.body, "The flight was on 2026-11-23, Booking {{BOOKING}}, with code Q4H7T2. Gate 12, 14.")
+            assertEquals(1, world.engine.calls.size)
+        }
+    }
+
     @Test fun keepsAMixedCaseSlot() = keepsLetter(section = "{{Section}}")
 
     @Test fun keepsASlotInSingleBraces() = keepsLetter(section = "{SECTION}")
@@ -44,6 +58,8 @@ class LetterWriteTest {
     @Test fun retriesAnUnknownSlot() = retries(letter(section = "{{RULE}}"), "unknown_slot")
 
     @Test fun retriesAMissingSlot() = retries(letter(section = "the regulations"), "missing_slot")
+
+    @Test fun retriesABareAmountInPlaceOfItsSlot() = retries(letter(amount = "700"), "missing_slot")
 
     @Test fun retriesAStrayBrace() = retries(letter("My flight arrived late}."), "unknown_slot")
 
@@ -173,8 +189,9 @@ class LetterWriteTest {
         opening: String = "My flight arrived late.",
         section: String = "{{SECTION}}",
         subject: String = "Claim for booking {{BOOKING}}",
+        amount: String = "{{AMOUNT}}",
     ) = buildJsonObject {
         put("subject", subject)
-        put("body", "Hello,\n\n$opening I request {{AMOUNT}} under section $section.\n\nThank you,\n{{NAME}}")
+        put("body", "Hello,\n\n$opening I request $amount under section $section.\n\nThank you,\n{{NAME}}")
     }
 }

@@ -43,7 +43,6 @@ internal fun letterFacts(record: JsonObject): JsonObject {
         put("quote", quote)
         put("amount", verdict.amount?.amounts?.singleOrNull()?.let(::JsonPrimitive) ?: JsonNull)
         put("sections", JsonArray(listOfNotNull(verdict.amount?.section?.let(::JsonPrimitive))))
-        put("pack_name", ApprRules.pack.caseField("name"))
     }
 }
 
@@ -69,6 +68,10 @@ internal fun LetterDraft.hasLetterSlots() = (subject + body).any { it == '{' || 
 internal fun LetterDraft.canExportLetter() = subject.isNotBlank() && body.isNotBlank() && !hasLetterSlots()
 
 private val wordDash = Regex("""\p{L}\s*[\u2010-\u2015-]\s*\p{L}""")
+private const val tokenEdge = """(?:[\p{L}\p{M}\p{N}]|\{\{[A-Z]+\}\})"""
+private const val dashChar = """[\u2010-\u2015-]"""
+private const val space = """[\p{Z}\s\uFEFF]"""
+private val spacedDash = Regex("($tokenEdge)(?:$space+$dashChar$space*|$dashChar$space+)(?=$tokenEdge)")
 private val templateDash = Regex("""(\p{L}|\{\{[A-Z]+\}\})\s*([\u2010-\u2015-])\s*(?=\p{L}|\{\{[A-Z]+\}\})""")
 private val knownSlot = Regex(
     """\{\{(NAME|BOOKING|AMOUNT|SECTION)\}\}|\{(NAME|BOOKING|AMOUNT|SECTION)\}|\[(NAME|BOOKING|AMOUNT|SECTION)\]""",
@@ -76,7 +79,7 @@ private val knownSlot = Regex(
 )
 private val bracketedSlot = Regex("""\[[A-Z][A-Z0-9_]*\]""")
 
-// A fact's own name (pack_name, flight_no) copied into the letter. No real letter has a word with an underscore.
+// A fact's own name (such as flight_no) copied into the letter.
 private val factName = Regex("""\b[A-Za-z]+_[A-Za-z_]+\b""")
 private const val classWord = "(?:control|safety|outside)"
 private const val codeStart = """(?<![\p{L}\p{M}\p{N}_])"""
@@ -102,6 +105,7 @@ private fun cleanLetterText(text: String): String = plainAnswer(text)
         val name = match.groupValues.drop(1).first { it.isNotEmpty() }
         "{{${name.uppercase(Locale.ROOT)}}}"
     }
+    .replace(spacedDash, "\$1, ")
     .replace(templateDash) { match ->
         val (left, dash) = match.destructured
         left + if (dash.single() in '\u2013'..'\u2015') ", " else " "
@@ -144,7 +148,9 @@ internal suspend fun Core.writeLetter(workspaceId: String, record: JsonObject): 
         it.record?.id == workspaceId && it.ownerUid == owner && "cases/$id" in it.domainRecords
     }
     if (!canSend() || config.models("cloud_models_heavy").isEmpty()) return short
-    val prompt = Shared.text("prompts/f6_letter.txt").trimEnd().replaceFirst("{facts}", letterFacts(record).toString())
+    val prompt = Shared.text("prompts/f6_letter.txt").trimEnd()
+        .replaceFirst("{rulePackName}", ApprRules.pack.caseField("name"))
+        .replaceFirst("{facts}", letterFacts(record).toString())
     val payload = Payload(LETTER_FEATURE, prompt)
     return try {
         if (!askBeforeCloud(payload)) return short

@@ -21,7 +21,7 @@ const flight: Partial<CaseRecord> = {
 const record = { ...draftCase('sample', '2026-11-23T18:00:00Z'), ...flight };
 const facts = {
   flight_no: 'ZZ123', date: '2026-11-23', delay_minutes: 380, class: "within the airline's control and not required for safety", quote, amount: 700,
-  sections: ['19(1)'], pack_name: 'Canada Air Passenger Protection Regulations',
+  sections: ['19(1)'],
 };
 let core: Awaited<ReturnType<typeof boot>>;
 
@@ -45,6 +45,9 @@ it('sends only the listed facts and fills the claim on this device', async () =>
     expect(asks.seen).toEqual(['f6_letter']);
     const sent = app.hybrid.preview.log().find((entry) => entry.feature === 'f6_letter')!;
     expect(sent.text).toContain(JSON.stringify(facts));
+    expect(sent.text).toContain('The rules are the Canada Air Passenger Protection Regulations.');
+    expect(sent.text).toContain('Do not use dashes between words or numbers in the subject or body.');
+    expect(sent.text).not.toContain('pack_name');
     expect(sent.text).not.toMatch(/Ada Renter|QXBRTM|Boarding started later/);
     expect(letterFacts(record)).toEqual(facts);
     const letter = fillCaseLetter(record, written.draft);
@@ -135,6 +138,28 @@ const modelLetter = (opening: string, section = '{{SECTION}}') => ({
   body: `Hello,\n\n${opening} I request {{AMOUNT}} under section ${section}.\n\nThank you,\n{{NAME}}`,
 });
 
+it.each(['-', '\u2010', '\u2011', '\u2012', '\u2013', '\u2014', '\u2015'])('cleans a spaced %s in the subject and body', async (dash) => {
+  const demo = core.app.demo!;
+  const before = demo.calls.length;
+  const asks = answerAsks(core, 'send');
+  const opening = `The flight was on 2026-11-23 ${dash}Booking {{BOOKING}}${dash} with code Q4H7T2. Gate 12 ${dash} 14.`;
+  const answer = { ...modelLetter(opening), subject: `Compensation Claim for Flight ZZ123 on 2026-11-23 ${dash} Booking Reference {{BOOKING}}` };
+  demo.scripts.push({ match: 'Write a short, polite claim letter', steps: [{ text: JSON.stringify(answer) }] });
+  try {
+    const written = await writeLetter(record);
+    expect(written).toEqual({
+      short: false,
+      draft: {
+        ...modelLetter('The flight was on 2026-11-23, Booking {{BOOKING}}, with code Q4H7T2. Gate 12, 14.'),
+        subject: 'Compensation Claim for Flight ZZ123 on 2026-11-23, Booking Reference {{BOOKING}}',
+      },
+    });
+    expect(demo.calls.slice(before)).toHaveLength(1);
+  } finally {
+    asks.stop();
+  }
+});
+
 it.each([
   ['control', "within the airline's control and not required for safety"],
   ['safety', "within the airline's control but required for safety"],
@@ -172,6 +197,7 @@ it.each([
 it.each([
   ['an unknown slot', modelLetter('My flight arrived late.', '{{RULE}}')],
   ['a missing slot', modelLetter('My flight arrived late.', 'the regulations')],
+  ['a bare amount in place of its slot', { ...modelLetter('My flight arrived late.'), body: modelLetter('My flight arrived late.').body.replace('{{AMOUNT}}', '700') }],
   ['a stray brace', modelLetter('My flight arrived late}.')],
   ['a blank subject', { ...modelLetter('My flight arrived late. {{BOOKING}}'), subject: '   ' }],
   ['a control code in the body', modelLetter('My delay of 380 minutes was in the control class.')],

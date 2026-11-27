@@ -20,7 +20,6 @@ export function letterFacts(record: CaseRecord) {
     quote: quote && read && checkRead({ ...read, quote }, scrubNotice(record.notice_text, record)).ok ? quote : null,
     amount: verdict.amount?.amounts.length === 1 ? verdict.amount.amounts[0]! : null,
     sections: verdict.amount ? [verdict.amount.section] : [],
-    pack_name: rulePack().name,
   };
 }
 
@@ -46,7 +45,7 @@ export function letterExportable(letter: LetterDraft) {
   return !!(letter.subject.trim() && letter.body.trim()) && noLetterSlots(letter);
 }
 
-/** A fact's own name (pack_name, flight_no) copied into the letter. No real letter has a word with an underscore. */
+/** A fact's own name (such as flight_no) copied into the letter. */
 const factName = /\b[a-z]+_[a-z_]+\b/i;
 const classWord = '(?:control|safety|outside)';
 const codeStart = String.raw`(?<![\p{L}\p{M}\p{N}_])`;
@@ -65,11 +64,16 @@ const classCode = new RegExp([
 ].join('|'), 'iu');
 const knownSlot = /\{\{(NAME|BOOKING|AMOUNT|SECTION)\}\}|\{(NAME|BOOKING|AMOUNT|SECTION)\}|\[(NAME|BOOKING|AMOUNT|SECTION)\]/gi;
 const bracketedSlot = /\[[A-Z][A-Z0-9_]*\]/;
+const tokenEdge = String.raw`(?:[\p{L}\p{M}\p{N}]|\{\{[A-Z]+\}\})`;
+const dashChar = String.raw`[\u2010-\u2015-]`;
+const space = String.raw`[\p{Z}\s\uFEFF]`;
+const spacedDash = new RegExp(`(${tokenEdge})(?:${space}+${dashChar}${space}*|${dashChar}${space}+)(?=${tokenEdge})`, 'gu');
 const wordDash = /(\p{L}|\{\{[A-Z]+\}\})\s*([\u2010-\u2015-])\s*(?=\p{L}|\{\{[A-Z]+\}\})/gu;
 
 function cleanLetterText(text: string) {
   return plainAnswer(text)
     .replace(knownSlot, (_, double, single, square) => '{{' + (double ?? single ?? square).toUpperCase() + '}}')
+    .replace(spacedDash, '$1, ')
     .replace(wordDash, (_, left, dash) => left + (/[\u2013-\u2015]/u.test(dash) ? ', ' : ' '));
 }
 
@@ -89,7 +93,11 @@ export async function writeLetter(record: CaseRecord, signal?: AbortSignal): Pro
   const short = { draft: null, short: true };
   const canSend = () => store === app.store && app.state.online && cloudOpen() && !signal?.aborted;
   if (!canSend() || !hybrid.config.modelList('cloud_models_heavy').length) return short;
-  const input = { prompt: prompt.trimEnd().replace('{facts}', () => JSON.stringify(letterFacts(record))) };
+  const input = {
+    prompt: prompt.trimEnd()
+      .replace('{rulePackName}', () => rulePack().name)
+      .replace('{facts}', () => JSON.stringify(letterFacts(record))),
+  };
   try {
     await hybrid.preview.assertClean?.(input.prompt);
     if (!canSend()) return short;

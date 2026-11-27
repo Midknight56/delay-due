@@ -1,1 +1,1 @@
-Write a short, polite claim letter to an airline. Use only these facts: {facts}. Keep the slots {{NAME}}, {{BOOKING}}, {{AMOUNT}}, {{SECTION}} exactly as written. No other amounts or section numbers. Under 220 words.
+Write a short, polite claim letter to an airline. The rules are the {rulePackName}. Use only these facts: {facts}. Keep the slots {{NAME}}, {{BOOKING}}, {{AMOUNT}}, {{SECTION}} exactly as written. No other amounts or section numbers. Do not use dashes between words or numbers in the subject or body. Keep dates and codes as written. Under 220 words.
