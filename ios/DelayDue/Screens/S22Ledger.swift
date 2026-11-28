@@ -25,7 +25,9 @@ struct LedgerScreen: View {
         .accessibilityElement(children: .combine)
         .accessibilityLabel(S.t("ledger.row_label", ["name": name, "device": c.device, "cloud": c.cloud, "waiting": c.waiting, "rejected": c.rejected]))
       }
-      Text(S.t("ledger.unreported")).font(T.small).foregroundStyle(T.p.secondText)
+      if app.hasUnreportedLedgerAnswer {
+        Text("\(S.t("chip.unknown")). \(S.t("ledger.unreported"))").font(T.small).foregroundStyle(T.p.secondText)
+      }
       SectionTitle(S.t("ledger.jobs"))
       if app.jobs.isEmpty { Text(S.t("ledger.none")).font(T.body).foregroundStyle(T.p.secondText) }
       ForEach(app.jobs) { j in job(j) }

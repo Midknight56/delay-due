@@ -26,11 +26,14 @@ extension AppModel {
     for job in jobs where job.isLive { waiting[job.feature, default: 0] += 1 }
     var counts = await ai.ledger.counts(waiting: waiting)
     var sent = await ai.ledger.bytesUp()
+    var hasUnreportedAnswer = false
     for entry in await ai.ledger.store.entries() where entry.ok && entry.source == .inCloud && !AnswerSource.isReported(modelVersion: entry.modelName) {
+      hasUnreportedAnswer = true
       if let count = counts[entry.feature], count.cloud > 0 { counts[entry.feature]?.cloud -= 1 }
       sent -= entry.bytesUp
     }
     ledgerCounts = counts
+    hasUnreportedLedgerAnswer = hasUnreportedAnswer
     bytesUp = max(0, sent)
   }
 }

@@ -92,6 +92,7 @@ final class AppModel {
   // Cloud jobs and the ledger.
   var jobs: [CloudJob] = []
   var ledgerCounts: [String: LedgerCounts] = [:]
+  var hasUnreportedLedgerAnswer = false
   var bytesUp = 0
   var credentialWaitLines: [String: String] = [:]
 
