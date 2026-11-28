@@ -40,7 +40,7 @@ import com.midknightltd.hybridkit.base.CloudState
 import com.midknightltd.hybridkit.preview.Decision
 
 /** The countries offered on the sheet: the open list first (shared rules/cloud-regions.json), then the rest. */
-private val OTHER = listOf("GB", "IE", "FR", "DE", "MX", "BS", "BB", "TT", "ZZ")
+private val OTHER = listOf("GB", "IE", "FR", "DE", "ZZ")
 
 /** Why the cloud is closed, the same names as web closedReason(); null when it is open. */
 fun Core.closedReason(): String? {
@@ -69,8 +69,8 @@ fun reasonWords(why: String): String = S(
     }
 )
 
-/** The feature's name from the shared words (up.feature_<id>); the id itself when the table has none. */
-fun featureWords(feature: String): String = S("up.feature_$feature").takeUnless { it == "up.feature_$feature" } ?: feature
+fun featureWords(feature: String): String = S("up.feature_$feature").takeUnless { it == "up.feature_$feature" }
+    ?: S("up.feature_other")
 
 /** The two questions: 18 or older, and the country. Saved on this device only. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -177,8 +177,18 @@ fun UpSheetHost(core: Core) {
                     AdaptiveTableRow(S("up.feature"), featureWords(p.feature))
                     AdaptiveTableRow(S("up.model"), model)
                     AdaptiveTableRow(S("up.size"), bytesText(p.totalBytes.toLong()), numeric = true)
-                    p.attachments.forEach { a -> Text(text = "${a.label}, ${bytesText(a.bytes.toLong())}", style = AppType.small, color = AppTheme.pal.secondText) }
-                    CardBox { Text(text = p.text, style = AppType.small, color = AppTheme.pal.text, modifier = Modifier.testTag("up-payload")) }
+                    p.attachments.forEach { a ->
+                        val label = S(when (a.kind) {
+                            "pdf" -> "up.attachment_pdf"
+                            "image" -> "up.attachment_photo"
+                            else -> "up.attachment_file"
+                        })
+                        Text(text = "$label, ${bytesText(a.bytes.toLong())}", style = AppType.small, color = AppTheme.pal.secondText)
+                    }
+                    CardBox {
+                        Text(text = upRequestText(p.feature, p.text), style = AppType.small,
+                            color = AppTheme.pal.text, modifier = Modifier.testTag("up-payload"))
+                    }
                     Text(text = S("up.free_line"), style = AppType.small, color = AppTheme.pal.secondText)
                     if (isPhoto) TickLine(S("up.image_tick"), ticked, "up-tick") { ticked = it }
                     if (canRemember) TickLine(S("up.dont_ask"), dontAsk, "up-dont-ask") { dontAsk = it }

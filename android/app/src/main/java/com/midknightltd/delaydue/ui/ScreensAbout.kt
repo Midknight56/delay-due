@@ -27,8 +27,8 @@ fun ScreensAbout(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             AboutNote(title = S("about.not_title"), body = S("about.not"))
-            AboutNote(title = S("about.data_title"), body = S("about.data"))
-            AboutNote(title = S("about.appcheck_title"), body = S("about.appcheck"))
+            AboutNote(title = S("about.data_title"), body = S("about.evidence_data"))
+            AboutNote(title = S("about.appcheck_title"), body = S("about.cloud_check"))
             AboutNote(title = S("about.licence"), body = app["maker"]?.jsonPrimitive?.content.orEmpty())
             Text(
                 text = S("about.version", "v" to app["version"]?.jsonPrimitive?.content.orEmpty()),

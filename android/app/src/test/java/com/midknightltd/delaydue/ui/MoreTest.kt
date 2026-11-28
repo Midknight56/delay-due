@@ -58,6 +58,8 @@ class MoreTest {
         Seed.workspace(w.core)
         w.core.setSync(false)
         show(w)
+        rule.onNodeWithText(S("up.sync_off")).assertExists()
+        rule.onNodeWithText(S("more.cloud_off")).assertDoesNotExist()
         rule.onNodeWithTag("more-sync", useUnmergedTree = true).performScrollTo().performClick()
         rule.onNodeWithText(S("more.keep_local"), useUnmergedTree = true).performClick()
         assertFalse(w.core.consent.syncOn)

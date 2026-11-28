@@ -133,7 +133,7 @@ private fun Core.checkedLetter(text: String): LetterDraft? {
     }
 }
 
-internal data class WrittenLetter(val draft: LetterDraft?, val short: Boolean)
+internal data class WrittenLetter(val draft: LetterDraft?, val short: Boolean, val edited: LetterDraft? = null)
 
 private suspend fun Core.askBeforeCloud(payload: Payload): Boolean {
     whatGoesUp.deny.assertClean(payload)

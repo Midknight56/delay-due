@@ -39,7 +39,10 @@ internal val practiceReasonAnswer = buildJsonObject {
 internal fun judgeWorld(scope: CoroutineScope, online: Boolean = true, answers: List<FakeAnswer> = emptyList()) =
     DebugWorld(scope, online = online, answers = answers, today = "2026-11-24",
         device = FakeDeviceControl(DeviceStatus.AVAILABLE), world = FakeWorld(deviceAvailable = true),
-        config = mutableMapOf("cloud_enabled" to "true", "cloud_allowed_countries" to """["US","CA","AU","NZ","JM"]"""))
+        config = mutableMapOf(
+            "cloud_enabled" to "true",
+            "cloud_allowed_countries" to Core.remoteDefaults.getValue("cloud_allowed_countries"),
+        ))
 
 @RunWith(RobolectricTestRunner::class)
 @OptIn(ExperimentalCoroutinesApi::class)

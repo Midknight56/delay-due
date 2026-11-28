@@ -32,7 +32,10 @@ class ModelAnswerReadTest {
         DebugWorld(scope, signedIn = true, online = online,
             device = FakeDeviceControl(if (device) DeviceStatus.AVAILABLE else DeviceStatus.UNAVAILABLE),
             world = FakeWorld(deviceAvailable = device),
-            config = mutableMapOf("cloud_enabled" to "true", "cloud_allowed_countries" to """["US","CA","AU","NZ","JM"]"""),
+            config = mutableMapOf(
+                "cloud_enabled" to "true",
+                "cloud_allowed_countries" to Core.remoteDefaults.getValue("cloud_allowed_countries"),
+            ),
             answers = texts.mapIndexed { i, text -> FakeAnswer(feature, text = text, times = if (i == texts.lastIndex) 0 else 1) })
 
     private fun Core.enableCloud() {

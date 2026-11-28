@@ -28,7 +28,10 @@ class NoDeviceModelTest {
     private fun world(scope: CoroutineScope) = DebugWorld(scope, signedIn = true,
         device = FakeDeviceControl(DeviceStatus.UNAVAILABLE), world = FakeWorld(deviceAvailable = false),
         answers = listOf(FakeAnswer(SECOND_READER, obj = reasonAnswer)),
-        config = mutableMapOf("cloud_enabled" to "true", "cloud_allowed_countries" to """["US","CA","AU","NZ","JM"]"""))
+        config = mutableMapOf(
+            "cloud_enabled" to "true",
+            "cloud_allowed_countries" to Core.remoteDefaults.getValue("cloud_allowed_countries"),
+        ))
 
     private suspend fun caseWithFlight(core: Core, cloudHelp: Boolean): Pair<String, String> {
         core.start()

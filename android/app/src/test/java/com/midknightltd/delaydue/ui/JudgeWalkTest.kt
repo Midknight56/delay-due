@@ -107,6 +107,10 @@ class JudgeWalkTest {
         val text = assertNotNull(world.core.sheetFlow.value).payload.text
         assertTrue(expectedText in text)
         assertTrue(practiceName !in text && practiceCode !in text)
+        if (expectedText == "\"amount\":700") {
+            rule.onNodeWithText("Claim amount: $700", substring = true).assertExists()
+            rule.onNodeWithText("delay_minutes", substring = true).assertDoesNotExist()
+        }
         send.performScrollTo().performClick()
     }
 
@@ -280,6 +284,9 @@ class JudgeWalkTest {
         val edited = "Please review my claim for $700 under section 19(1).\n$practiceName"
         editable("Letter body").performScrollTo().performTextReplacement(edited)
         tap("Done")
+        closeCasePart()
+        tap("Letter")
+        editable("Letter body").assertTextContains(edited)
         tap("Copy")
         see("Letter copied.")
         rule.onNodeWithText("PDF").assertIsEnabled()
@@ -295,6 +302,8 @@ class JudgeWalkTest {
         see("Canada Air Passenger Protection Regulations")
         chooseFile("Load your airline's tariff", tariffUri())
         waitFor("Review tariff text")
+        see("Tariff file selected")
+        rule.onNodeWithText("practice-terms.txt").assertDoesNotExist()
         tap("Review tariff text")
         sendPreview(world, practiceTariff)
         waitFor("Receipts")

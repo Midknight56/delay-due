@@ -60,7 +60,21 @@ private fun LetterField(label: String, value: String, editing: Boolean, change: 
 internal fun writtenLetterLine(record: JsonObject, written: WrittenLetter): Pair<String, Boolean> {
     val filled = fillCaseLetter(record, written.draft)
     val fix = filled.unfilledSlots.firstOrNull()?.let { missingSlots[it]?.first ?: "letter.missing_other" }
-    return if (fix != null) S(fix) to false else filled.subject to filled.canExport
+    val letter = written.edited ?: LetterDraft(filled.subject, filled.body)
+    return if (fix != null) S(fix) to false else letter.subject to (filled.canExport && letter.canExportLetter())
+}
+
+private val slotPattern = Regex("""\{\{([^{}\r\n]*)\}\}""")
+
+private fun showSlots(text: String): String = slotPattern.replace(text) {
+    val label = when (it.groupValues[1]) {
+        "NAME" -> "letter.slot_name"
+        "BOOKING" -> "letter.slot_booking"
+        "AMOUNT" -> "letter.slot_amount"
+        "SECTION" -> "letter.slot_section"
+        else -> "letter.slot_other"
+    }
+    "[" + S(label) + "]"
 }
 
 @Composable
@@ -70,6 +84,7 @@ internal fun LetterContents(
     record: JsonObject,
     written: WrittenLetter?,
     writing: Boolean,
+    saveEdit: (LetterDraft) -> Unit,
     open: (CaseSection) -> Unit,
     write: () -> Unit,
 ) {
@@ -81,7 +96,7 @@ internal fun LetterContents(
     var exporting by remember { mutableStateOf(false) }
     var error by remember(written) { mutableStateOf<String?>(null) }
     val filled = written?.let { fillCaseLetter(record, it.draft) }
-    val letter = edited ?: filled?.let { LetterDraft(it.subject, it.body) }
+    val letter = edited ?: written?.edited ?: filled?.let { LetterDraft(it.subject, it.body) }
     val ready = filled?.canExport == true && letter?.canExportLetter() == true && !writing && !exporting
     val sent = record.caseText("sent_on")
 
@@ -106,8 +121,12 @@ internal fun LetterContents(
     if (writing) WaitCard(S("letter.writing"))
     if (written?.short == true && !noAmount) Text(S("letter.short"), style = Type.small)
     if (letter != null && filled != null && !noAmount) {
-        LetterField("letter.subject", letter.subject, editing) { edited = letter.copy(subject = it) }
-        LetterField("letter.body", letter.body, editing) { edited = letter.copy(body = it) }
+        LetterField("letter.subject", if (filled.canExport) letter.subject else showSlots(letter.subject), editing) {
+            edited = letter.copy(subject = it)
+        }
+        LetterField("letter.body", if (filled.canExport) letter.body else showSlots(letter.body), editing) {
+            edited = letter.copy(body = it)
+        }
         val fixes = filled.unfilledSlots.map { missingSlots[it] }.distinct()
         for (fix in fixes) Text(S(fix?.first ?: "letter.missing_other"), style = Type.small)
         if (filled.canExport && letter.hasLetterSlots()) Text(S("letter.missing_other"), style = Type.small)
@@ -117,7 +136,10 @@ internal fun LetterContents(
         }
         // Edit, Copy and PDF side by side when each has room for its icon and word; under each other otherwise.
         ButtonGroup(3) { cell ->
-        ActionButton(S(if (editing) "common.done" else "letter.edit"), onClick = { editing = !editing }, modifier = cell,
+        ActionButton(S(if (editing) "common.done" else "letter.edit"), onClick = {
+            if (editing) edited?.let(saveEdit)
+            editing = !editing
+        }, modifier = cell,
             kind = ActionKind.Second, enabled = filled.canExport, icon = if (editing) "check" else "edit")
         ActionButton(S("letter.copy"), kind = ActionKind.Second, modifier = cell, icon = "content_copy", enabled = ready, onClick = {
             export("letter.copy_failed") {

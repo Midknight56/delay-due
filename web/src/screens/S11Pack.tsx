@@ -1,4 +1,4 @@
-import { useState } from 'preact/hooks';
+import { useRef, useState } from 'preact/hooks';
 import { tariffFeature } from '../ai/features';
 import { queueTariff } from '../ai/tariff';
 import { guarded, useApp } from '../app/core';
@@ -13,6 +13,7 @@ export function RulePack() {
   const { jobs, snap } = useApp();
   const [opened, setOpened] = useState(false);
   const [file, setFile] = useState<File>();
+  const fileInput = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const pack = rulePack();
@@ -44,9 +45,12 @@ export function RulePack() {
     <Button disabled={busy} aria-expanded={opened} onClick={() => setOpened(!opened)}>{t('pack.load')}</Button>
     {opened && <div class="stack">
       <Field id="tariff-file" label={t('pack.file')}>
-        <input class="input" id="tariff-file" type="file" accept="text/plain,application/pdf,.txt,.pdf"
-          disabled={busy} onChange={(e) => { setFile(e.currentTarget.files?.[0]); setError(''); }} />
+        <input ref={fileInput} class="sr-only" tabIndex={-1} aria-hidden="true" id="tariff-file"
+          type="file" accept="text/plain,application/pdf,.txt,.pdf"
+          disabled={busy} onChange={(e) => { setFile(e.currentTarget.files?.[0]); setError(''); e.currentTarget.value = ''; }} />
+        <Button disabled={busy} onClick={() => fileInput.current?.click()}>{t('pack.choose_file')}</Button>
       </Field>
+      {file && <span class="small" role="status">{t('pack.file_ready')}</span>}
       <Button disabled={!file || busy} onClick={() => void review()}>{t('pack.review')}</Button>
     </div>}
     {error && <p role="alert">{error}</p>}

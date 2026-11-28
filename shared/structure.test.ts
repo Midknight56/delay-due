@@ -185,7 +185,13 @@ describe('shared shell files', () => {
     expect(new URL(app.privacy_url).protocol).toBe('https:');
     const regions = json('./rules/cloud-regions.json');
     const config = json('../firebase/remoteconfig.template.json');
-    expect(regions.codes).toEqual(['US', 'CA', 'AU', 'NZ', 'JM']);
+    // Gemini API available regions (read 27 Nov 2026) outside the EEA, Switzerland and the UK.
+    const closed = ['AT', 'BE', 'BG', 'HR', 'CY', 'CZ', 'DK', 'EE', 'FI', 'FR', 'DE', 'GR', 'HU', 'IE', 'IT', 'LV', 'LT', 'LU', 'MT', 'NL', 'PL', 'PT', 'RO', 'SK', 'SI', 'ES', 'SE', 'IS', 'LI', 'NO', 'CH', 'GB'];
+    expect(regions.codes.length).toBe(196);
+    expect(new Set(regions.codes).size).toBe(196);
+    expect(regions.codes.slice(0, 5)).toEqual(['US', 'CA', 'AU', 'NZ', 'JM']);
+    expect(regions.codes).toEqual(expect.arrayContaining(['IN', 'JP', 'BR', 'NG', 'KR']));
+    expect(regions.codes.filter((c: string) => closed.includes(c))).toEqual([]);
     expect(JSON.parse(config.parameters.cloud_allowed_countries.defaultValue.value)).toEqual(regions.codes);
     const condition = config.conditions.find(({ name }: { name: string }) => name === 'cloud_allow_region');
     expect([...condition.expression.matchAll(/'([a-z]{2})'/g)].map((match) => match[1].toUpperCase())).toEqual(regions.codes);

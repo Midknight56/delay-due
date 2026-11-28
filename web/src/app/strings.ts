@@ -11,6 +11,10 @@ export function t(key: string, vars: Record<string, string | number> = {}): stri
   return plurals.replace(/\{(\w+)\}/g, (match, slot) => slot in vars ? String(vars[slot]) : match);
 }
 
+export function featureWords(feature: string): string {
+  return strings["up.feature_" + feature] ?? t('up.feature_other');
+}
+
 /** The setup screen's name hint: the app's own workspace_name_hint when set, else the shell's setup.name_hint. */
 export function pickNameHint(table: Record<string, string>): string {
   return table.workspace_name_hint || table['setup.name_hint'] || '';

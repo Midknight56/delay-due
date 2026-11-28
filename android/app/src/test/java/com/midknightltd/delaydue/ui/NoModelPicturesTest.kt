@@ -36,7 +36,10 @@ class NoModelPicturesTest {
         val world = DebugWorld(scope, signedIn = true, today = "2026-11-24",
             device = FakeDeviceControl(DeviceStatus.UNAVAILABLE), world = FakeWorld(deviceAvailable = false),
             answers = listOf(FakeAnswer(SECOND_READER, obj = buildJsonObject { put("class", "control"); put("quote", "Crew scheduling error") })),
-            config = mutableMapOf("cloud_enabled" to cloudEnabled.toString(), "cloud_allowed_countries" to """["US","CA","AU","NZ","JM"]"""))
+            config = mutableMapOf(
+                "cloud_enabled" to cloudEnabled.toString(),
+                "cloud_allowed_countries" to Core.remoteDefaults.getValue("cloud_allowed_countries"),
+            ))
         val core = world.core
         runBlocking {
             core.start()
