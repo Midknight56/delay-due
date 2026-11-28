@@ -45,7 +45,7 @@ class EvidenceRemindersTariffTest {
 
         core.answerEligibility(true, "CA")
         core.setCloudHelp(true)
-        world.config["cloud_allowed_countries"] = """["US","CA","AU","NZ","JM"]"""
+        world.config["cloud_allowed_countries"] = Core.remoteDefaults.getValue("cloud_allowed_countries")
         var preview = ""
         core.whatGoesUp.presenter = PreviewPresenter {
             preview = it.text
