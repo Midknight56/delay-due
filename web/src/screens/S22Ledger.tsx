@@ -40,10 +40,14 @@ export function Ledger() {
   const [hasCloudUser, setHasCloudUser] = useState(() => Boolean(auth?.currentUser));
   useEffect(() => auth?.onAuthStateChanged((user) => setHasCloudUser(Boolean(user))), [auth]);
   const hasUser = auth ? hasCloudUser : s.account !== 'none';
-  const [counts, setCounts] = useState<Record<string, LedgerCounts>>({});
+  const [{ counts, hasUnsourcedAnswer }, setSummary] = useState({ counts: {} as Record<string, LedgerCounts>, hasUnsourcedAnswer: false });
   const [copied, setCopied] = useState(false);
   const jobs = [...s.jobs].sort((a, b) => b.createdAt - a.createdAt);
-  useEffect(() => { app.hybrid.ledger.counts(s.jobs).then(setCounts); }, [s.jobs, s.waiting]);
+  useEffect(() => {
+    let current = true;
+    void app.hybrid.ledger.summary(s.jobs).then((summary) => { if (current) setSummary(summary); });
+    return () => { current = false; };
+  }, [s.jobs, s.waiting]);
   const desk = matches('wide');
   const fixtureLabel = import.meta.env.MODE === 'e2e' && s.fake ? new URLSearchParams(location.search).get('ledgerLabel') : null;
   const columns = [{ label: t('up.feature') }, ...['device', 'cloud', 'waiting', 'rejected'].map((key) => ({ label: t(`ledger.${key}`), numeric: true }))];
@@ -56,7 +60,7 @@ export function Ledger() {
         const name = (after?.name as string) || (c.change.path.split('/').length === 2 ? t('setup.title') : t('ledger.waiting'));
         return <p key={c.key} class="small" data-refused={c.change.path}><strong>{name}</strong>: {t('err.cloud_refused')}</p>;
       })}
-      <p class="small">{t('chip.unknown')}. {t('ledger.unreported')}</p>
+      {hasUnsourcedAnswer && <p class="small">{t('chip.unknown')}. {t('ledger.unreported')}</p>}
       <AdaptiveTable data-ledger columns={columns} rows={FEATURES.map((f) => {
         const c = counts[f];
         return { id: f, cells: [

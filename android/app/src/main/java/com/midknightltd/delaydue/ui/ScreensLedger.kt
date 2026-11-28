@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import com.midknightltd.delaydue.data.Core
 import com.midknightltd.delaydue.data.Format
 import com.midknightltd.delaydue.data.logged
+import com.midknightltd.hybridkit.ledger.FeatureCounts
 import com.midknightltd.hybridkit.queue.CloudJob
 import com.midknightltd.hybridkit.queue.JobStatus
 import kotlinx.coroutines.launch
@@ -32,6 +33,11 @@ private fun stateKey(s: JobStatus) = when (s) {
     JobStatus.SUPERSEDED -> "common.done"
 }
 
+private data class LedgerSummary(
+    val counts: List<FeatureCounts> = emptyList(),
+    val hasUnsourcedAnswer: Boolean = false,
+)
+
 /** S22 Ledger: per feature counts (device, cloud, waiting, rejected) from the run ledger, then the jobs. */
 @Composable
 fun ScreensLedger(
@@ -43,10 +49,13 @@ fun ScreensLedger(
     val jobs by core.env.jobStore.observe().collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
     val featureIds = core.router.featureIds().toList()
-    val counts by produceState(emptyList<com.midknightltd.hybridkit.ledger.FeatureCounts>(), qc, jobs, featureIds) {
+    val summary by produceState(LedgerSummary(), qc, jobs, featureIds) {
         val waiting = jobs.filter { it.status == JobStatus.WAITING || it.status == JobStatus.WAITING_QUOTA || it.status == JobStatus.RUNNING }
             .groupingBy { it.kind }.eachCount()
-        value = core.ledger.counts(featureIds, waiting)
+        value = LedgerSummary(
+            counts = core.ledger.counts(featureIds, waiting),
+            hasUnsourcedAnswer = core.env.ledgerStore.all().any { it.ok && it.side == null },
+        )
     }
     ScreenFrame(
         title = S("ledger.title"),
@@ -55,7 +64,7 @@ fun ScreensLedger(
     ) {
         Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Tokens.gap)) {
             featureIds.forEach { id ->
-                val c = counts.firstOrNull { it.feature == id }
+                val c = summary.counts.firstOrNull { it.feature == id }
                 CardBox(modifier = Modifier.testTag("ledger-$id")) {
                     Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(text = featureWords(id), style = AppType.title, color = AppTheme.pal.text)
@@ -69,7 +78,9 @@ fun ScreensLedger(
                     }
                 }
             }
-            Text(text = S("ledger.unreported"), style = AppType.small, color = AppTheme.pal.secondText)
+            if (summary.hasUnsourcedAnswer) {
+                Text(text = S("ledger.unreported"), style = AppType.small, color = AppTheme.pal.secondText)
+            }
 
             SectionTitle(S("ledger.jobs"))
             val sorted = jobs.sortedByDescending { it.createdAt }

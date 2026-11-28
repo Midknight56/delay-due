@@ -10,12 +10,15 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import com.midknightltd.hybridkit.preview.Payload
+import com.midknightltd.hybridkit.core.Side
+import com.midknightltd.hybridkit.ledger.LedgerEntry
 import com.midknightltd.delaydue.debug.DebugWorld
 import com.midknightltd.delaydue.logic.TestShared
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Rule
 import org.junit.Test
@@ -33,6 +36,28 @@ class LedgerWrapTest {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
     @After fun tearDown() = scope.cancel()
+
+    @Test fun hidesSourceNoteWhenEveryAnswerHasASource() {
+        showLedger(allSourced = true)
+        rule.onNodeWithText(S("ledger.unreported")).assertDoesNotExist()
+    }
+
+    @Test fun showsSourceNoteWhenOneAnswerHasNoSource() {
+        showLedger(allSourced = false)
+        rule.onNodeWithText(S("ledger.unreported")).assertExists()
+    }
+
+    private fun showLedger(allSourced: Boolean) {
+        TestShared.install()
+        val core = DebugWorld(scope).core
+        runBlocking {
+            val answer = LedgerEntry("notice_reason", Side.DEVICE, true, null, null, 0, null, 0, 1)
+            core.env.ledgerStore.add(answer)
+            if (!allSourced) core.env.ledgerStore.add(answer.copy(side = null, at = 2))
+        }
+        rule.setContent { ScreensLedger(core, onBack = {}) }
+        rule.onNodeWithText("1").assertExists()
+    }
 
     @Test fun olderFeatureUsesPlainWords() {
         TestShared.install()

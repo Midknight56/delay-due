@@ -4,6 +4,7 @@ import {
   createCloudQueue, createMemoryJobStore, exponentialBackoff, nextHourTop, type AiBackend, type KeyValueStore,
   type PayloadDescription, type PreviewDecision, type RemoteSource, type SignalWatcher, type Job, type JobStore, type JobHandler,
   type QueuePolicy, type Router, type ModelGate, type Preview, type Ledger, type LedgerRow, type CloudQueue, type KitConfig,
+  type CallInput, type RunOptions, type RunCheckedOptions, type RunResult, type LedgerEntry,
 } from '@kit';
 import { features, modelTest } from './features';
 import type { OwnerStore } from '../data/ownerStore';
@@ -91,12 +92,21 @@ export function createKvJobStore(owner: () => OwnerStore): JobStore {
   });
 }
 
+type AnswerLedgerRow = LedgerRow & { sourceReported?: false };
+type AnswerLedgerEntry = LedgerEntry & { sourceReported?: false };
+
+function isUnsourcedAnswer(row: AnswerLedgerEntry): boolean {
+  return row.ok && row.sourceReported === false;
+}
+
 export interface Hybrid {
   config: KitConfig;
   router: Router;
   gate: ModelGate;
   preview: Preview;
-  ledger: Ledger;
+  ledger: Ledger & {
+    summary(jobs?: Job[]): Promise<{ counts: Awaited<ReturnType<Ledger['counts']>>; hasUnsourcedAnswer: boolean }>;
+  };
   queue: CloudQueue;
   jobs: JobStore;
   guard: typeof schemaGuard;
@@ -135,8 +145,19 @@ export function createHybrid(o: {
     canRemember: () => false,
     personalCodes, personalValues: o.personalValues,
   });
-  const kitLedger = createLedger({ store: createKvLedgerStore(o.kv), now: o.now });
-  const ledger: Ledger = { ...kitLedger, record: async (row) => { const e = await kitLedger.record(row); o.onRecord?.(row); return e; } };
+  const store = createKvLedgerStore(o.kv);
+  const kitLedger = createLedger({ store, now: o.now });
+  const record = async (row: AnswerLedgerRow) => {
+    const entry = await kitLedger.record(row);
+    o.onRecord?.(row);
+    return entry;
+  };
+  const summary: Hybrid['ledger']['summary'] = async (jobs) => {
+    const rows = await store.list();
+    const counted = createLedger({ store: { ...store, list: async () => rows.filter((row) => !isUnsourcedAnswer(row)) } });
+    return { counts: await counted.counts(jobs), hasUnsourcedAnswer: rows.some(isUnsourcedAnswer) };
+  };
+  const ledger: Hybrid['ledger'] = { ...kitLedger, record, summary, counts: async (jobs) => (await summary(jobs)).counts };
   let router: Router;
   const gate = createWebGate({
     expectedInputs: ['text'],
@@ -144,8 +165,30 @@ export function createHybrid(o: {
     ...('languageModel' in o ? { languageModel: o.languageModel as never } : {}),
   });
   const backend = o.trace ? o.trace.backend(o.backend) : o.backend;
-  const base = createRouter({ backend, config, gate, features: [...features, modelTest], guard, preview, ledger, signal: o.signal, now: o.now });
-  router = o.trace ? o.trace.router(base) : base;
+  // The kit's success row drops sourceReported. Record successes from the returned answer instead.
+  const base = createRouter({
+    backend, config, gate, features: [...features, modelTest], guard, preview,
+    ledger: { ...ledger, record: (row) => row.ok ? Promise.resolve({ ...row, id: '', at: row.at ?? 0 }) : record(row) },
+    signal: o.signal, now: o.now,
+  });
+  const recordAnswer = (feature: string, result: RunResult) => record({
+    feature, source: result.source, ok: true, modelName: result.modelName, ms: result.ms, bytesUp: result.bytesUp,
+    ...(result.sourceReported === false ? { sourceReported: false } : {}),
+  });
+  const withAnswerLedger: Router = {
+    ...base,
+    async run<T>(feature: string, input: CallInput, opts?: RunOptions) {
+      const result = await base.run<T>(feature, input, opts);
+      await recordAnswer(feature, result);
+      return result;
+    },
+    async runChecked<T>(feature: string, input: CallInput, opts?: RunCheckedOptions<T>) {
+      const result = await base.runChecked<T>(feature, input, opts);
+      if (result.ok) await recordAnswer(feature, result);
+      return result;
+    },
+  };
+  router = o.trace ? o.trace.router(withAnswerLedger) : withAnswerLedger;
   const jobs = createKvJobStore(o.owner);
   const queue = createCloudQueue({
     store: jobs, payloads: o.kv, deviceId: o.deviceId, policy: queuePolicy(Number(config.number('queue_min_gap_ms')) || 4000),
