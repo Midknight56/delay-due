@@ -138,6 +138,28 @@ final class ScreenTests: XCTestCase {
     XCTAssertFalse(app.staticTexts["In the cloud"].exists)
   }
 
+  func testLedgerShowsTheNoteOnlyForAnUnreportedAnswer() {
+    for (scenario, deviceCount, unreported) in [("deviceSource", 1, false), ("unknownSource", 0, true)] {
+      let app = launch("-offline", "-seed", "-screen", "S20", "-uiTest", scenario)
+      runModelProbe(app)
+      app.buttons["Back"].tap()
+      let ledger = app.buttons["bar.sync"]
+      XCTAssertTrue(ledger.waitForExistence(timeout: 5))
+      ledger.tap()
+
+      let rowLabel = "Model check: \(deviceCount) on this device, 0 in the cloud, 0 waiting, 0 rejected by checks"
+      let row = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", rowLabel)).firstMatch
+      XCTAssertTrue(row.waitForExistence(timeout: 5))
+      let explanation = "An answer with no reported source counts in none of the columns."
+      if unreported {
+        XCTAssertTrue(app.staticTexts["Source not reported. \(explanation)"].waitForExistence(timeout: 5))
+      } else {
+        XCTAssertFalse(app.staticTexts.containing(NSPredicate(format: "label ENDSWITH %@", explanation)).firstMatch.exists)
+      }
+      app.terminate()
+    }
+  }
+
   func testTryItShowsPlainAnswer() {
     let app = launch("-offline", "-seed", "-screen", "S20", "-uiTest", "markedAnswer")
     runModelProbe(app, expected: "1. Circle")
